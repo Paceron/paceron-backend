@@ -82,12 +82,25 @@ convivencia con las rutas viejas.
 | `session_instance_id` | bigint FK | sí | obligatorio al crear con `kind='training'`; se conserva al pasar a `cancelled` |
 | `cancelled_reason` | text | sí | obligatorio si `kind='cancelled'` |
 | `is_presencial` | boolean | no | default `false` |
-| `time_from` | time | sí | **renombre de `presencial_time_from`**; ya no depende de `is_presencial` |
-| `time_to` | time | sí | **renombre de `presencial_time_to`**; ídem |
+| `time_from` | timestamptz (ver nota) | sí | **renombre de `presencial_time_from`**; ya no depende de `is_presencial` |
+| `time_to` | timestamptz (ver nota) | sí | **renombre de `presencial_time_to`**; ídem |
 | `location` | jsonb | sí | **renombre de `presencial_location`**; `{lat, lng, label?}`; obligatorio si `is_presencial` |
 | `presencial_opened_at` / `presencial_closed_at` | timestamp | sí | conservan nombre y prefijo: son exclusivos de la presencialidad en vivo (Gap 26 del frontend), sin cambio de semántica |
 | `position` | smallint | no | orden dentro del día entre las asignaciones **sin horario** |
 | `source_plan_id` | bigint FK → training_plan | sí | informativo, `ON DELETE SET NULL`, sin cambios |
+
+> **Nota sobre `time_from`/`time_to` — el renombre es SOLO de nombre, nunca de tipo.** No son
+> columnas `time` de Postgres: son `timestamptz`. Verificado en
+> `cmd/api/domains/dbs/group_calendar_day.go`, donde `PresencialTimeFrom`/`PresencialTimeTo` son
+> `*time.Time` sin ningún tag `type:` (GORM los mapea a `timestamptz`), y el comentario del modelo
+> lo dice textual: *"horarios sueltos (sin fecha real) persistidos como timestamptz con fecha
+> 0000-01-01"*, con el caveat de que Postgres devuelve el valor convertido al TimeZone de la sesión
+> y el driver lo escanea en `time.Local`, así que **siempre** se escriben y se leen en UTC por
+> convención (nunca confiar en `.Location()` del valor leído; llamar `.UTC()` antes de leer
+> `Hour()`/`Minute()`). La migración va con `ALTER TABLE ... RENAME COLUMN` y **nada más**: un
+> `ALTER COLUMN ... TYPE time` truncaría el componente de fecha, destruiría el centinela
+> `0000-01-01` del que depende el modelo y sería pérdida de datos silenciosa. El comentario del
+> caveat de UTC se preserva palabra por palabra al renombrar los campos.
 
 Índice adicional para la detección de superposición: `(group_id, date, is_presencial)`.
 
@@ -103,8 +116,14 @@ convivencia con las rutas viejas.
 | `other_name` | varchar | sí | obligatorio si `kind='other'` |
 | `session_id` | bigint FK → session | sí | obligatorio si `kind='training'`; referencia viva al catálogo |
 | `default_presencial` | boolean | no | |
-| `default_time_from` / `default_time_to` | time | sí | mismas reglas que `group_assignments.time_from/to` — ya no gateadas por `default_presencial` |
+| `default_time_from` / `default_time_to` | timestamptz (ver nota) | sí | mismas reglas que `group_assignments.time_from/to` — ya no gateadas por `default_presencial`. **Conservan su nombre**: el prefijo `default_` no miente, siguen siendo los valores que el stamp copia |
 | `default_location` | jsonb | sí | obligatorio si `default_presencial` |
+
+> **Misma nota de tipo que arriba.** `DefaultTimeFrom`/`DefaultTimeTo` son `*time.Time` sin tag
+> `type:` en `cmd/api/domains/dbs/plan_day.go`, y su comentario remite explícitamente al mismo
+> caveat: *"mismo caveat de UTC que `GroupCalendarDay.PresencialTimeFrom/To` — siempre leer con
+> `.UTC()` antes de extraer `Hour()`/`Minute()`"*. Estas tres columnas **no se renombran** en esta
+> migración, así que no hay ni un `RENAME COLUMN` que las toque; tampoco un cambio de tipo.
 
 `UNIQUE(plan_id, sequence_no, position)`.
 
@@ -342,7 +361,11 @@ SQL explícito **antes** de que GORM vea los structs nuevos.
 1. **SQL, antes de arrancar el binario nuevo** (`scripts/migrate_multi_assignment.sql`):
    - `DELETE FROM group_calendar_days WHERE kind = 'rest'` y el equivalente en `plan_days`.
    - `ALTER TABLE ... RENAME COLUMN presencial_time_from TO time_from` y los otros dos
-     (`presencial_time_to`, `presencial_location`).
+     (`presencial_time_to`, `presencial_location`). **Solo renombre: el tipo NO cambia.**
+     `presencial_time_from`/`_to` son `timestamptz` con fecha `0000-01-01` fija, no columnas
+     `time` (ver la nota de tipo en D2). Un `ALTER COLUMN ... TYPE time` acá trunca la fecha,
+     rompe el centinela y pierde datos en silencio — no hay ningún `ALTER COLUMN ... TYPE` en
+     esta migración.
    - `ALTER TABLE group_calendar_days RENAME TO group_assignments`,
      `ALTER TABLE plan_days RENAME TO plan_activities`.
    - `DROP INDEX` del unique compuesto (`idx_group_calendar_day_group_date`), y sacar `rest` del
