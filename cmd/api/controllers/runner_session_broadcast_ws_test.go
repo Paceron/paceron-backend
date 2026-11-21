@@ -42,8 +42,8 @@ type rawFrame struct {
 	Payload json.RawMessage `json:"payload,omitempty"`
 }
 
-func presencialDayFixture(opened, closed *time.Time) *dbs.GroupCalendarDay {
-	return &dbs.GroupCalendarDay{
+func presencialDayFixture(opened, closed *time.Time) *dbs.GroupAssignment {
+	return &dbs.GroupAssignment{
 		ID:                 9,
 		GroupID:            3,
 		Kind:               "training",
@@ -77,7 +77,7 @@ func newRunnerBroadcastServer(t *testing.T, hub *realtime.Hub, presencial servic
 	})
 
 	mockSvc := &mockRunnerSessionControllerService{
-		createFn: func(ctx *gin.Context, authUserID, sessionInstanceID int64, req runnersession.CreateRunnerSessionRequest) (*dbs.RunnerSession, *dbs.GroupCalendarDay, *int64, bool, error) {
+		createFn: func(ctx *gin.Context, authUserID, sessionInstanceID int64, req runnersession.CreateRunnerSessionRequest) (*dbs.RunnerSession, *dbs.GroupAssignment, *int64, bool, error) {
 			return fixtureRunnerSessionResponse(), nil, nil, true, nil
 		},
 		finishFn: func(ctx *gin.Context, authUserID, sessionInstanceID int64, req runnersession.RunnerStatusRequest) (*dbs.RunnerSession, error) {
@@ -204,7 +204,7 @@ func (w *runnerBroadcastClient) waitSilence(t *testing.T, d time.Duration) {
 
 func TestRunnerSession_Open_BroadcastsSessionStateToWS(t *testing.T) {
 	opened := time.Now().UTC()
-	presencial := &mockPresencialGateway{onCreatedFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupCalendarDay, gateOwnerID *int64) (*dbs.GroupCalendarDay, bool, error) {
+	presencial := &mockPresencialGateway{onCreatedFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupAssignment, gateOwnerID *int64) (*dbs.GroupAssignment, bool, error) {
 		return presencialDayFixture(&opened, nil), true, nil
 	}}
 	// Hub real: el frame debe cruzar hub→WS (no solo el stub del channel).
@@ -224,7 +224,7 @@ func TestRunnerSession_Open_BroadcastsSessionStateToWS(t *testing.T) {
 func TestRunnerSession_Close_BroadcastsSessionStateToWS(t *testing.T) {
 	opened := time.Now().UTC().Add(-2 * time.Hour)
 	closed := time.Now().UTC()
-	presencial := &mockPresencialGateway{onFinishedFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupCalendarDay, bool, error) {
+	presencial := &mockPresencialGateway{onFinishedFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupAssignment, bool, error) {
 		return presencialDayFixture(&opened, &closed), true, nil
 	}}
 	hub := realtime.NewHub()
@@ -242,7 +242,7 @@ func TestRunnerSession_Close_BroadcastsSessionStateToWS(t *testing.T) {
 
 func TestRunnerSession_NilNotifier_NoPanic(t *testing.T) {
 	opened := time.Now().UTC()
-	presencial := &mockPresencialGateway{onCreatedFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupCalendarDay, gateOwnerID *int64) (*dbs.GroupCalendarDay, bool, error) {
+	presencial := &mockPresencialGateway{onCreatedFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupAssignment, gateOwnerID *int64) (*dbs.GroupAssignment, bool, error) {
 		return presencialDayFixture(&opened, nil), true, nil
 	}}
 	s := newRunnerBroadcastServer(t, realtime.NewHub(), presencial, nil)
@@ -253,7 +253,7 @@ func TestRunnerSession_NilNotifier_NoPanic(t *testing.T) {
 func TestRunnerSession_NonOwner_DoesNotEmit(t *testing.T) {
 	// Corredor no-owner: el hook resuelve sin mutación → sin frame para los
 	// suscriptos del canal.
-	presencial := &mockPresencialGateway{onCreatedFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupCalendarDay, gateOwnerID *int64) (*dbs.GroupCalendarDay, bool, error) {
+	presencial := &mockPresencialGateway{onCreatedFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupAssignment, gateOwnerID *int64) (*dbs.GroupAssignment, bool, error) {
 		return nil, false, nil
 	}}
 	hub := realtime.NewHub()

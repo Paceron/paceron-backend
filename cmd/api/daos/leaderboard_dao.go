@@ -105,7 +105,7 @@ func (d *leaderboardDao) AggregateRunnerSessions(ctx *gin.Context, teamID int64,
 		Select(fmt.Sprintf(`rs.athlete_user_id AS user_id,
 			COUNT(DISTINCT rs.id) AS sessions_count,
 			MAX(rs.start_date AT TIME ZONE '%s') AS last_start`, leaderboardTZ)).
-		Joins("JOIN group_calendar_days gcd ON gcd.session_instance_id = rs.session_instance_id").
+		Joins("JOIN group_assignments gcd ON gcd.session_instance_id = rs.session_instance_id").
 		Joins("JOIN groups g ON g.id = gcd.group_id AND g.deleted_at IS NULL").
 		Where("g.team_id = ? AND rs.status = 'finished'", teamID).
 		Where("rs.athlete_user_id <> (SELECT owner_id FROM teams WHERE id = ? AND deleted_at IS NULL)", teamID)

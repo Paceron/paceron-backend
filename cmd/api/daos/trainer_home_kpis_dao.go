@@ -55,7 +55,7 @@ func (d *trainerHomeKpisDao) SessionCounts(ctx *gin.Context, ownerID int64, from
 					SELECT 1 FROM attendances a
 					WHERE a.team_id = t.id AND a.training_session_id = gcd.session_instance_id
 				) THEN gcd.id END) AS presencial_realized
-		FROM group_calendar_days gcd
+		FROM group_assignments gcd
 		JOIN groups g ON g.id = gcd.group_id AND g.deleted_at IS NULL
 		JOIN teams t ON t.id = g.team_id AND t.owner_id = ?
 			AND t.deleted_at IS NULL AND t.status = ?

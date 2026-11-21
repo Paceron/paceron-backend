@@ -39,7 +39,7 @@ func setupAdministeredCalendarCounting(t *testing.T) (*dbs.User, *dbs.Group, *db
 // colisionante (9).
 func TestCalendarService_AdministeredCalendar_BatchCollisionQueries(t *testing.T) {
 	owner, gA, gB, gC, db := setupAdministeredCalendarCounting(t)
-	calDao := daos.NewGroupCalendarDayDao(db)
+	calDao := daos.NewGroupAssignmentDao(db)
 
 	dates := [3]time.Time{}
 	for i := range dates {
@@ -58,7 +58,7 @@ func TestCalendarService_AdministeredCalendar_BatchCollisionQueries(t *testing.T
 
 	counter := 0
 	cdb := countingDB(t, db, &counter)
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(cdb), daos.NewGroupDao(cdb), daos.NewTeamDao(cdb), daos.NewGroupUserDao(cdb), nil, nil, nil, nil, cdb)
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(cdb), daos.NewGroupDao(cdb), daos.NewTeamDao(cdb), daos.NewGroupUserDao(cdb), nil, nil, nil, nil, cdb)
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, dates[0], dates[2])
 

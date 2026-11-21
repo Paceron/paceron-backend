@@ -64,7 +64,7 @@ func TestCalendarService_GetRange_BatchDetalleQueries(t *testing.T) {
 	linkDao := daos.NewSessionExerciseInstanceDao(db)
 
 	instances := make([]dbs.SessionInstance, 3)
-	days := make([]dbs.GroupCalendarDay, 0, 4)
+	days := make([]dbs.GroupAssignment, 0, 4)
 	base := time.Now().AddDate(0, 0, 30)
 	for i := 0; i < 3; i++ {
 		inst := &dbs.SessionInstance{Name: fmt.Sprintf("S batch %d", i)}
@@ -77,16 +77,16 @@ func TestCalendarService_GetRange_BatchDetalleQueries(t *testing.T) {
 			RepeatCount: 2, RestMinutes: 60,
 		}))
 		id := inst.ID
-		days = append(days, dbs.GroupCalendarDay{
+		days = append(days, dbs.GroupAssignment{
 			GroupID: 7, Date: base.AddDate(0, 0, i), Kind: "training",
 			SessionInstanceID: &id, CreatedAt: time.Now(), UpdatedAt: time.Now(),
 		})
 	}
-	days = append(days, dbs.GroupCalendarDay{
+	days = append(days, dbs.GroupAssignment{
 		GroupID: 7, Date: base.AddDate(0, 0, 3), Kind: "rest",
 		CreatedAt: time.Now(), UpdatedAt: time.Now(),
 	})
-	calDao := &mockGroupCalendarDao{findByGroupAndRangeFn: func(ctx *gin.Context, groupID int64, from, to time.Time) ([]dbs.GroupCalendarDay, error) {
+	calDao := &mockGroupCalendarDao{findByGroupAndRangeFn: func(ctx *gin.Context, groupID int64, from, to time.Time) ([]dbs.GroupAssignment, error) {
 		return days, nil
 	}}
 	groupDao := &mockGroupDao{findWithTeamOwnerByIDFn: func(ctx *gin.Context, id int64) (*daos.GroupWithTeamOwner, error) {

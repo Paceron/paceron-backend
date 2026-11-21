@@ -170,7 +170,7 @@ type bulkClearFixture struct {
 	owner     dbs.User
 	team      dbs.Team
 	group     dbs.Group
-	days      []dbs.GroupCalendarDay
+	days      []dbs.GroupAssignment
 	instances []*supersededFixture
 }
 
@@ -190,7 +190,7 @@ func createBulkClearFixture(t *testing.T, db *gorm.DB, dateStrings []string) *bu
 		date, err := time.Parse("2006-01-02", dateStr)
 		require.NoError(t, err)
 		inst := createSupersededInstance(t, db, "instancia "+dateStr, "ex "+dateStr)
-		day := dbs.GroupCalendarDay{
+		day := dbs.GroupAssignment{
 			GroupID: group.ID, Date: date, Kind: "training", SessionInstanceID: &inst.instance.ID,
 		}
 		require.NoError(t, db.Create(&day).Error)
@@ -202,7 +202,7 @@ func createBulkClearFixture(t *testing.T, db *gorm.DB, dateStrings []string) *bu
 
 func bulkClearService(db *gorm.DB) *calendarService {
 	return NewCalendarService(
-		daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db),
+		daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db),
 		daos.NewGroupUserDao(db), nil, nil, nil, nil, db,
 	).(*calendarService)
 }
@@ -226,7 +226,7 @@ func TestCalendarService_BulkClear_ClosedErrorEnOrdenDelInput(t *testing.T) {
 	assert.ErrorIs(t, err, ErrCalendarDayClosed)
 	assert.Equal(t, newCalendarClosedDaysError([]string{reqDates[1], reqDates[2]}).Error(), err.Error(), "lista cerrada en orden del input, igual que el loop por fecha de antes")
 	// El rollback de la tx dejó todo como estaba.
-	fetched := make([]dbs.GroupCalendarDay, 0)
+	fetched := make([]dbs.GroupAssignment, 0)
 	require.NoError(t, db.Where("group_id = ?", fix.group.ID).Find(&fetched).Error)
 	assert.Len(t, fetched, 2)
 	assertInstanceIntact(t, db, fix.instances[0])
@@ -251,7 +251,7 @@ func TestCalendarService_BulkClear_QueriesFijas(t *testing.T) {
 	counter := 0
 	counting := txCountingDB(t, db, &counter)
 	svc := NewCalendarService(
-		daos.NewGroupCalendarDayDao(counting), daos.NewGroupDao(counting), daos.NewTeamDao(counting),
+		daos.NewGroupAssignmentDao(counting), daos.NewGroupDao(counting), daos.NewTeamDao(counting),
 		daos.NewGroupUserDao(counting), nil, nil, nil, nil, counting,
 	).(*calendarService)
 

@@ -370,8 +370,8 @@ func ensureSessionExerciseLink(tx *gorm.DB, sessionInstanceID, exerciseInstanceI
 	return &row, true, nil
 }
 
-func ensureCalendarDay(tx *gorm.DB, s *scope, day fixtureDay, instanceID int64, now time.Time) (*dbs.GroupCalendarDay, bool, error) {
-	var rows []dbs.GroupCalendarDay
+func ensureCalendarDay(tx *gorm.DB, s *scope, day fixtureDay, instanceID int64, now time.Time) (*dbs.GroupAssignment, bool, error) {
+	var rows []dbs.GroupAssignment
 	if err := tx.Where("group_id = ? AND date = ?", s.groupID, day.Date).Find(&rows).Error; err != nil {
 		return nil, false, err
 	}
@@ -385,7 +385,7 @@ func ensureCalendarDay(tx *gorm.DB, s *scope, day fixtureDay, instanceID int64, 
 		}
 		return &row, false, nil
 	}
-	row := dbs.GroupCalendarDay{
+	row := dbs.GroupAssignment{
 		GroupID: s.groupID, Date: day.Date, Kind: "training",
 		SessionInstanceID: &instanceID, CreatedAt: now, UpdatedAt: now,
 	}

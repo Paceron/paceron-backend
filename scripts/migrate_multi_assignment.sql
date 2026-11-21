@@ -1,0 +1,169 @@
+-- Migración de "múltiples asignaciones por día" (change
+-- asignaciones-multiples-por-dia): levanta la restricción de una sola
+-- asignación por (group_id, date) en el calendario de grupo y la de un solo
+-- PlanDay por sequence_no en el catálogo de planes.
+--
+-- CONTRATO IMPORTANTE: igual que migrate_attendance_source_provenance.sql,
+-- esta migración es MANUAL y OBLIGATORIA, y va ANTES de arrancar el binario
+-- nuevo. `AutoMigrate` NO renombra columnas ni tablas, y NO borra filas —
+-- si se arranca el binario nuevo sin correr esto primero, GORM crea
+-- `time_from`/`time_to`/`location` vacías en `group_calendar_days` (deja los
+-- datos reales en las columnas `presencial_*` viejas, sin ningún error) y
+-- deja `group_assignments`/`plan_activities` como tablas nuevas y vacías en
+-- paralelo a las viejas.
+--
+-- Orden exacto, y por qué no se puede alterar:
+--   1. DELETE de las filas kind='rest' — un valor que se elimina del enum en
+--      el paso 4 de la Tarea 4 (fuera de este script). Una fila 'rest' no
+--      tiene contenido propio (sin sesión, sin nombre, sin horario): no se
+--      pierde nada al borrarla. Tiene que ir ANTES del rename de tabla para
+--      poder referenciar los nombres de tabla tal cual existen hoy (da lo
+--      mismo en este caso puntual, pero mantiene el mismo orden que el resto
+--      de los pasos, que sí dependen de ir antes del rename).
+--   2. RENAME COLUMN de los tres campos de horario — SOLO renombre, nunca
+--      ALTER COLUMN ... TYPE. presencial_time_from/presencial_time_to/
+--      presencial_location NO son columnas `time`/`date` de Postgres: son
+--      `timestamptz` (horarios sueltos persistidos con fecha centinela
+--      0000-01-01 en UTC, ver el comentario de dbs.GroupAssignment). Un
+--      ALTER COLUMN ... TYPE time truncaría el componente de fecha y
+--      destruiría ese centinela — pérdida de datos silenciosa. Tiene que ir
+--      ANTES del RENAME TABLE del paso 3: una columna se renombra con el
+--      nombre de tabla vigente en ese momento.
+--   3. RENAME TABLE de group_calendar_days→group_assignments y
+--      plan_days→plan_activities.
+--   4. DROP del índice único (group_id, date) — a partir de acá un grupo
+--      puede tener N filas en la misma fecha. plan_days nunca tuvo un
+--      UNIQUE(plan_id, sequence_no) a nivel de base (verificado: el modelo
+--      dbs.PlanDay no declaraba ningún uniqueIndex), así que no hay nada
+--      que bajar ahí.
+--   5. kind: verificado con `\d group_calendar_days` contra una base real
+--      (AutoMigrate la crea, columna `kind text NOT NULL`, sin tipo enum de
+--      Postgres) — la validación de valores vive en Go
+--      (constants.IsValidGroupCalendarDayKind), no en un CHECK ni un ENUM de
+--      Postgres. El DELETE del paso 1 alcanza: no hay ningún ALTER TYPE que
+--      escribir acá.
+--
+-- Lo que este script NO hace (a propósito, queda para AutoMigrate o para
+-- Tareas posteriores):
+--   - Agregar la columna `position` (smallint, default 1) a
+--     group_assignments/plan_activities, ni `day_count` a training_plans:
+--     son aditivos, AutoMigrate los crea solos al arrancar el binario nuevo
+--     con los structs ya renombrados.
+--   - El backfill de `position`/`day_count` — va en un paso aparte, DESPUÉS
+--     de que AutoMigrate agregó esas columnas (si se corriera acá, la
+--     columna todavía no existiría).
+--   - Sacar 'rest' del enum de valores válidos en Go — eso es código
+--     (cmd/api/domains/constants/), no esquema; lo hace la Tarea 4.
+--
+-- Idempotencia: los pasos 2 y 3 (RENAME) fallan con error si ya se
+-- aplicaron ("column does not exist" / "relation ... does not exist") en
+-- vez de ser no-ops silenciosos — igual que el resto de RENAME de Postgres,
+-- no hay forma nativa de un "RENAME ... IF EXISTS" ni para columna ni para
+-- tabla. Por eso van envueltos en bloques DO que chequean el catálogo antes
+-- de intentar el rename, así el archivo se puede correr más de una vez sin
+-- rotura. El paso 1 (DELETE) y el 4 (DROP INDEX IF EXISTS) ya son idempotentes
+-- de por sí.
+--
+-- Cuándo: una vez por base, antes de deployar el binario que usa los nombres
+-- nuevos (group_assignments/plan_activities/time_from/time_to/location).
+
+-- ---------------------------------------------------------------------------
+-- 1. Borrar las filas kind='rest'. Sin esto, cualquier backfill posterior
+--    cuenta filas 'rest' como asignaciones reales (ej. day_count por
+--    max(sequence_no) incluiría días que van a desaparecer del enum).
+-- ---------------------------------------------------------------------------
+DELETE FROM group_calendar_days WHERE kind = 'rest';
+DELETE FROM plan_days WHERE kind = 'rest';
+
+-- ---------------------------------------------------------------------------
+-- 2. Renombrar presencial_time_from/presencial_time_to/presencial_location
+--    a time_from/time_to/location en group_calendar_days. SOLO RENAME COLUMN
+--    — el tipo sigue siendo timestamptz/jsonb, ver el comentario de arriba.
+--    Los default_time_from/default_time_to/default_location de plan_days
+--    NO se tocan: ese prefijo no miente, siguen siendo los valores que el
+--    stamp copia por defecto (design.md §7.5).
+-- ---------------------------------------------------------------------------
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'group_calendar_days' AND column_name = 'presencial_time_from'
+  ) THEN
+    ALTER TABLE group_calendar_days RENAME COLUMN presencial_time_from TO time_from;
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'group_calendar_days' AND column_name = 'presencial_time_to'
+  ) THEN
+    ALTER TABLE group_calendar_days RENAME COLUMN presencial_time_to TO time_to;
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'group_calendar_days' AND column_name = 'presencial_location'
+  ) THEN
+    ALTER TABLE group_calendar_days RENAME COLUMN presencial_location TO location;
+  END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 3. Renombrar las tablas. group_calendar_days→group_assignments afirma que
+--    la invariante de uno-por-día ya no existe (ver design.md §7.1); el
+--    nombre viejo mentiría. plan_days→plan_activities, porque sequence_no
+--    deja de ser único por plan (N actividades por slot, §7.5).
+-- ---------------------------------------------------------------------------
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'group_calendar_days') THEN
+    ALTER TABLE group_calendar_days RENAME TO group_assignments;
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'plan_days') THEN
+    ALTER TABLE plan_days RENAME TO plan_activities;
+  END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------
+-- 4. Bajar el UNIQUE(group_id, date). A partir de acá un grupo puede tener
+--    N filas en la misma fecha; el GORM del struct nuevo (dbs.GroupAssignment)
+--    ya no declara ningún uniqueIndex ahí, solo un index no único
+--    (idx_group_assignments_group_date, lo crea AutoMigrate al arrancar con
+--    el struct nuevo). plan_activities nunca tuvo un UNIQUE(plan_id,
+--    sequence_no) a nivel de Postgres (confirmado: dbs.PlanDay no declaraba
+--    ningún uniqueIndex), así que no hay índice que bajar ahí.
+-- ---------------------------------------------------------------------------
+DROP INDEX IF EXISTS idx_group_calendar_day_group_date;
+
+-- ---------------------------------------------------------------------------
+-- 5. kind: confirmado `text`, no un tipo enum de Postgres (`\d
+--    group_calendar_days` contra una base levantada con AutoMigrate — ver
+--    el comentario de arriba). La validación de valores es 100% Go
+--    (constants.IsValidGroupCalendarDayKind), así que no hace falta ningún
+--    ALTER TYPE acá: el DELETE del paso 1 ya alcanza para sacar 'rest' de
+--    los datos. Sacarlo de la lista de valores válidos es cambio de código
+--    (Tarea 4), no de esquema.
+-- ---------------------------------------------------------------------------
+
+-- ---------------------------------------------------------------------------
+-- Verificación: correr después de este script y ANTES de levantar el
+-- binario nuevo. Todo en 0 menos la última fila.
+-- ---------------------------------------------------------------------------
+SELECT
+  (SELECT count(*) FROM group_assignments WHERE kind = 'rest')               AS rest_en_group_assignments, -- 0
+  (SELECT count(*) FROM plan_activities WHERE kind = 'rest')                 AS rest_en_plan_activities,   -- 0
+  (SELECT count(*) FROM information_schema.tables
+     WHERE table_name = 'group_calendar_days')                              AS tabla_vieja_calendario,    -- 0
+  (SELECT count(*) FROM information_schema.tables
+     WHERE table_name = 'plan_days')                                        AS tabla_vieja_planes,        -- 0
+  (SELECT count(*) FROM information_schema.columns
+     WHERE table_name = 'group_assignments' AND column_name = 'time_from')  AS time_from_existe;          -- 1

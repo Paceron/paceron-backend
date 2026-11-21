@@ -12,20 +12,20 @@ import (
 )
 
 func TestPlanDayDao_ImplementsInterface(t *testing.T) {
-	dao := NewPlanDayDao(&gorm.DB{})
-	var iface PlanDayDaoInterface = dao
+	dao := NewPlanActivityDao(&gorm.DB{})
+	var iface PlanActivityDaoInterface = dao
 	_ = iface
 }
 
 func TestPlanDayDao_ReplaceForPlan_OrderedBySequence(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	planDao := NewTrainingPlanDao(db)
-	dao := NewPlanDayDao(db)
+	dao := NewPlanActivityDao(db)
 	owner := persistUser(db, "planday-owner-1@test.com", "64000001")
 	p := &dbs.TrainingPlan{OwnerID: owner.ID, Name: "Con días"}
 	require.NoError(t, planDao.Create(nil, p))
 
-	err := dao.ReplaceForPlan(nil, p.ID, []dbs.PlanDay{
+	err := dao.ReplaceForPlan(nil, p.ID, []dbs.PlanActivity{
 		{SequenceNo: 2, Kind: "rest"},
 		{SequenceNo: 1, Kind: "other", OtherName: strPtr("Descanso activo")},
 	})
@@ -41,15 +41,15 @@ func TestPlanDayDao_ReplaceForPlan_OrderedBySequence(t *testing.T) {
 func TestPlanDayDao_ReplaceForPlan_ReplacesEntireSet(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	planDao := NewTrainingPlanDao(db)
-	dao := NewPlanDayDao(db)
+	dao := NewPlanActivityDao(db)
 	owner := persistUser(db, "planday-owner-2@test.com", "64000002")
 	p := &dbs.TrainingPlan{OwnerID: owner.ID, Name: "A reemplazar"}
 	require.NoError(t, planDao.Create(nil, p))
-	require.NoError(t, dao.ReplaceForPlan(nil, p.ID, []dbs.PlanDay{
+	require.NoError(t, dao.ReplaceForPlan(nil, p.ID, []dbs.PlanActivity{
 		{SequenceNo: 1, Kind: "rest"}, {SequenceNo: 2, Kind: "rest"}, {SequenceNo: 3, Kind: "rest"},
 	}))
 
-	err := dao.ReplaceForPlan(nil, p.ID, []dbs.PlanDay{
+	err := dao.ReplaceForPlan(nil, p.ID, []dbs.PlanActivity{
 		{SequenceNo: 1, Kind: "rest"},
 	})
 

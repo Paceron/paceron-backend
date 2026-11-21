@@ -15,16 +15,16 @@ import (
 // GroupID es nil cuando la sesión salió del feedback y no tiene un día que el
 // atleta haya tenido asignado (design.md D7 de comparacion-planificado-realizado).
 type ComparisonSessionDay struct {
-	SessionInstanceID  int64      `gorm:"column:session_instance_id"`
-	Date               time.Time  `gorm:"column:date"`
-	SessionName        string     `gorm:"column:session_name"`
-	TeamID             *int64     `gorm:"column:team_id"`
-	TeamName           *string    `gorm:"column:team_name"`
-	GroupID            *int64     `gorm:"column:group_id"`
-	GroupName          *string    `gorm:"column:group_name"`
-	IsPresencial       bool       `gorm:"column:is_presencial"`
-	PresencialTimeFrom *time.Time `gorm:"column:presencial_time_from"`
-	PresencialTimeTo   *time.Time `gorm:"column:presencial_time_to"`
+	SessionInstanceID int64      `gorm:"column:session_instance_id"`
+	Date              time.Time  `gorm:"column:date"`
+	SessionName       string     `gorm:"column:session_name"`
+	TeamID            *int64     `gorm:"column:team_id"`
+	TeamName          *string    `gorm:"column:team_name"`
+	GroupID           *int64     `gorm:"column:group_id"`
+	GroupName         *string    `gorm:"column:group_name"`
+	IsPresencial      bool       `gorm:"column:is_presencial"`
+	TimeFrom          *time.Time `gorm:"column:time_from"`
+	TimeTo            *time.Time `gorm:"column:time_to"`
 }
 
 // ComparisonPlannedExercise es un ejercicio planificado de una sesión con su
@@ -90,11 +90,11 @@ func NewActivityComparisonDao(database *gorm.DB) ActivityComparisonDaoInterface 
 
 const comparisonDayColumns = `gcd.session_instance_id, gcd.date, si.name AS session_name,
 	t.id AS team_id, t.name AS team_name, g.id AS group_id, g.name AS group_name,
-	gcd.is_presencial, gcd.presencial_time_from, gcd.presencial_time_to`
+	gcd.is_presencial, gcd.time_from, gcd.time_to`
 
 func (d *activityComparisonDao) ListPlannedDays(ctx *gin.Context, filter ComparisonRangeFilter) ([]ComparisonSessionDay, error) {
 	var rows []ComparisonSessionDay
-	query := d.DB.Table("group_calendar_days gcd").
+	query := d.DB.Table("group_assignments gcd").
 		Select(comparisonDayColumns).
 		Joins("JOIN session_instances si ON si.id = gcd.session_instance_id").
 		Joins("JOIN groups g ON g.id = gcd.group_id AND g.deleted_at IS NULL").
@@ -130,10 +130,10 @@ func (d *activityComparisonDao) ListFeedbackSessions(ctx *gin.Context, filter Co
 			COALESCE(MIN(dt.name), MIN(ft.name)) AS team_name,
 			MIN(g.id) AS group_id, MIN(g.name) AS group_name,
 			COALESCE(BOOL_OR(gcd.is_presencial), false) AS is_presencial,
-			MIN(gcd.presencial_time_from) AS presencial_time_from,
-			MIN(gcd.presencial_time_to) AS presencial_time_to`).
+			MIN(gcd.time_from) AS time_from,
+			MIN(gcd.time_to) AS time_to`).
 		Joins("LEFT JOIN session_instances si ON si.id = wf.assigned_session_id").
-		Joins("LEFT JOIN group_calendar_days gcd ON gcd.session_instance_id = wf.assigned_session_id").
+		Joins("LEFT JOIN group_assignments gcd ON gcd.session_instance_id = wf.assigned_session_id").
 		Joins("LEFT JOIN groups g ON g.id = gcd.group_id AND g.deleted_at IS NULL").
 		Joins("LEFT JOIN teams dt ON dt.id = g.team_id AND dt.deleted_at IS NULL").
 		Joins("LEFT JOIN teams ft ON ft.id = wf.team_id AND ft.deleted_at IS NULL").
@@ -154,8 +154,8 @@ func (d *activityComparisonDao) FindSessionDay(ctx *gin.Context, sessionInstance
 		Select(`si.id AS session_instance_id, COALESCE(gcd.date, si.created_at::date) AS date, si.name AS session_name,
 			t.id AS team_id, t.name AS team_name, g.id AS group_id, g.name AS group_name,
 			COALESCE(gcd.is_presencial, false) AS is_presencial,
-			gcd.presencial_time_from, gcd.presencial_time_to`).
-		Joins("LEFT JOIN group_calendar_days gcd ON gcd.session_instance_id = si.id").
+			gcd.time_from, gcd.time_to`).
+		Joins("LEFT JOIN group_assignments gcd ON gcd.session_instance_id = si.id").
 		Joins("LEFT JOIN groups g ON g.id = gcd.group_id AND g.deleted_at IS NULL").
 		Joins("LEFT JOIN teams t ON t.id = g.team_id AND t.deleted_at IS NULL").
 		Where("si.id = ?", sessionInstanceID).
@@ -219,7 +219,7 @@ func (d *activityComparisonDao) ListRunnerSessions(ctx *gin.Context, athleteUser
 func (d *activityComparisonDao) IsSessionTeamOwner(ctx *gin.Context, sessionInstanceID, userID int64) (bool, error) {
 	var owner bool
 	err := d.DB.Raw(`SELECT EXISTS (
-			SELECT 1 FROM group_calendar_days gcd
+			SELECT 1 FROM group_assignments gcd
 			JOIN groups g ON g.id = gcd.group_id AND g.deleted_at IS NULL
 			JOIN teams t ON t.id = g.team_id AND t.deleted_at IS NULL
 			WHERE gcd.session_instance_id = ? AND t.owner_id = ?

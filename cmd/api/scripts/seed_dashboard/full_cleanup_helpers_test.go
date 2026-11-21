@@ -41,7 +41,7 @@ func TestFullCleanupSteps_VacioYCompleto(t *testing.T) {
 	for _, table := range []string{
 		"runner_session", "workout_feedback", "attendances", "session_messages",
 		"competition", "gamification_stamp", "payments", "installments",
-		"session_instances", "group_calendar_days", "training_plans", "sessions",
+		"session_instances", "group_assignments", "training_plans", "sessions",
 		"exercises", "groups", "teams", "users", "seller_connections",
 	} {
 		assert.True(t, tables[table], "falta el paso de %s", table)
@@ -98,7 +98,7 @@ func TestFullCleanupSeedTime_AnclaYFallback(t *testing.T) {
 	anchor := time.Date(2026, time.September, 28, 0, 0, 0, 0, gametime.Location)
 	date := anchor.AddDate(0, 0, 21)
 	opened := time.Date(date.Year(), date.Month(), date.Day(), 7, 30, 0, 0, gametime.Location)
-	require.NoError(t, db.Create(&dbs.GroupCalendarDay{
+	require.NoError(t, db.Create(&dbs.GroupAssignment{
 		GroupID: fullGroupAMainID, Date: date, Kind: "training", PresencialOpenedAt: &opened,
 	}).Error)
 

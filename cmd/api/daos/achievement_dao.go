@@ -281,7 +281,7 @@ func (d *achievementDao) CountAttendanceDays(ctx *gin.Context, userID int64) (in
 	err := d.DB.Raw(`
 		SELECT COUNT(DISTINCT gcd.date)
 		FROM attendances att
-		INNER JOIN group_calendar_days gcd
+		INNER JOIN group_assignments gcd
 			ON gcd.session_instance_id = att.training_session_id
 		WHERE att.user_id = ?`, userID).Scan(&n).Error
 	if err != nil {
@@ -302,7 +302,7 @@ func (d *achievementDao) CountAttendanceDaysByUsers(ctx *gin.Context, userIDs []
 	err := d.DB.Raw(`
 		SELECT att.user_id AS user_id, COUNT(DISTINCT gcd.date) AS days
 		FROM attendances att
-		INNER JOIN group_calendar_days gcd
+		INNER JOIN group_assignments gcd
 			ON gcd.session_instance_id = att.training_session_id
 		WHERE att.user_id IN ?
 		GROUP BY att.user_id`, userIDs).Scan(&rows).Error

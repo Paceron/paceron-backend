@@ -185,7 +185,7 @@ func (s *calendarService) findPresencialCollisions(
 	excludeGroupID *int64,
 	excludeDayIDs []int64,
 	dates []time.Time,
-	candidates []dbs.GroupCalendarDay,
+	candidates []dbs.GroupAssignment,
 ) ([]calendar.PresencialConflict, []calendar.PresencialConflict, error) {
 	rows, err := s.groupDao.FindByOwnerIDWithTeamName(ctx, ownerID)
 	if err != nil {
@@ -202,7 +202,7 @@ func (s *calendarService) findPresencialCollisions(
 		}
 	}
 
-	existing, err := daos.NewGroupCalendarDayDao(db).FindPresencialForGroupsInRange(ctx, groupIDs, dates)
+	existing, err := daos.NewGroupAssignmentDao(db).FindPresencialForGroupsInRange(ctx, groupIDs, dates)
 	if err != nil {
 		return nil, nil, fmt.Errorf("error al buscar días presenciales: %w", err)
 	}
@@ -211,7 +211,7 @@ func (s *calendarService) findPresencialCollisions(
 	for _, id := range excludeDayIDs {
 		excludedDaySet[id] = struct{}{}
 	}
-	existingFiltered := make([]dbs.GroupCalendarDay, 0, len(existing))
+	existingFiltered := make([]dbs.GroupAssignment, 0, len(existing))
 	for _, day := range existing {
 		if _, skip := excludedDaySet[day.ID]; skip {
 			continue
@@ -232,8 +232,8 @@ func (s *calendarService) findPresencialCollisions(
 // AdministeredCalendar, que le pasa como filas existentes y candidatos el
 // mismo conjunto ya consultado.
 func classifyPresencialConflicts(
-	existing []dbs.GroupCalendarDay,
-	candidates []dbs.GroupCalendarDay,
+	existing []dbs.GroupAssignment,
+	candidates []dbs.GroupAssignment,
 	groupByID map[int64]dbs.Group,
 	teamNameByID map[int64]string,
 ) ([]calendar.PresencialConflict, []calendar.PresencialConflict) {
@@ -244,8 +244,8 @@ func classifyPresencialConflicts(
 		if !ok {
 			continue
 		}
-		dayFrom := presencialTimeHHMM(day.PresencialTimeFrom)
-		dayTo := presencialTimeHHMM(day.PresencialTimeTo)
+		dayFrom := presencialTimeHHMM(day.TimeFrom)
+		dayTo := presencialTimeHHMM(day.TimeTo)
 		for _, cand := range candidates {
 			if cand.GroupID == day.GroupID {
 				continue
@@ -260,8 +260,8 @@ func classifyPresencialConflicts(
 			if !ok {
 				continue
 			}
-			candFrom := presencialTimeHHMM(cand.PresencialTimeFrom)
-			candTo := presencialTimeHHMM(cand.PresencialTimeTo)
+			candFrom := presencialTimeHHMM(cand.TimeFrom)
+			candTo := presencialTimeHHMM(cand.TimeTo)
 			if !presencialRangesOverlap(candFrom, candTo, dayFrom, dayTo) {
 				continue
 			}
@@ -299,8 +299,8 @@ func classifyPresencialConflicts(
 // presencialCandidates filtra las filas que quedan training+presencial (D1):
 // solo esas disparan la detección; un día que deja de ser presencial, se
 // borra o se cancela nunca participa.
-func presencialCandidates(rows []dbs.GroupCalendarDay) []dbs.GroupCalendarDay {
-	candidates := make([]dbs.GroupCalendarDay, 0, len(rows))
+func presencialCandidates(rows []dbs.GroupAssignment) []dbs.GroupAssignment {
+	candidates := make([]dbs.GroupAssignment, 0, len(rows))
 	for _, r := range rows {
 		if r.IsPresencial && r.Kind == string(constants.GroupCalendarDayKindTraining) {
 			candidates = append(candidates, r)
@@ -313,7 +313,7 @@ func presencialCandidates(rows []dbs.GroupCalendarDay) []dbs.GroupCalendarDay {
 // candidatos, derivando las fechas de ellos. Devuelve cross (bloqueantes) y
 // same (warnings) ya clasificados.
 func (s *calendarService) detectPresencialCollisions(
-	ctx *gin.Context, db *gorm.DB, ownerID int64, excludeGroupID *int64, excludeDayIDs []int64, candidates []dbs.GroupCalendarDay,
+	ctx *gin.Context, db *gorm.DB, ownerID int64, excludeGroupID *int64, excludeDayIDs []int64, candidates []dbs.GroupAssignment,
 ) ([]calendar.PresencialConflict, []calendar.PresencialConflict, error) {
 	if len(candidates) == 0 {
 		return nil, nil, nil
@@ -326,31 +326,31 @@ func (s *calendarService) detectPresencialCollisions(
 }
 
 type calendarService struct {
-	calendarDao     daos.GroupCalendarDaoInterface
+	calendarDao     daos.GroupAssignmentDaoInterface
 	groupDao        daos.GroupDaoInterface
 	teamDao         daos.TeamDaoInterface
 	groupUserDao    daos.GroupUserDaoInterface
 	teamUserDao     daos.TeamUserDaoInterface
 	trainingPlanDao daos.TrainingPlanDaoInterface
-	planDayDao      daos.PlanDayDaoInterface
+	planActivityDao daos.PlanActivityDaoInterface
 	sessionDao      daos.SessionDaoInterface
 	db              *gorm.DB
 }
 
 func NewCalendarService(
-	calendarDao daos.GroupCalendarDaoInterface,
+	calendarDao daos.GroupAssignmentDaoInterface,
 	groupDao daos.GroupDaoInterface,
 	teamDao daos.TeamDaoInterface,
 	groupUserDao daos.GroupUserDaoInterface,
 	teamUserDao daos.TeamUserDaoInterface,
 	trainingPlanDao daos.TrainingPlanDaoInterface,
-	planDayDao daos.PlanDayDaoInterface,
+	planActivityDao daos.PlanActivityDaoInterface,
 	sessionDao daos.SessionDaoInterface,
 	db *gorm.DB,
 ) CalendarServiceInterface {
 	return &calendarService{
 		calendarDao: calendarDao, groupDao: groupDao, teamDao: teamDao, groupUserDao: groupUserDao,
-		teamUserDao: teamUserDao, trainingPlanDao: trainingPlanDao, planDayDao: planDayDao, sessionDao: sessionDao, db: db,
+		teamUserDao: teamUserDao, trainingPlanDao: trainingPlanDao, planActivityDao: planActivityDao, sessionDao: sessionDao, db: db,
 	}
 }
 
@@ -397,7 +397,7 @@ func (s *calendarService) isGroupOwnerOrMember(ctx *gin.Context, groupID, caller
 // Todo el día de hoy es escribible hasta la medianoche argentina, incluso si
 // el entrenamiento presencial ya empezó. La única excepción para fechas
 // pasadas sigue siendo SEEDING_ENABLED (design.md D14).
-func isCalendarDayClosed(day dbs.GroupCalendarDay, now time.Time) bool {
+func isCalendarDayClosed(day dbs.GroupAssignment, now time.Time) bool {
 	today := gametime.DateOnly(now)
 	dayDate := time.Date(day.Date.Year(), day.Date.Month(), day.Date.Day(), 0, 0, 0, 0, gametime.Location)
 	if dayDate.Before(today) {
@@ -438,7 +438,7 @@ func planIDTag(planID *int64) string {
 	return fmt.Sprintf("%d", *planID)
 }
 
-func existingPlanID(day *dbs.GroupCalendarDay) *int64 {
+func existingPlanID(day *dbs.GroupAssignment) *int64 {
 	if day == nil {
 		return nil
 	}
@@ -490,8 +490,8 @@ func (s *calendarService) validateDayFields(req calendar.CalendarDayRequest, cur
 	return nil
 }
 
-func (s *calendarService) buildRow(ctx *gin.Context, groupID int64, date time.Time, req calendar.CalendarDayRequest) (*dbs.GroupCalendarDay, error) {
-	row := &dbs.GroupCalendarDay{GroupID: groupID, Date: date, Kind: req.Kind}
+func (s *calendarService) buildRow(ctx *gin.Context, groupID int64, date time.Time, req calendar.CalendarDayRequest) (*dbs.GroupAssignment, error) {
+	row := &dbs.GroupAssignment{GroupID: groupID, Date: date, Kind: req.Kind}
 	switch req.Kind {
 	case string(constants.GroupCalendarDayKindOther):
 		row.OtherName = req.OtherName
@@ -508,18 +508,18 @@ func (s *calendarService) buildRow(ctx *gin.Context, groupID int64, date time.Ti
 		if err != nil {
 			return nil, fmt.Errorf("presencial_time_to debe tener formato HH:MM")
 		}
-		row.PresencialTimeFrom = &parsedFrom
-		row.PresencialTimeTo = &parsedTo
+		row.TimeFrom = &parsedFrom
+		row.TimeTo = &parsedTo
 		locationJSON, err := jsonMarshalLocation(req.PresencialLocation)
 		if err != nil {
 			return nil, err
 		}
-		row.PresencialLocation = locationJSON
+		row.Location = locationJSON
 	}
 	return row, nil
 }
 
-func calendarRequestFromPlanDay(day dbs.PlanDay) (calendar.CalendarDayRequest, error) {
+func calendarRequestFromPlanDay(day dbs.PlanActivity) (calendar.CalendarDayRequest, error) {
 	req := calendar.CalendarDayRequest{Kind: day.Kind, SessionID: day.SessionID, OtherName: day.OtherName}
 	if day.DefaultPresencial {
 		isPresencial := true
@@ -949,7 +949,7 @@ func (s *calendarService) deleteSupersededInstances(ctx *gin.Context, tx *gorm.D
 	return sessionInstanceDao.DeleteByIDs(ctx, deletable)
 }
 
-func closedDayForRequest(existing *dbs.GroupCalendarDay, candidate *dbs.GroupCalendarDay, now time.Time) bool {
+func closedDayForRequest(existing *dbs.GroupAssignment, candidate *dbs.GroupAssignment, now time.Time) bool {
 	if existing != nil {
 		return isCalendarDayClosed(*existing, now)
 	}
@@ -975,10 +975,10 @@ func (s *calendarService) UpsertDay(ctx *gin.Context, groupID, callerID int64, d
 	if s.db == nil {
 		return s.upsertDayMock(ctx, groupID, callerID, date, req)
 	}
-	var saved dbs.GroupCalendarDay
+	var saved dbs.GroupAssignment
 	var sameWarnings []calendar.PresencialConflict
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		txCalendarDao := daos.NewGroupCalendarDayDao(tx)
+		txCalendarDao := daos.NewGroupAssignmentDao(tx)
 		txExisting, err := txCalendarDao.FindByGroupAndDate(ctx, groupID, date)
 		if err != nil {
 			return err
@@ -1010,7 +1010,7 @@ func (s *calendarService) UpsertDay(ctx *gin.Context, groupID, callerID int64, d
 			if txExisting != nil {
 				excludeIDs = []int64{txExisting.ID}
 			}
-			cross, same, derr := s.detectPresencialCollisions(ctx, tx, callerID, &groupID, excludeIDs, []dbs.GroupCalendarDay{*row})
+			cross, same, derr := s.detectPresencialCollisions(ctx, tx, callerID, &groupID, excludeIDs, []dbs.GroupAssignment{*row})
 			if derr != nil {
 				return derr
 			}
@@ -1132,7 +1132,7 @@ func (s *calendarService) DeleteDay(ctx *gin.Context, groupID, callerID int64, d
 		return nil
 	}
 	err = s.db.Transaction(func(tx *gorm.DB) error {
-		txCalendarDao := daos.NewGroupCalendarDayDao(tx)
+		txCalendarDao := daos.NewGroupAssignmentDao(tx)
 		txExisting, err := txCalendarDao.FindByGroupAndDate(ctx, groupID, date)
 		if err != nil {
 			return err
@@ -1162,7 +1162,7 @@ func (s *calendarService) DeleteDay(ctx *gin.Context, groupID, callerID int64, d
 	return nil
 }
 
-func (s *calendarService) toCalendarDayResponse(ctx *gin.Context, d dbs.GroupCalendarDay) (calendar.CalendarDayResponse, error) {
+func (s *calendarService) toCalendarDayResponse(ctx *gin.Context, d dbs.GroupAssignment) (calendar.CalendarDayResponse, error) {
 	inst, err := s.sessionInstanceResponse(ctx, s.db, d.SessionInstanceID)
 	if err != nil {
 		return calendar.CalendarDayResponse{}, err
@@ -1174,22 +1174,22 @@ func (s *calendarService) toCalendarDayResponse(ctx *gin.Context, d dbs.GroupCal
 // mapping embebido de la fila es exactamente el de siempre; el detalle de
 // instancia llega ya resuelto (nil cuando el día no tiene instancia o la DB
 // no está disponible).
-func buildDayResponse(d dbs.GroupCalendarDay, inst *instance.SessionInstanceResponse) calendar.CalendarDayResponse {
+func buildDayResponse(d dbs.GroupAssignment, inst *instance.SessionInstanceResponse) calendar.CalendarDayResponse {
 	resp := calendar.CalendarDayResponse{
 		ID: d.ID, GroupID: d.GroupID, Date: d.Date.Format("2006-01-02"), Kind: d.Kind,
 		OtherName: d.OtherName, CancelledReason: d.CancelledReason,
 		IsPresencial: d.IsPresencial, SourcePlanID: d.SourcePlanID, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}
-	if d.PresencialTimeFrom != nil {
-		formatted := d.PresencialTimeFrom.UTC().Format("15:04")
+	if d.TimeFrom != nil {
+		formatted := d.TimeFrom.UTC().Format("15:04")
 		resp.PresencialTimeFrom = &formatted
 	}
-	if d.PresencialTimeTo != nil {
-		formatted := d.PresencialTimeTo.UTC().Format("15:04")
+	if d.TimeTo != nil {
+		formatted := d.TimeTo.UTC().Format("15:04")
 		resp.PresencialTimeTo = &formatted
 	}
-	if d.PresencialLocation != nil {
-		loc, err := jsonUnmarshalLocation(*d.PresencialLocation)
+	if d.Location != nil {
+		loc, err := jsonUnmarshalLocation(*d.Location)
 		if err == nil {
 			resp.PresencialLocation = loc
 		}
@@ -1201,7 +1201,7 @@ func buildDayResponse(d dbs.GroupCalendarDay, inst *instance.SessionInstanceResp
 // toCalendarDayResponses arma las respuestas de un rango/lista de días con
 // un solo batch de instancias (2 queries) en vez de una por día; el path
 // por fila (toCalendarDayResponse) queda intacto para callers de fila única.
-func (s *calendarService) toCalendarDayResponses(ctx *gin.Context, days []dbs.GroupCalendarDay) ([]calendar.CalendarDayResponse, error) {
+func (s *calendarService) toCalendarDayResponses(ctx *gin.Context, days []dbs.GroupAssignment) ([]calendar.CalendarDayResponse, error) {
 	responses := make([]calendar.CalendarDayResponse, len(days))
 	if len(days) == 0 {
 		return responses, nil
@@ -1323,7 +1323,7 @@ func (s *calendarService) Stamp(ctx *gin.Context, groupID, callerID int64, req c
 	if plan.OwnerID != callerID {
 		return calendar.CalendarMutationResponse{}, ErrCalendarPlanForbidden
 	}
-	planDays, err := s.planDayDao.FindByPlan(ctx, req.PlanID)
+	planDays, err := s.planActivityDao.FindByPlan(ctx, req.PlanID)
 	if err != nil {
 		return calendar.CalendarMutationResponse{}, fmt.Errorf("error al buscar días del plan")
 	}
@@ -1393,10 +1393,10 @@ func (s *calendarService) Stamp(ctx *gin.Context, groupID, callerID int64, req c
 		}
 		return calendar.CalendarMutationResponse{}, fmt.Errorf("no hay DB disponible para estampar plan")
 	}
-	rows := make([]dbs.GroupCalendarDay, len(idx))
+	rows := make([]dbs.GroupAssignment, len(idx))
 	var sameWarnings []calendar.PresencialConflict
 	err = s.db.Transaction(func(tx *gorm.DB) error {
-		txCalendarDao := daos.NewGroupCalendarDayDao(tx)
+		txCalendarDao := daos.NewGroupAssignmentDao(tx)
 		// D7: 1 lectura para todas las fechas del lote; los guards de abajo
 		// se evalúan en memoria con el mismo orden y mensajes que la lectura
 		// por fecha.
@@ -1404,7 +1404,7 @@ func (s *calendarService) Stamp(ctx *gin.Context, groupID, callerID int64, req c
 		if err != nil {
 			return err
 		}
-		existingByDate := make(map[string]*dbs.GroupCalendarDay, len(targetDates))
+		existingByDate := make(map[string]*dbs.GroupAssignment, len(targetDates))
 		for i := range existingDays {
 			existingByDate[existingDays[i].Date.Format("2006-01-02")] = &existingDays[i]
 		}
@@ -1422,10 +1422,10 @@ func (s *calendarService) Stamp(ctx *gin.Context, groupID, callerID int64, req c
 			if err := s.validateDayFields(planReq, currentKind, false); err != nil {
 				return err
 			}
-			row := dbs.GroupCalendarDay{
+			row := dbs.GroupAssignment{
 				GroupID: groupID, Date: date, Kind: planDays[i].Kind, OtherName: planDays[i].OtherName,
-				IsPresencial: planDays[i].DefaultPresencial, PresencialTimeFrom: planDays[i].DefaultTimeFrom,
-				PresencialTimeTo: planDays[i].DefaultTimeTo, PresencialLocation: planDays[i].DefaultLocation,
+				IsPresencial: planDays[i].DefaultPresencial, TimeFrom: planDays[i].DefaultTimeFrom,
+				TimeTo: planDays[i].DefaultTimeTo, Location: planDays[i].DefaultLocation,
 				SourcePlanID: &req.PlanID,
 			}
 			rows[j] = row
@@ -1481,7 +1481,7 @@ func (s *calendarService) Stamp(ctx *gin.Context, groupID, callerID int64, req c
 				rows[i].SessionInstanceID = newInstanceIDs[i]
 			}
 		}
-		rowPointers := make([]*dbs.GroupCalendarDay, len(rows))
+		rowPointers := make([]*dbs.GroupAssignment, len(rows))
 		for i := range rows {
 			rowPointers[i] = &rows[i]
 		}
@@ -1540,8 +1540,8 @@ func (s *calendarService) Bulk(ctx *gin.Context, groupID, callerID int64, req ca
 		dates[i] = date
 	}
 	if s.db == nil {
-		existing := make([]*dbs.GroupCalendarDay, len(dates))
-		rows := make([]*dbs.GroupCalendarDay, len(dates))
+		existing := make([]*dbs.GroupAssignment, len(dates))
+		rows := make([]*dbs.GroupAssignment, len(dates))
 		missing := make([]string, 0)
 		for i, date := range dates {
 			var err error
@@ -1601,10 +1601,10 @@ func (s *calendarService) Bulk(ctx *gin.Context, groupID, callerID int64, req ca
 		}
 		return calendar.CalendarMutationResponse{Days: responses}, nil
 	}
-	rows := make([]dbs.GroupCalendarDay, len(dates))
+	rows := make([]dbs.GroupAssignment, len(dates))
 	var sameWarnings []calendar.PresencialConflict
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		txCalendarDao := daos.NewGroupCalendarDayDao(tx)
+		txCalendarDao := daos.NewGroupAssignmentDao(tx)
 		// D7: 1 lectura para todas las fechas del lote; los guards de abajo
 		// se evalúan en memoria con el mismo orden y mensajes que la lectura
 		// por fecha.
@@ -1612,11 +1612,11 @@ func (s *calendarService) Bulk(ctx *gin.Context, groupID, callerID int64, req ca
 		if err != nil {
 			return err
 		}
-		dayByDate := make(map[string]*dbs.GroupCalendarDay, len(existingDays))
+		dayByDate := make(map[string]*dbs.GroupAssignment, len(existingDays))
 		for i := range existingDays {
 			dayByDate[existingDays[i].Date.Format("2006-01-02")] = &existingDays[i]
 		}
-		existing := make([]*dbs.GroupCalendarDay, len(dates))
+		existing := make([]*dbs.GroupAssignment, len(dates))
 		for i, date := range dates {
 			existing[i] = dayByDate[date.Format("2006-01-02")]
 		}
@@ -1695,7 +1695,7 @@ func (s *calendarService) Bulk(ctx *gin.Context, groupID, callerID int64, req ca
 				rows[i].SessionInstanceID = newInstanceIDs[i]
 			}
 		}
-		rowPointers := make([]*dbs.GroupCalendarDay, len(rows))
+		rowPointers := make([]*dbs.GroupAssignment, len(rows))
 		for i := range rows {
 			rowPointers[i] = &rows[i]
 		}
@@ -1764,7 +1764,7 @@ func (s *calendarService) BulkClear(ctx *gin.Context, groupID, callerID int64, r
 		return s.calendarDao.DeleteByDates(ctx, groupID, dates)
 	}
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		txCalendarDao := daos.NewGroupCalendarDayDao(tx)
+		txCalendarDao := daos.NewGroupAssignmentDao(tx)
 		// D7: 1 lectura para todas las fechas; las cerradas se evalúan en
 		// memoria en el MISMO orden/criterio que el loop por fecha de antes
 		// (por fechas del input → el 422 lista las cerradas como hoy).
@@ -1772,7 +1772,7 @@ func (s *calendarService) BulkClear(ctx *gin.Context, groupID, callerID int64, r
 		if err != nil {
 			return err
 		}
-		dayByDate := make(map[string]*dbs.GroupCalendarDay, len(existing))
+		dayByDate := make(map[string]*dbs.GroupAssignment, len(existing))
 		for i := range existing {
 			dayByDate[existing[i].Date.Format("2006-01-02")] = &existing[i]
 		}
@@ -1834,12 +1834,12 @@ func (s *calendarService) Shift(ctx *gin.Context, groupID, callerID int64, req c
 		}
 		return calendar.CalendarMutationResponse{}, fmt.Errorf("no hay DB disponible para correr fechas")
 	}
-	var affected []dbs.GroupCalendarDay
+	var affected []dbs.GroupAssignment
 	var sameWarnings []calendar.PresencialConflict
 	// Updating from the latest date backwards avoids transient unique-key
 	// collisions while shifting several rows forward by the same amount.
 	err = s.db.Transaction(func(tx *gorm.DB) error {
-		txCalendarDao := daos.NewGroupCalendarDayDao(tx)
+		txCalendarDao := daos.NewGroupAssignmentDao(tx)
 		var err error
 		affected, err = txCalendarDao.FindByGroupAndRange(ctx, groupID, fromDate, farFuture)
 		if err != nil {
@@ -1859,13 +1859,13 @@ func (s *calendarService) Shift(ctx *gin.Context, groupID, callerID int64, req c
 		// colisione consigo misma en su fecha destino. Cross → rollback (Shift
 		// es atómico); force NO aplica. Same-team → warnings.
 		movedIDs := make([]int64, 0, len(affected))
-		candidates := make([]dbs.GroupCalendarDay, 0, len(affected))
+		candidates := make([]dbs.GroupAssignment, 0, len(affected))
 		for _, a := range affected {
 			movedIDs = append(movedIDs, a.ID)
 			if a.Kind == string(constants.GroupCalendarDayKindTraining) && a.IsPresencial {
-				candidates = append(candidates, dbs.GroupCalendarDay{
+				candidates = append(candidates, dbs.GroupAssignment{
 					GroupID: groupID, Date: a.Date.AddDate(0, 0, req.Days), Kind: a.Kind,
-					IsPresencial: a.IsPresencial, PresencialTimeFrom: a.PresencialTimeFrom, PresencialTimeTo: a.PresencialTimeTo,
+					IsPresencial: a.IsPresencial, TimeFrom: a.TimeFrom, TimeTo: a.TimeTo,
 				})
 			}
 		}
@@ -1877,7 +1877,7 @@ func (s *calendarService) Shift(ctx *gin.Context, groupID, callerID int64, req c
 			return newCalendarPresencialCollisionError(cross)
 		}
 		sameWarnings = same
-		ordered := append([]dbs.GroupCalendarDay(nil), affected...)
+		ordered := append([]dbs.GroupAssignment(nil), affected...)
 		sort.Slice(ordered, func(i, j int) bool { return ordered[i].Date.After(ordered[j].Date) })
 		// Collision guard: re-chequear dentro de la tx que ninguna fecha destino
 		// esté ocupada por una fila que NO va a moverse en este shift (p. ej.
@@ -1894,7 +1894,7 @@ func (s *calendarService) Shift(ctx *gin.Context, groupID, callerID int64, req c
 		if err != nil {
 			return err
 		}
-		occupantByDate := make(map[string]*dbs.GroupCalendarDay, len(occupants))
+		occupantByDate := make(map[string]*dbs.GroupAssignment, len(occupants))
 		for i := range occupants {
 			occupantByDate[occupants[i].Date.Format("2006-01-02")] = &occupants[i]
 		}
@@ -1906,9 +1906,9 @@ func (s *calendarService) Shift(ctx *gin.Context, groupID, callerID int64, req c
 		}
 		// Update batch: el DAO estaciona las filas y las lleva a destino en dos
 		// pasadas, así no importa el orden que elija Postgres para el unique.
-		shifts := make([]daos.GroupCalendarDayShift, len(ordered))
+		shifts := make([]daos.GroupAssignmentShift, len(ordered))
 		for i, a := range ordered {
-			shifts[i] = daos.GroupCalendarDayShift{OldDate: a.Date, NewDate: a.Date.AddDate(0, 0, req.Days)}
+			shifts[i] = daos.GroupAssignmentShift{OldDate: a.Date, NewDate: a.Date.AddDate(0, 0, req.Days)}
 		}
 		if err := txCalendarDao.UpdateDatesForShiftBatch(ctx, groupID, shifts); err != nil {
 			// Defensivo: una escritura concurrente puede chocar el unique
@@ -1990,7 +1990,7 @@ func (s *calendarService) NextSession(ctx *gin.Context, userID int64) (*calendar
 // sessionNamesByInstanceIDs resuelve en batch los nombres de las instancias
 // de los días de banner; un error de lectura deja los nombres nil sin romper
 // la respuesta (misma tolerancia que el lookup por fila anterior).
-func (s *calendarService) sessionNamesByInstanceIDs(ctx *gin.Context, days []dbs.GroupCalendarDay) map[int64]string {
+func (s *calendarService) sessionNamesByInstanceIDs(ctx *gin.Context, days []dbs.GroupAssignment) map[int64]string {
 	names := make(map[int64]string, len(days))
 	if s.db == nil {
 		return names
@@ -2089,16 +2089,16 @@ func (s *calendarService) NextPresencialSession(ctx *gin.Context, userID int64) 
 			resp.SessionName = &name
 		}
 	}
-	if day.PresencialTimeFrom != nil {
-		formatted := day.PresencialTimeFrom.UTC().Format("15:04")
+	if day.TimeFrom != nil {
+		formatted := day.TimeFrom.UTC().Format("15:04")
 		resp.PresencialTimeFrom = &formatted
 	}
-	if day.PresencialTimeTo != nil {
-		formatted := day.PresencialTimeTo.UTC().Format("15:04")
+	if day.TimeTo != nil {
+		formatted := day.TimeTo.UTC().Format("15:04")
 		resp.PresencialTimeTo = &formatted
 	}
-	if day.PresencialLocation != nil {
-		loc, err := jsonUnmarshalLocation(*day.PresencialLocation)
+	if day.Location != nil {
+		loc, err := jsonUnmarshalLocation(*day.Location)
 		if err == nil {
 			resp.PresencialLocation = loc
 		}
@@ -2109,7 +2109,7 @@ func (s *calendarService) NextPresencialSession(ctx *gin.Context, userID int64) 
 // distinctGroupIDsFromDays devuelve, en orden de aparición, los group_id
 // distintos de los días resueltos — limita el lookup de nombres a lo que
 // realmente se devuelve.
-func distinctGroupIDsFromDays(days []dbs.GroupCalendarDay) []int64 {
+func distinctGroupIDsFromDays(days []dbs.GroupAssignment) []int64 {
 	ids := make([]int64, 0, len(days))
 	seen := make(map[int64]struct{}, len(days))
 	for _, day := range days {
@@ -2147,7 +2147,7 @@ func (s *calendarService) groupNamesByIDs(ctx *gin.Context, groupIDs []int64) (m
 
 // bannerItem arma el shape común del banner. session_name sale de la
 // instancia congelada (nil si la instancia falta — no rompe).
-func (s *calendarService) bannerItem(day dbs.GroupCalendarDay, groupNames, sessionNames map[int64]string) *calendar.NextSessionBannerItem {
+func (s *calendarService) bannerItem(day dbs.GroupAssignment, groupNames, sessionNames map[int64]string) *calendar.NextSessionBannerItem {
 	item := &calendar.NextSessionBannerItem{
 		GroupID:   day.GroupID,
 		GroupName: groupNames[day.GroupID],
@@ -2162,22 +2162,22 @@ func (s *calendarService) bannerItem(day dbs.GroupCalendarDay, groupNames, sessi
 }
 
 // trainingBannerItem agrega los datos presenciales al banner común.
-func (s *calendarService) trainingBannerItem(day dbs.GroupCalendarDay, groupNames, sessionNames map[int64]string) *calendar.NextTrainingBannerItem {
+func (s *calendarService) trainingBannerItem(day dbs.GroupAssignment, groupNames, sessionNames map[int64]string) *calendar.NextTrainingBannerItem {
 	item := &calendar.NextTrainingBannerItem{
 		NextSessionBannerItem: *s.bannerItem(day, groupNames, sessionNames),
 		IsPresencial:          day.IsPresencial,
 	}
 	if day.IsPresencial {
-		if day.PresencialTimeFrom != nil {
-			formatted := day.PresencialTimeFrom.UTC().Format("15:04")
+		if day.TimeFrom != nil {
+			formatted := day.TimeFrom.UTC().Format("15:04")
 			item.PresencialTimeFrom = &formatted
 		}
-		if day.PresencialTimeTo != nil {
-			formatted := day.PresencialTimeTo.UTC().Format("15:04")
+		if day.TimeTo != nil {
+			formatted := day.TimeTo.UTC().Format("15:04")
 			item.PresencialTimeTo = &formatted
 		}
-		if day.PresencialLocation != nil {
-			loc, err := jsonUnmarshalLocation(*day.PresencialLocation)
+		if day.Location != nil {
+			loc, err := jsonUnmarshalLocation(*day.Location)
 			if err == nil {
 				item.PresencialLocation = loc
 			}
@@ -2294,7 +2294,7 @@ func (s *calendarService) AdministeredCalendar(ctx *gin.Context, userID int64, f
 	// para reproducir el orden de esa query (date, presencial_time_from).
 	// Cancelled nunca participa (kind != training en el filtro) y sin otro
 	// día presencial en la fecha no hay colisión posible.
-	presencialByDate := make(map[string][]dbs.GroupCalendarDay)
+	presencialByDate := make(map[string][]dbs.GroupAssignment)
 	for _, d := range days {
 		if d.IsPresencial && d.Kind == string(constants.GroupCalendarDayKindTraining) {
 			key := d.Date.Format("2006-01-02")
@@ -2303,7 +2303,7 @@ func (s *calendarService) AdministeredCalendar(ctx *gin.Context, userID int64, f
 	}
 	for _, presencialDays := range presencialByDate {
 		sort.Slice(presencialDays, func(i, j int) bool {
-			return presencialTimeHHMM(presencialDays[i].PresencialTimeFrom) < presencialTimeHHMM(presencialDays[j].PresencialTimeFrom)
+			return presencialTimeHHMM(presencialDays[i].TimeFrom) < presencialTimeHHMM(presencialDays[j].TimeFrom)
 		})
 	}
 	collisionByDayID := make(map[int64]*calendar.PresencialCollision)
@@ -2328,8 +2328,8 @@ func (s *calendarService) AdministeredCalendar(ctx *gin.Context, userID int64, f
 		}
 		for _, d := range presencialDays {
 			group := groupByID[d.GroupID]
-			dayFrom := presencialTimeHHMM(d.PresencialTimeFrom)
-			dayTo := presencialTimeHHMM(d.PresencialTimeTo)
+			dayFrom := presencialTimeHHMM(d.TimeFrom)
+			dayTo := presencialTimeHHMM(d.TimeTo)
 			conflicts := make([]calendar.PresencialConflict, 0, len(uniqueConflicts))
 			isCross := false
 			for _, c := range uniqueConflicts {

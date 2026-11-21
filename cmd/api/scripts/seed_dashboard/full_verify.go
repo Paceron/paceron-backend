@@ -170,14 +170,14 @@ func (s *fullSeeder) resolveExistingFullClock() error {
 
 func (s *fullSeeder) resolveFullClockForPlan(planID int64) error {
 	var dates []time.Time
-	if err := s.db.Model(&dbs.GroupCalendarDay{}).Where("group_id = ? AND source_plan_id = ?", s.scope.groupAMainID, planID).Order("date").Pluck("date", &dates).Error; err != nil {
+	if err := s.db.Model(&dbs.GroupAssignment{}).Where("group_id = ? AND source_plan_id = ?", s.scope.groupAMainID, planID).Order("date").Pluck("date", &dates).Error; err != nil {
 		return fmt.Errorf("resolver ancla del calendario full: %w", err)
 	}
 	if len(dates) == 0 {
 		return nil
 	}
 	anchor := fullDBDate(dates[0])
-	var day dbs.GroupCalendarDay
+	var day dbs.GroupAssignment
 	if err := s.db.Where("group_id = ? AND date = ?", s.scope.groupAMainID, anchor.AddDate(0, 0, 21)).Take(&day).Error; err == nil && day.PresencialOpenedAt != nil {
 		clock := day.PresencialOpenedAt.In(gametime.Location).Add(20 * time.Minute)
 		year, month, date := anchor.AddDate(0, 0, 21).Date()
@@ -252,7 +252,7 @@ func (s *fullSeeder) verifyFullUsers() error {
 
 func (s *fullSeeder) verifyFullCalendar() error {
 	date := fullDate(s.now)
-	var day dbs.GroupCalendarDay
+	var day dbs.GroupAssignment
 	if err := s.db.Where("group_id = ? AND date = ?", s.scope.groupAMainID, date).Take(&day).Error; err != nil {
 		return fmt.Errorf("calendario de hoy del grupo principal: %w", err)
 	}
@@ -267,10 +267,10 @@ func (s *fullSeeder) verifyFullCalendar() error {
 		return fmt.Errorf("la sesión del calendario de hoy no es la instancia full esperada")
 	}
 	var cancelled, future int64
-	if err := s.db.Model(&dbs.GroupCalendarDay{}).Where("group_id = ? AND date = ? AND kind = 'cancelled' AND source_plan_id = ?", s.scope.groupAMainID, date.AddDate(0, 0, 12), s.ids.trainingPlans["full_14_days"]).Count(&cancelled).Error; err != nil {
+	if err := s.db.Model(&dbs.GroupAssignment{}).Where("group_id = ? AND date = ? AND kind = 'cancelled' AND source_plan_id = ?", s.scope.groupAMainID, date.AddDate(0, 0, 12), s.ids.trainingPlans["full_14_days"]).Count(&cancelled).Error; err != nil {
 		return err
 	}
-	if err := s.db.Model(&dbs.GroupCalendarDay{}).Where("group_id = ? AND date = ? AND kind = 'training' AND is_presencial = true", s.scope.groupAMainID, date.AddDate(0, 0, 1)).Count(&future).Error; err != nil {
+	if err := s.db.Model(&dbs.GroupAssignment{}).Where("group_id = ? AND date = ? AND kind = 'training' AND is_presencial = true", s.scope.groupAMainID, date.AddDate(0, 0, 1)).Count(&future).Error; err != nil {
 		return err
 	}
 	if cancelled != 1 || future != 1 {
@@ -473,7 +473,7 @@ func ensureFullScopeEmpty(db *gorm.DB) error {
 		{"exercises", "description LIKE ? AND owner_id IN (SELECT id FROM users WHERE email LIKE ?)", []any{"%" + fullSeedMarker + "%", "%@seed-full.local"}},
 		{"sessions", "description LIKE ? AND owner_id IN (SELECT id FROM users WHERE email LIKE ?)", []any{"%" + fullSeedMarker + "%", "%@seed-full.local"}},
 		{"training_plans", "description LIKE ? AND owner_id IN (SELECT id FROM users WHERE email LIKE ?)", []any{"%" + fullSeedMarker + "%", "%@seed-full.local"}},
-		{"group_calendar_days", "source_plan_id IN (SELECT id FROM training_plans WHERE description LIKE ?)", []any{"%" + fullSeedMarker + "%"}},
+		{"group_assignments", "source_plan_id IN (SELECT id FROM training_plans WHERE description LIKE ?)", []any{"%" + fullSeedMarker + "%"}},
 		{"session_instances", "description LIKE ? OR source_session_id IN (SELECT id FROM sessions WHERE description LIKE ?)", []any{"%" + fullSeedMarker + "%", "%" + fullSeedMarker + "%"}},
 		{"exercise_instances", "description LIKE ?", []any{"%" + fullSeedMarker + "%"}},
 		{"competition", "team_id IN ?", []any{[]int64{fullTeamAID, fullTeamBID}}},

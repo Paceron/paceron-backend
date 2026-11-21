@@ -158,7 +158,7 @@ func TestActivityComparisonService_GetSessionComparison_OwnSession(t *testing.T)
 func TestActivityComparisonService_GetSessionComparison_OrphanUsesFeedbackDateAndPresencialSchedule(t *testing.T) {
 	day := seededDay(500, 1, false)
 	from := time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC)
-	day.PresencialTimeFrom = &from
+	day.TimeFrom = &from
 	dao := &mockComparisonDao{sessionDay: &day, exercises: seededExercises(500), feedback: seededFeedback(500)}
 	svc := comparisonServiceFor(dao, accessDao(map[int64]bool{19: true}, nil))
 

@@ -68,7 +68,7 @@ func TestTrainingPlanService_List_BatchQueriesAndShape(t *testing.T) {
 	batchDB := countingDB(t, db, &counter)
 
 	planDao := daos.NewTrainingPlanDao(db)
-	planDayDao := daos.NewPlanDayDao(db)
+	planActivityDao := daos.NewPlanActivityDao(db)
 	sessionDao := daos.NewSessionDao(db)
 	sess := dbs.Session{OwnerID: 42, Name: "S plan"}
 	require.NoError(t, sessionDao.Create(nil, &sess))
@@ -79,16 +79,16 @@ func TestTrainingPlanService_List_BatchQueriesAndShape(t *testing.T) {
 		require.NoError(t, planDao.Create(nil, &plan))
 		// días con sequence_no no correlativo de id: el batch debe ordenar
 		// por sequence_no dentro de cada plan igual que el per-row
-		rows := []dbs.PlanDay{
+		rows := []dbs.PlanActivity{
 			{SequenceNo: 3, Kind: "rest"},
 			{SequenceNo: 1, Kind: "training", SessionID: &sess.ID},
 			{SequenceNo: 2, Kind: "other", OtherName: strPtrTP("Elongación")},
 		}
-		require.NoError(t, planDayDao.ReplaceForPlan(nil, plan.ID, rows))
+		require.NoError(t, planActivityDao.ReplaceForPlan(nil, plan.ID, rows))
 		created[i] = plan
 	}
 
-	svc := NewTrainingPlanService(planDao, planDayDao, sessionDao, daos.NewGroupCalendarDayDao(db))
+	svc := NewTrainingPlanService(planDao, planActivityDao, sessionDao, daos.NewGroupAssignmentDao(db))
 	responses, err := svc.List(nil, 42)
 	require.NoError(t, err)
 	require.Len(t, responses, 3)
@@ -101,7 +101,7 @@ func TestTrainingPlanService_List_BatchQueriesAndShape(t *testing.T) {
 	}
 
 	counter = 0
-	batchSvc := NewTrainingPlanService(daos.NewTrainingPlanDao(batchDB), daos.NewPlanDayDao(batchDB), daos.NewSessionDao(batchDB), daos.NewGroupCalendarDayDao(db))
+	batchSvc := NewTrainingPlanService(daos.NewTrainingPlanDao(batchDB), daos.NewPlanActivityDao(batchDB), daos.NewSessionDao(batchDB), daos.NewGroupAssignmentDao(db))
 	batchSvc.List(nil, 42)
 	assert.Equal(t, 2, counter, "1 FindByOwner + 1 FindByPlanIDs para N planes")
 

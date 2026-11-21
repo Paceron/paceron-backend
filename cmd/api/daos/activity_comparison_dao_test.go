@@ -42,7 +42,7 @@ func cmpSession(t *testing.T, db *gorm.DB, name string) *dbs.SessionInstance {
 
 func cmpDay(t *testing.T, db *gorm.DB, groupID int64, day int, kind string, sessionID *int64) {
 	t.Helper()
-	require.NoError(t, db.Create(&dbs.GroupCalendarDay{GroupID: groupID, Date: cmpDate(day), Kind: kind, SessionInstanceID: sessionID}).Error)
+	require.NoError(t, db.Create(&dbs.GroupAssignment{GroupID: groupID, Date: cmpDate(day), Kind: kind, SessionInstanceID: sessionID}).Error)
 }
 
 func cmpExerciseLink(t *testing.T, db *gorm.DB, sessionID int64, name string, minutes *int) *dbs.ExerciseInstance {

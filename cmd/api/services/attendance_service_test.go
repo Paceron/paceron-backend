@@ -603,18 +603,18 @@ func validSessionCtx() *daos.AttendanceSessionContext {
 	to := time.Date(2026, 9, 24, 20, 0, 0, 0, time.UTC)
 	location := `{"lat":-34.6,"lng":-58.4}`
 	return &daos.AttendanceSessionContext{
-		SessionInstanceID:  42,
-		SessionName:        "Intervalos 800m",
-		Date:               time.Date(2026, 9, 24, 0, 0, 0, 0, time.UTC),
-		Kind:               string(constants.GroupCalendarDayKindTraining),
-		IsPresencial:       true,
-		PresencialTimeFrom: &from,
-		PresencialTimeTo:   &to,
-		PresencialLocation: &location,
-		GroupID:            7,
-		GroupName:          "Plan A",
-		TeamID:             5,
-		TeamName:           "Los Andes",
+		SessionInstanceID: 42,
+		SessionName:       "Intervalos 800m",
+		Date:              time.Date(2026, 9, 24, 0, 0, 0, 0, time.UTC),
+		Kind:              string(constants.GroupCalendarDayKindTraining),
+		IsPresencial:      true,
+		TimeFrom:          &from,
+		TimeTo:            &to,
+		Location:          &location,
+		GroupID:           7,
+		GroupName:         "Plan A",
+		TeamID:            5,
+		TeamName:          "Los Andes",
 	}
 }
 
@@ -874,7 +874,7 @@ func TestAttendanceService_ListAttendanceSessions(t *testing.T) {
 				assert.Equal(t, int64(5), tID)
 				return []daos.SessionAttendanceOption{
 					{SessionInstanceID: 42, Name: "Intervalos", Date: time.Date(2026, 9, 24, 0, 0, 0, 0, time.UTC),
-						PresencialTimeFrom: &from, PresencialTimeTo: &to, AttendedCount: 3},
+						TimeFrom: &from, TimeTo: &to, AttendedCount: 3},
 				}, nil
 			}
 		})

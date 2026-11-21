@@ -31,7 +31,7 @@ func presencialPlan2Days(t *testing.T, db *gorm.DB, ownerID int64, tag string, s
 	locJSON, err := json.Marshal(trainingplan.Location{Lat: -34.6, Lng: -58.4})
 	require.NoError(t, err)
 	loc := string(locJSON)
-	pd := dbs.PlanDay{PlanID: plan.ID, SequenceNo: 2, Kind: "training", SessionID: &sessionID,
+	pd := dbs.PlanActivity{PlanID: plan.ID, SequenceNo: 2, Kind: "training", SessionID: &sessionID,
 		DefaultPresencial: true, DefaultTimeFrom: &from, DefaultTimeTo: &to, DefaultLocation: &loc}
 	require.NoError(t, db.Create(&pd).Error)
 	return plan
@@ -47,9 +47,9 @@ func TestPresencialWiring_UpsertDay_CanceladoSuperpuestoNoBloquea(t *testing.T) 
 	session, _ := referenciaCatalogSession(t, db, owner.ID, "pwcx1")
 	date := time.Now().AddDate(0, 0, 5)
 	cancelledFrom, cancelledTo := presencialServiceTimes(9, 10)
-	require.NoError(t, daos.NewGroupCalendarDayDao(db).Upsert(nil, &dbs.GroupCalendarDay{
+	require.NoError(t, daos.NewGroupAssignmentDao(db).Upsert(nil, &dbs.GroupAssignment{
 		GroupID: groupB.ID, Date: date, Kind: "cancelled", IsPresencial: true,
-		PresencialTimeFrom: cancelledFrom, PresencialTimeTo: cancelledTo,
+		TimeFrom: cancelledFrom, TimeTo: cancelledTo,
 	}))
 	svc := presencialWiringSvc(db, false)
 
@@ -76,7 +76,7 @@ func TestPresencialWiring_UpsertDay_AsyncNoDetectaColisiones(t *testing.T) {
 	require.NoError(t, err, "un día no presencial nunca dispara la detección")
 	require.NotNil(t, resp)
 	assert.Empty(t, resp.SameTeamWarnings)
-	written, err := daos.NewGroupCalendarDayDao(db).FindByGroupAndDate(nil, groupA.ID, date)
+	written, err := daos.NewGroupAssignmentDao(db).FindByGroupAndDate(nil, groupA.ID, date)
 	require.NoError(t, err)
 	require.NotNil(t, written)
 	assert.False(t, written.IsPresencial)
@@ -112,7 +112,7 @@ func TestPresencialWiring_Stamp_CrossEnFechaNoExcluidaRechaza(t *testing.T) {
 	// Ninguna fecha del lote se escribe, ni siquiera la no excluida:
 	// la colisión aborta la transacción completa.
 	for _, d := range []time.Time{start, d2} {
-		written, err := daos.NewGroupCalendarDayDao(db).FindByGroupAndDate(nil, groupA.ID, d)
+		written, err := daos.NewGroupAssignmentDao(db).FindByGroupAndDate(nil, groupA.ID, d)
 		require.NoError(t, err)
 		assert.Nil(t, written, "nada se escribe cuando un cross rechaza el lote")
 	}
@@ -143,23 +143,23 @@ func TestPresencialWiring_Stamp_ColisionSoloEnFechaExcluidaGuarda(t *testing.T) 
 	assert.Equal(t, d2.Format("2006-01-02"), resp.Days[0].Date)
 	assert.Empty(t, resp.SameTeamWarnings)
 	// La fecha excluida de groupA no se creó; la del grupo colisionante queda intacta.
-	excluded, err := daos.NewGroupCalendarDayDao(db).FindByGroupAndDate(nil, groupA.ID, start)
+	excluded, err := daos.NewGroupAssignmentDao(db).FindByGroupAndDate(nil, groupA.ID, start)
 	require.NoError(t, err)
 	assert.Nil(t, excluded, "la fecha excluida no se toca")
-	kept, err := daos.NewGroupCalendarDayDao(db).FindByGroupAndDate(nil, groupB.ID, start)
+	kept, err := daos.NewGroupAssignmentDao(db).FindByGroupAndDate(nil, groupB.ID, start)
 	require.NoError(t, err)
 	require.NotNil(t, kept)
 	assert.Equal(t, groupB.ID, kept.GroupID)
 	// La fecha no excluida sí quedó persistida con los datos del plan.
-	written, err := daos.NewGroupCalendarDayDao(db).FindByGroupAndDate(nil, groupA.ID, d2)
+	written, err := daos.NewGroupAssignmentDao(db).FindByGroupAndDate(nil, groupA.ID, d2)
 	require.NoError(t, err)
 	require.NotNil(t, written, "la fecha no excluida se estampa")
 	assert.Equal(t, "training", written.Kind)
 	assert.True(t, written.IsPresencial)
-	require.NotNil(t, written.PresencialTimeFrom)
-	require.NotNil(t, written.PresencialTimeTo)
-	assert.Equal(t, 9, written.PresencialTimeFrom.UTC().Hour())
-	assert.Equal(t, 11, written.PresencialTimeTo.UTC().Hour())
+	require.NotNil(t, written.TimeFrom)
+	require.NotNil(t, written.TimeTo)
+	assert.Equal(t, 9, written.TimeFrom.UTC().Hour())
+	assert.Equal(t, 11, written.TimeTo.UTC().Hour())
 	require.NotNil(t, written.SourcePlanID)
 	assert.Equal(t, plan.ID, *written.SourcePlanID)
 	require.NotNil(t, written.SessionInstanceID, "training del plan instancia su sesión")
@@ -178,8 +178,8 @@ func TestFindPresencialCollisions_ExcludeGroupID_OmiteElGrupoExcluido(t *testing
 	groupB := extraOwnerTeamGroup(t, db, teamB.ID, "pwcx5-b")
 	date := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
 	seedPresencialServiceDay(t, db, groupB.ID, date, 9, 10)
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db).(*calendarService)
-	candidates := []dbs.GroupCalendarDay{presencialCandidate(groupA.ID, date, 9, 10)}
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db).(*calendarService)
+	candidates := []dbs.GroupAssignment{presencialCandidate(groupA.ID, date, 9, 10)}
 
 	cross, same, err := svc.findPresencialCollisions(nil, db, owner.ID, &groupB.ID, nil, []time.Time{date}, candidates)
 

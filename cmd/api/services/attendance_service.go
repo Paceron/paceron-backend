@@ -431,8 +431,8 @@ func (s *attendanceService) ListAttendanceSessions(ctx *gin.Context, authUserID,
 			SessionInstanceID:  o.SessionInstanceID,
 			Name:               o.Name,
 			Date:               o.Date,
-			PresencialTimeFrom: hhmmPtr(o.PresencialTimeFrom),
-			PresencialTimeTo:   hhmmPtr(o.PresencialTimeTo),
+			PresencialTimeFrom: hhmmPtr(o.TimeFrom),
+			PresencialTimeTo:   hhmmPtr(o.TimeTo),
 			AttendedCount:      o.AttendedCount,
 		})
 	}
@@ -483,9 +483,9 @@ func (s *attendanceService) GetSessionAttendance(ctx *gin.Context, authUserID, t
 			SessionInstanceID:  sessionCtx.SessionInstanceID,
 			Name:               sessionCtx.SessionName,
 			Date:               sessionCtx.Date,
-			PresencialTimeFrom: hhmmPtr(sessionCtx.PresencialTimeFrom),
-			PresencialTimeTo:   hhmmPtr(sessionCtx.PresencialTimeTo),
-			PresencialLocation: parseLocationPtr(sessionCtx.PresencialLocation),
+			PresencialTimeFrom: hhmmPtr(sessionCtx.TimeFrom),
+			PresencialTimeTo:   hhmmPtr(sessionCtx.TimeTo),
+			PresencialLocation: parseLocationPtr(sessionCtx.Location),
 			GroupID:            sessionCtx.GroupID,
 			GroupName:          sessionCtx.GroupName,
 			TeamID:             sessionCtx.TeamID,
@@ -600,7 +600,7 @@ func hhmmPtr(t *time.Time) *string {
 	return &formatted
 }
 
-// parseLocationPtr deserializa el jsonb de presencial_location. Un valor
+// parseLocationPtr deserializa el jsonb de location. Un valor
 // corrupto no puede romper la grilla entera: devuelve nil y el frontend muestra la
 // sesión sin ubicación.
 func parseLocationPtr(raw *string) *trainingplan.Location {

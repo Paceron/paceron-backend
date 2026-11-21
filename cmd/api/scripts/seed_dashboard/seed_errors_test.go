@@ -161,7 +161,7 @@ func TestSeeder_StampRechazaDiaAjenoYModoTestingEstricto(t *testing.T) {
 	window := seedWindow{Start: time.Date(2026, time.September, 28, 0, 0, 0, 0, time.UTC)}
 	target := window.weekStart(0)
 
-	require.NoError(t, db.Create(&dbs.GroupCalendarDay{
+	require.NoError(t, db.Create(&dbs.GroupAssignment{
 		GroupID: group.ID, Date: target, Kind: "training",
 	}).Error)
 
@@ -171,7 +171,7 @@ func TestSeeder_StampRechazaDiaAjenoYModoTestingEstricto(t *testing.T) {
 	assert.Contains(t, err.Error(), "no salió de este seed")
 
 	planID := int64(1234)
-	require.NoError(t, db.Model(&dbs.GroupCalendarDay{}).Where("group_id = ? AND date = ?", group.ID, target).
+	require.NoError(t, db.Model(&dbs.GroupAssignment{}).Where("group_id = ? AND date = ?", group.ID, target).
 		Update("source_plan_id", planID).Error)
 	s = &seeder{
 		db: db, groupID: group.ID, ownerID: owner.ID, window: window,

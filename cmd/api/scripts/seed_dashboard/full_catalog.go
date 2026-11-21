@@ -140,8 +140,8 @@ func (s *fullSeeder) seedFullCatalog() error {
 	}
 
 	planService := services.NewTrainingPlanService(
-		daos.NewTrainingPlanDao(s.db), daos.NewPlanDayDao(s.db), daos.NewSessionDao(s.db),
-		daos.NewGroupCalendarDayDao(s.db),
+		daos.NewTrainingPlanDao(s.db), daos.NewPlanActivityDao(s.db), daos.NewSessionDao(s.db),
+		daos.NewGroupAssignmentDao(s.db),
 	)
 	planDao := daos.NewTrainingPlanDao(s.db)
 	s.ids.trainingPlans = make(map[string]int64)

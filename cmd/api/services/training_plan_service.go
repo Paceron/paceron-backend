@@ -36,24 +36,24 @@ type TrainingPlanServiceInterface interface {
 }
 
 type trainingPlanService struct {
-	trainingPlanDao     daos.TrainingPlanDaoInterface
-	planDayDao          daos.PlanDayDaoInterface
-	sessionDao          daos.SessionDaoInterface
-	groupCalendarDayDao daos.GroupCalendarDaoInterface
+	trainingPlanDao    daos.TrainingPlanDaoInterface
+	planActivityDao    daos.PlanActivityDaoInterface
+	sessionDao         daos.SessionDaoInterface
+	groupAssignmentDao daos.GroupAssignmentDaoInterface
 }
 
 func NewTrainingPlanService(
 	trainingPlanDao daos.TrainingPlanDaoInterface,
-	planDayDao daos.PlanDayDaoInterface,
+	planActivityDao daos.PlanActivityDaoInterface,
 	sessionDao daos.SessionDaoInterface,
-	groupCalendarDayDao daos.GroupCalendarDaoInterface,
+	groupAssignmentDao daos.GroupAssignmentDaoInterface,
 ) TrainingPlanServiceInterface {
 	return &trainingPlanService{
-		trainingPlanDao: trainingPlanDao, planDayDao: planDayDao, sessionDao: sessionDao, groupCalendarDayDao: groupCalendarDayDao,
+		trainingPlanDao: trainingPlanDao, planActivityDao: planActivityDao, sessionDao: sessionDao, groupAssignmentDao: groupAssignmentDao,
 	}
 }
 
-func (s *trainingPlanService) validateAndBuildDays(ctx *gin.Context, days []trainingplan.PlanDayRequest) ([]dbs.PlanDay, error) {
+func (s *trainingPlanService) validateAndBuildDays(ctx *gin.Context, days []trainingplan.PlanDayRequest) ([]dbs.PlanActivity, error) {
 	n := len(days)
 	if n < 2 || n > 31 {
 		return nil, ErrPlanInvalidDayCount
@@ -83,7 +83,7 @@ func (s *trainingPlanService) validateAndBuildDays(ctx *gin.Context, days []trai
 		sessionExists[s.ID] = true
 	}
 
-	rows := make([]dbs.PlanDay, n)
+	rows := make([]dbs.PlanActivity, n)
 	for i, d := range days {
 		if !constants.IsValidPlanDayKind(d.Kind) {
 			return nil, ErrPlanInvalidDayKind
@@ -111,7 +111,7 @@ func (s *trainingPlanService) validateAndBuildDays(ctx *gin.Context, days []trai
 			defaultPresencial = *d.DefaultPresencial
 		}
 
-		row := dbs.PlanDay{
+		row := dbs.PlanActivity{
 			SequenceNo:        d.SequenceNo,
 			Kind:              d.Kind,
 			OtherName:         d.OtherName,
@@ -149,7 +149,7 @@ func (s *trainingPlanService) validateAndBuildDays(ctx *gin.Context, days []trai
 	return rows, nil
 }
 
-func toPlanDayResponse(d dbs.PlanDay) trainingplan.PlanDayResponse {
+func toPlanDayResponse(d dbs.PlanActivity) trainingplan.PlanDayResponse {
 	resp := trainingplan.PlanDayResponse{
 		ID: d.ID, SequenceNo: d.SequenceNo, Kind: d.Kind, OtherName: d.OtherName,
 		SessionID: d.SessionID, DefaultPresencial: d.DefaultPresencial,
@@ -172,7 +172,7 @@ func toPlanDayResponse(d dbs.PlanDay) trainingplan.PlanDayResponse {
 }
 
 func (s *trainingPlanService) toResponse(ctx *gin.Context, planDB *dbs.TrainingPlan) (*trainingplan.TrainingPlanResponse, error) {
-	days, err := s.planDayDao.FindByPlan(ctx, planDB.ID)
+	days, err := s.planActivityDao.FindByPlan(ctx, planDB.ID)
 	if err != nil {
 		customlogger.Error(ctx, "error loading plan days", err, customlogger.TagMethod("toResponse"))
 		return nil, fmt.Errorf("error al armar la respuesta del plan")
@@ -200,7 +200,7 @@ func (s *trainingPlanService) Create(ctx *gin.Context, callerID int64, req train
 		customlogger.Error(ctx, "error creating training plan", err, customlogger.TagMethod("Create"))
 		return nil, fmt.Errorf("error al crear plan")
 	}
-	if err := s.planDayDao.ReplaceForPlan(ctx, planDB.ID, rows); err != nil {
+	if err := s.planActivityDao.ReplaceForPlan(ctx, planDB.ID, rows); err != nil {
 		customlogger.Error(ctx, "error setting plan days", err, customlogger.TagMethod("Create"))
 		return nil, fmt.Errorf("error al crear plan")
 	}
@@ -234,7 +234,7 @@ func (s *trainingPlanService) Update(ctx *gin.Context, id, callerID int64, req t
 		if err != nil {
 			return nil, err
 		}
-		if err := s.planDayDao.ReplaceForPlan(ctx, id, rows); err != nil {
+		if err := s.planActivityDao.ReplaceForPlan(ctx, id, rows); err != nil {
 			customlogger.Error(ctx, "error replacing plan days", err, customlogger.TagMethod("Update"))
 			return nil, fmt.Errorf("error al editar plan")
 		}
@@ -254,7 +254,7 @@ func (s *trainingPlanService) Delete(ctx *gin.Context, id, callerID int64) error
 	if planDB.OwnerID != callerID {
 		return ErrCatalogForbidden
 	}
-	if err := s.groupCalendarDayDao.ClearSourcePlan(ctx, id); err != nil {
+	if err := s.groupAssignmentDao.ClearSourcePlan(ctx, id); err != nil {
 		customlogger.Error(ctx, "error clearing source_plan_id", err, customlogger.TagMethod("Delete"))
 		return fmt.Errorf("error al borrar plan")
 	}
@@ -277,7 +277,7 @@ func (s *trainingPlanService) Clone(ctx *gin.Context, id, callerID int64) (*trai
 	if original.OwnerID != callerID {
 		return nil, ErrCatalogForbidden
 	}
-	originalDays, err := s.planDayDao.FindByPlan(ctx, id)
+	originalDays, err := s.planActivityDao.FindByPlan(ctx, id)
 	if err != nil {
 		customlogger.Error(ctx, "error loading plan days", err, customlogger.TagMethod("Clone"))
 		return nil, fmt.Errorf("error al clonar plan")
@@ -287,14 +287,14 @@ func (s *trainingPlanService) Clone(ctx *gin.Context, id, callerID int64) (*trai
 		customlogger.Error(ctx, "error creating cloned plan", err, customlogger.TagMethod("Clone"))
 		return nil, fmt.Errorf("error al clonar plan")
 	}
-	clonedDays := make([]dbs.PlanDay, len(originalDays))
+	clonedDays := make([]dbs.PlanActivity, len(originalDays))
 	for i, d := range originalDays {
-		clonedDays[i] = dbs.PlanDay{
+		clonedDays[i] = dbs.PlanActivity{
 			SequenceNo: d.SequenceNo, Kind: d.Kind, OtherName: d.OtherName, SessionID: d.SessionID,
 			DefaultPresencial: d.DefaultPresencial, DefaultTimeFrom: d.DefaultTimeFrom, DefaultTimeTo: d.DefaultTimeTo, DefaultLocation: d.DefaultLocation,
 		}
 	}
-	if err := s.planDayDao.ReplaceForPlan(ctx, clone.ID, clonedDays); err != nil {
+	if err := s.planActivityDao.ReplaceForPlan(ctx, clone.ID, clonedDays); err != nil {
 		customlogger.Error(ctx, "error setting cloned plan days", err, customlogger.TagMethod("Clone"))
 		return nil, fmt.Errorf("error al clonar plan")
 	}
@@ -323,12 +323,12 @@ func (s *trainingPlanService) List(ctx *gin.Context, ownerID int64) ([]trainingp
 	for i := range plans {
 		ids[i] = plans[i].ID
 	}
-	days, err := s.planDayDao.FindByPlanIDs(ctx, ids)
+	days, err := s.planActivityDao.FindByPlanIDs(ctx, ids)
 	if err != nil {
 		customlogger.Error(ctx, "error loading plan days", err, customlogger.TagMethod("List"))
 		return nil, fmt.Errorf("error al armar la respuesta del plan")
 	}
-	daysByPlan := make(map[int64][]dbs.PlanDay, len(ids))
+	daysByPlan := make(map[int64][]dbs.PlanActivity, len(ids))
 	for _, d := range days {
 		daysByPlan[d.PlanID] = append(daysByPlan[d.PlanID], d)
 	}

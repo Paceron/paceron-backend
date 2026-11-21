@@ -478,7 +478,7 @@ func TestWorkoutFeedbackService_AthleteHistory_QueryCount(t *testing.T) {
 	require.NoError(t, db.Create(inst).Error)
 	ex := &dbs.ExerciseInstance{Name: "Ejercicio QC", Kind: "running"}
 	require.NoError(t, db.Create(ex).Error)
-	require.NoError(t, db.Create(&dbs.GroupCalendarDay{
+	require.NoError(t, db.Create(&dbs.GroupAssignment{
 		GroupID: group.ID, Date: time.Date(2026, 3, 10, 0, 0, 0, 0, time.UTC), Kind: "training",
 		SessionInstanceID: &inst.ID,
 	}).Error)

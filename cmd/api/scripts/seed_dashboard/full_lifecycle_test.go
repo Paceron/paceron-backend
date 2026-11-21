@@ -52,7 +52,7 @@ func TestRunFullSeed_CycleIsIdempotentAndCleanupStaysInFullScope(t *testing.T) {
 		BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "test", Status: "active",
 	}
 	require.NoError(t, db.Create(&foreignUser).Error)
-	var today dbs.GroupCalendarDay
+	var today dbs.GroupAssignment
 	require.NoError(t, db.Where("group_id = ? AND date = ?", fullGroupAMainID, time.Date(2026, time.October, 13, 0, 0, 0, 0, gametime.Location)).Take(&today).Error)
 	require.NotNil(t, today.SessionInstanceID)
 	foreignRunner := dbs.RunnerSession{
@@ -78,7 +78,7 @@ func TestRunFullSeed_CycleIsIdempotentAndCleanupStaysInFullScope(t *testing.T) {
 	assert.Zero(t, fullLifecycleCount(t, db, "groups", "id BETWEEN ? AND ? AND description LIKE ?", fullGroupAMainID, fullGroupFID, "%"+fullSeedMarker+"%"))
 	assert.Zero(t, fullLifecycleCount(t, db, "competition", "team_id IN ?", []int64{fullTeamAID, fullTeamBID}))
 	assert.Equal(t, int64(1), fullLifecycleCount(t, db, "groups", "id = ?", decoy.groupID))
-	assert.Equal(t, int64(1), fullLifecycleCount(t, db, "group_calendar_days", "id = ?", decoy.dayID))
+	assert.Equal(t, int64(1), fullLifecycleCount(t, db, "group_assignments", "id = ?", decoy.dayID))
 	assert.Equal(t, int64(1), fullLifecycleCount(t, db, "runner_session", "id = ?", decoy.runnerID))
 	assert.Equal(t, int64(1), fullLifecycleCount(t, db, "teams", "id = ?", seedTeamID))
 	assert.Equal(t, int64(1), fullLifecycleCount(t, db, "groups", "id = ?", seedGroupID))
@@ -104,7 +104,7 @@ func createFullLifecycleDashboardDecoy(t *testing.T, db *gorm.DB) fullLifecycleD
 	instance := dbs.SessionInstance{Name: "Dashboard decoy instance"}
 	require.NoError(t, db.Create(&instance).Error)
 	date := time.Date(2026, time.October, 13, 0, 0, 0, 0, gametime.Location)
-	day := dbs.GroupCalendarDay{GroupID: group.ID, Date: date, Kind: "training", SessionInstanceID: &instance.ID}
+	day := dbs.GroupAssignment{GroupID: group.ID, Date: date, Kind: "training", SessionInstanceID: &instance.ID}
 	require.NoError(t, db.Create(&day).Error)
 	start := date.Add(8 * time.Hour)
 	runner := dbs.RunnerSession{SessionInstanceID: instance.ID, AthleteUserID: owner.ID, Status: "finished", StartDate: start}
@@ -116,8 +116,8 @@ func fullLifecycleCounts(t *testing.T, db *gorm.DB) map[string]int64 {
 	t.Helper()
 	tables := []string{
 		"users", "teams", "groups", "group_users", "team_users", "user_roles", "invitations", "join_requests",
-		"user_role_tier_subscriptions", "refresh_tokens", "password_reset_tokens", "training_plans", "plan_days",
-		"sessions", "session_exercises", "exercises", "group_calendar_days", "session_instances",
+		"user_role_tier_subscriptions", "refresh_tokens", "password_reset_tokens", "training_plans", "plan_activities",
+		"sessions", "session_exercises", "exercises", "group_assignments", "session_instances",
 		"session_exercise_instances", "exercise_instances", "runner_session", "workout_feedback",
 		"workout_feedback_points", "attendances", "gamification_streak_state", "user_achievement_progress",
 		"gamification_unseen", "gamification_stamp", "competition", "competition_participant", "competition_winner",

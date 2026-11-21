@@ -52,24 +52,24 @@ func (m *mockTrainingPlanDao) Delete(ctx *gin.Context, id int64) error {
 }
 
 type mockPlanDayDao struct {
-	findByPlanFn     func(ctx *gin.Context, planID int64) ([]dbs.PlanDay, error)
-	findByPlanIDsFn  func(ctx *gin.Context, planIDs []int64) ([]dbs.PlanDay, error)
-	replaceForPlanFn func(ctx *gin.Context, planID int64, rows []dbs.PlanDay) error
+	findByPlanFn     func(ctx *gin.Context, planID int64) ([]dbs.PlanActivity, error)
+	findByPlanIDsFn  func(ctx *gin.Context, planIDs []int64) ([]dbs.PlanActivity, error)
+	replaceForPlanFn func(ctx *gin.Context, planID int64, rows []dbs.PlanActivity) error
 }
 
-func (m *mockPlanDayDao) FindByPlan(ctx *gin.Context, planID int64) ([]dbs.PlanDay, error) {
+func (m *mockPlanDayDao) FindByPlan(ctx *gin.Context, planID int64) ([]dbs.PlanActivity, error) {
 	if m.findByPlanFn != nil {
 		return m.findByPlanFn(ctx, planID)
 	}
 	return nil, nil
 }
-func (m *mockPlanDayDao) FindByPlanIDs(ctx *gin.Context, planIDs []int64) ([]dbs.PlanDay, error) {
+func (m *mockPlanDayDao) FindByPlanIDs(ctx *gin.Context, planIDs []int64) ([]dbs.PlanActivity, error) {
 	if m.findByPlanIDsFn != nil {
 		return m.findByPlanIDsFn(ctx, planIDs)
 	}
 	return nil, nil
 }
-func (m *mockPlanDayDao) ReplaceForPlan(ctx *gin.Context, planID int64, rows []dbs.PlanDay) error {
+func (m *mockPlanDayDao) ReplaceForPlan(ctx *gin.Context, planID int64, rows []dbs.PlanActivity) error {
 	if m.replaceForPlanFn != nil {
 		return m.replaceForPlanFn(ctx, planID, rows)
 	}
@@ -148,7 +148,7 @@ func TestTrainingPlanService_Update_PartialWithoutDays(t *testing.T) {
 	existing := &dbs.TrainingPlan{ID: 1, OwnerID: 7, Name: "Viejo"}
 	planDao := &mockTrainingPlanDao{findByIDFn: func(ctx *gin.Context, id int64) (*dbs.TrainingPlan, error) { return existing, nil }}
 	dayDaoCalled := false
-	dayDao := &mockPlanDayDao{replaceForPlanFn: func(ctx *gin.Context, planID int64, rows []dbs.PlanDay) error {
+	dayDao := &mockPlanDayDao{replaceForPlanFn: func(ctx *gin.Context, planID int64, rows []dbs.PlanActivity) error {
 		dayDaoCalled = true
 		return nil
 	}}
@@ -230,7 +230,7 @@ func TestTrainingPlanService_Create_TimeToBeforeFrom(t *testing.T) {
 }
 
 func TestTrainingPlanService_Create_DefaultPresencialSuccess_RoundTripsThroughGet(t *testing.T) {
-	var stored []dbs.PlanDay
+	var stored []dbs.PlanActivity
 	var createdPlan *dbs.TrainingPlan
 	planDao := &mockTrainingPlanDao{
 		createFn: func(ctx *gin.Context, p *dbs.TrainingPlan) error {
@@ -243,7 +243,7 @@ func TestTrainingPlanService_Create_DefaultPresencialSuccess_RoundTripsThroughGe
 		},
 	}
 	dayDao := &mockPlanDayDao{
-		replaceForPlanFn: func(ctx *gin.Context, planID int64, rows []dbs.PlanDay) error {
+		replaceForPlanFn: func(ctx *gin.Context, planID int64, rows []dbs.PlanActivity) error {
 			// simulate DB assigning IDs and persisting rows
 			for i := range rows {
 				rows[i].ID = int64(i + 1)
@@ -252,7 +252,7 @@ func TestTrainingPlanService_Create_DefaultPresencialSuccess_RoundTripsThroughGe
 			stored = rows
 			return nil
 		},
-		findByPlanFn: func(ctx *gin.Context, planID int64) ([]dbs.PlanDay, error) {
+		findByPlanFn: func(ctx *gin.Context, planID int64) ([]dbs.PlanActivity, error) {
 			return stored, nil
 		},
 	}
@@ -305,8 +305,8 @@ func TestTrainingPlanService_Get_NotFound(t *testing.T) {
 func TestTrainingPlanService_Get_Success(t *testing.T) {
 	existing := &dbs.TrainingPlan{ID: 1, OwnerID: 7, Name: "Plan"}
 	planDao := &mockTrainingPlanDao{findByIDFn: func(ctx *gin.Context, id int64) (*dbs.TrainingPlan, error) { return existing, nil }}
-	dayDao := &mockPlanDayDao{findByPlanFn: func(ctx *gin.Context, planID int64) ([]dbs.PlanDay, error) {
-		return []dbs.PlanDay{{ID: 1, PlanID: planID, SequenceNo: 1, Kind: "rest"}}, nil
+	dayDao := &mockPlanDayDao{findByPlanFn: func(ctx *gin.Context, planID int64) ([]dbs.PlanActivity, error) {
+		return []dbs.PlanActivity{{ID: 1, PlanID: planID, SequenceNo: 1, Kind: "rest"}}, nil
 	}}
 	svc := NewTrainingPlanService(planDao, dayDao, &mockSessionDao{}, &mockGroupCalendarDao{})
 
@@ -324,10 +324,10 @@ func TestTrainingPlanService_List_Success(t *testing.T) {
 		{ID: 2, OwnerID: 7, Name: "Plan B"},
 	}
 	planDao := &mockTrainingPlanDao{findByOwnerFn: func(ctx *gin.Context, ownerID int64) ([]dbs.TrainingPlan, error) { return plans, nil }}
-	dayDao := &mockPlanDayDao{findByPlanIDsFn: func(ctx *gin.Context, planIDs []int64) ([]dbs.PlanDay, error) {
-		days := make([]dbs.PlanDay, 0, len(planIDs))
+	dayDao := &mockPlanDayDao{findByPlanIDsFn: func(ctx *gin.Context, planIDs []int64) ([]dbs.PlanActivity, error) {
+		days := make([]dbs.PlanActivity, 0, len(planIDs))
 		for _, planID := range planIDs {
-			days = append(days, dbs.PlanDay{ID: planID, PlanID: planID, SequenceNo: 1, Kind: "rest"})
+			days = append(days, dbs.PlanActivity{ID: planID, PlanID: planID, SequenceNo: 1, Kind: "rest"})
 		}
 		return days, nil
 	}}
@@ -353,12 +353,12 @@ func TestTrainingPlanService_List_Empty(t *testing.T) {
 
 func TestTrainingPlanService_Clone_Success_DoesNotAffectOriginal(t *testing.T) {
 	original := &dbs.TrainingPlan{ID: 1, OwnerID: 7, Name: "Plan Original"}
-	originalDays := []dbs.PlanDay{
+	originalDays := []dbs.PlanActivity{
 		{ID: 10, PlanID: 1, SequenceNo: 1, Kind: "rest"},
 		{ID: 11, PlanID: 1, SequenceNo: 2, Kind: "other", OtherName: strPtrTP("Elongación")},
 	}
 	var createdClone *dbs.TrainingPlan
-	var clonedRows []dbs.PlanDay
+	var clonedRows []dbs.PlanActivity
 	planDao := &mockTrainingPlanDao{
 		findByIDFn: func(ctx *gin.Context, id int64) (*dbs.TrainingPlan, error) {
 			if id == 1 {
@@ -373,13 +373,13 @@ func TestTrainingPlanService_Clone_Success_DoesNotAffectOriginal(t *testing.T) {
 		},
 	}
 	dayDao := &mockPlanDayDao{
-		findByPlanFn: func(ctx *gin.Context, planID int64) ([]dbs.PlanDay, error) {
+		findByPlanFn: func(ctx *gin.Context, planID int64) ([]dbs.PlanActivity, error) {
 			if planID == 1 {
 				return originalDays, nil
 			}
 			return clonedRows, nil
 		},
-		replaceForPlanFn: func(ctx *gin.Context, planID int64, rows []dbs.PlanDay) error {
+		replaceForPlanFn: func(ctx *gin.Context, planID int64, rows []dbs.PlanActivity) error {
 			for i := range rows {
 				rows[i].ID = int64(100 + i)
 				rows[i].PlanID = planID

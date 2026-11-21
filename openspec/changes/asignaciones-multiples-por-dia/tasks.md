@@ -17,13 +17,13 @@ rebanadas A+B, C, D+E y F+G respectivamente).
 
 ## 1. Migración SQL y modelos (Tarea 2 del plan)
 
-- [ ] 1.1 Escribir en `cmd/api/daos/daos_indexes_test.go` dos casos nuevos: uno que afirma que
+- [x] 1.1 Escribir en `cmd/api/daos/daos_indexes_test.go` dos casos nuevos: uno que afirma que
   **no** existe un índice único sobre `group_assignments (group_id, date)`, y uno que afirma que
   existe `idx_group_assignments_group_date` conteniendo `(group_id, date)`. Actualizar el caso
   existente `idx_group_calendar_days_source_plan_id` al nombre de tabla nuevo.
-- [ ] 1.2 Correr `go test ./cmd/api/daos/ -run TestIndexes -v` y confirmar que falla (la tabla
+- [x] 1.2 Correr `go test ./cmd/api/daos/ -run TestIndexes -v` y confirmar que falla (la tabla
   `group_assignments` no existe todavía).
-- [ ] 1.3 Escribir `scripts/migrate_multi_assignment.sql`, en este orden exacto (`AutoMigrate` no
+- [x] 1.3 Escribir `scripts/migrate_multi_assignment.sql`, en este orden exacto (`AutoMigrate` no
   hace ninguno de estos pasos): `DELETE ... WHERE kind = 'rest'` en `group_calendar_days` y
   `plan_days`; `ALTER TABLE ... RENAME COLUMN` de `presencial_time_from`/`presencial_time_to`/
   `presencial_location` a `time_from`/`time_to`/`location` (solo renombre, el tipo sigue siendo
@@ -33,7 +33,7 @@ rebanadas A+B, C, D+E y F+G respectivamente).
   en Go antes de decidir si hace falta un `ALTER TYPE` para sacar `rest`. Los campos
   `default_time_from`/`default_time_to`/`default_location` de `plan_activities` conservan su
   nombre.
-- [ ] 1.4 Renombrar `cmd/api/domains/dbs/group_calendar_day.go`→`group_assignment.go` y
+- [x] 1.4 Renombrar `cmd/api/domains/dbs/group_calendar_day.go`→`group_assignment.go` y
   `plan_day.go`→`plan_activity.go`. Sacar el `uniqueIndex` compuesto de `GroupID`/`Date`, agregar
   `index:idx_group_assignments_group_date` no único, agregar `Position int`
   (`gorm:"column:position;not null;default:1"`). Renombrar los tres campos de horario
@@ -44,16 +44,16 @@ rebanadas A+B, C, D+E y F+G respectivamente).
   mencionan (dashboard, leaderboard, achievements, KPIs del home del entrenador, asistencia,
   comparación de actividades) — es cambio de nombre, no de lógica, pero sin él el repo no
   compila.
-- [ ] 1.5 Correr la migración (`psql $DATABASE_URL -f scripts/migrate_multi_assignment.sql`),
+- [x] 1.5 Correr la migración (`psql $DATABASE_URL -f scripts/migrate_multi_assignment.sql`),
   levantar el backend para que `AutoMigrate` agregue `position`/`day_count`, y aplicar el
   backfill: `position` por `(group_id, date)` ordenando por `time_from NULLS FIRST, id`;
   `position` en `plan_activities` todo en 1; `day_count` por `max(sequence_no)` de cada plan
   (mínimo 2).
-- [ ] 1.6 Correr `go test ./cmd/api/daos/ -run TestIndexes -v` (debe pasar) y `go test ./... 2>&1
+- [x] 1.6 Correr `go test ./cmd/api/daos/ -run TestIndexes -v` (debe pasar) y `go test ./... 2>&1
   | tail -30`. **Esperado: la mayoría de la suite falla** — nadie compila todavía contra los
   nombres nuevos (eso lo resuelven las tareas 2 y 3 de abajo). No intentar arreglarlo acá. El gate
   de esta tarea es que el test de índices pase y el binario compile.
-- [ ] 1.7 Commit: `refactor(calendar): drop one-per-day uniqueness and rename models`.
+- [x] 1.7 Commit: `refactor(calendar): drop one-per-day uniqueness and rename models`.
 
 ## 2. Servicio de asignaciones por id (Tarea 3 del plan)
 

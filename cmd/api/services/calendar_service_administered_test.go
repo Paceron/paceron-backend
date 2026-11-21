@@ -14,7 +14,7 @@ import (
 
 // Fixture común de administered-calendar: 1 owner, 2 equipos (A: grupos
 // gA/gB mismo equipo; B: grupo gC) — mismo patrón del brief Task 3.1.
-func setupAdministeredCalendar(t *testing.T) (svc *calendarService, calDao daos.GroupCalendarDaoInterface, owner *dbs.User, teamA, teamB *dbs.Team, gA, gB, gC *dbs.Group) {
+func setupAdministeredCalendar(t *testing.T) (svc *calendarService, calDao daos.GroupAssignmentDaoInterface, owner *dbs.User, teamA, teamB *dbs.Team, gA, gB, gC *dbs.Group) {
 	t.Helper()
 	db := testutils.SetupTestDB(t)
 	owner = &dbs.User{Name: "Test", Surname: "Owner", Email: "administered-cal-owner@test.com", DNI: "50000120", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
@@ -29,15 +29,15 @@ func setupAdministeredCalendar(t *testing.T) (svc *calendarService, calDao daos.
 	require.NoError(t, db.Create(gB).Error)
 	gC = &dbs.Group{Name: "Grupo C admin-cal", TeamID: teamB.ID, IsMain: true}
 	require.NoError(t, db.Create(gC).Error)
-	calDao = daos.NewGroupCalendarDayDao(db)
+	calDao = daos.NewGroupAssignmentDao(db)
 	svc = NewCalendarService(calDao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db).(*calendarService)
 	return
 }
 
-func presencialDay(groupID int64, date time.Time, fromH, fromM, toH, toM int) *dbs.GroupCalendarDay {
+func presencialDay(groupID int64, date time.Time, fromH, fromM, toH, toM int) *dbs.GroupAssignment {
 	from := time.Date(date.Year(), date.Month(), date.Day(), fromH, fromM, 0, 0, time.UTC)
 	to := time.Date(date.Year(), date.Month(), date.Day(), toH, toM, 0, 0, time.UTC)
-	return &dbs.GroupCalendarDay{GroupID: groupID, Date: date, Kind: "training", IsPresencial: true, PresencialTimeFrom: &from, PresencialTimeTo: &to}
+	return &dbs.GroupAssignment{GroupID: groupID, Date: date, Kind: "training", IsPresencial: true, TimeFrom: &from, TimeTo: &to}
 }
 
 // 7.3a: colisión same-team marcada en AMBOS días involucrados.
@@ -122,8 +122,8 @@ func TestCalendarService_AdministeredCalendar_LegacyCollisionDetected(t *testing
 	toA := time.Date(2026, 10, 5, 9, 0, 0, 0, time.UTC)
 	fromC := time.Date(2026, 10, 5, 8, 30, 0, 0, time.UTC)
 	toC := time.Date(2026, 10, 5, 9, 30, 0, 0, time.UTC)
-	require.NoError(t, calDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: gA.ID, Date: date, Kind: "training", IsPresencial: true, PresencialTimeFrom: &fromA, PresencialTimeTo: &toA}))
-	require.NoError(t, calDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: gC.ID, Date: date, Kind: "training", IsPresencial: true, PresencialTimeFrom: &fromC, PresencialTimeTo: &toC}))
+	require.NoError(t, calDao.Upsert(nil, &dbs.GroupAssignment{GroupID: gA.ID, Date: date, Kind: "training", IsPresencial: true, TimeFrom: &fromA, TimeTo: &toA}))
+	require.NoError(t, calDao.Upsert(nil, &dbs.GroupAssignment{GroupID: gC.ID, Date: date, Kind: "training", IsPresencial: true, TimeFrom: &fromC, TimeTo: &toC}))
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, date, date)
 
@@ -168,7 +168,7 @@ func TestCalendarService_AdministeredCalendar_CancelledDayNoCollision(t *testing
 	require.NoError(t, calDao.Upsert(nil, presencialDay(gA.ID, date, 9, 0, 10, 0)))
 	fromC := time.Date(2026, 10, 5, 9, 30, 0, 0, time.UTC)
 	toC := time.Date(2026, 10, 5, 11, 0, 0, 0, time.UTC)
-	require.NoError(t, calDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: gC.ID, Date: date, Kind: "cancelled", IsPresencial: true, PresencialTimeFrom: &fromC, PresencialTimeTo: &toC, CancelledReason: strPtr("lluvia")}))
+	require.NoError(t, calDao.Upsert(nil, &dbs.GroupAssignment{GroupID: gC.ID, Date: date, Kind: "cancelled", IsPresencial: true, TimeFrom: &fromC, TimeTo: &toC, CancelledReason: strPtr("lluvia")}))
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, date, date)
 
@@ -200,7 +200,7 @@ func TestCalendarService_AdministeredCalendar_NoGroupsReturnsEmptySlice(t *testi
 	db := testutils.SetupTestDB(t)
 	owner := &dbs.User{Name: "Test", Surname: "Loner", Email: "administered-cal-loner@test.com", DNI: "50000121", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
 	require.NoError(t, db.Create(owner).Error)
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, time.Now(), time.Now().AddDate(0, 0, 7))
 

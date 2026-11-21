@@ -13,19 +13,19 @@ import (
 )
 
 // TestDateColumnScanProbe documenta el round-trip de la columna date de
-// group_calendar_days: el driver la devuelve como medianoche UTC (el DSN fija
+// group_assignments: el driver la devuelve como medianoche UTC (el DSN fija
 // TimeZone=UTC). Las claves de día de gamificación dependen de esto; si el
 // driver cambia de comportamiento, explota acá.
 func TestDateColumnScanProbe(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	group := setupCalendarGroup(t, db, "scanprobe")
-	require.NoError(t, db.Create(&dbs.GroupCalendarDay{
+	require.NoError(t, db.Create(&dbs.GroupAssignment{
 		GroupID: group.ID,
 		Date:    time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC),
 		Kind:    "training",
 	}).Error)
 
-	var day dbs.GroupCalendarDay
+	var day dbs.GroupAssignment
 	require.NoError(t, db.Where("group_id = ?", group.ID).First(&day).Error)
 	require.Equal(t, time.UTC, day.Date.Location())
 	require.Equal(t, "2026-10-05", day.Date.UTC().Format("2006-01-02"))
@@ -89,7 +89,7 @@ func TestGamificationDAO_FindTrainingDaysUntil(t *testing.T) {
 	ins := &dbs.SessionInstance{Name: "instancia"}
 	require.NoError(t, db.Create(ins).Error)
 	insID := ins.ID
-	seed := []dbs.GroupCalendarDay{
+	seed := []dbs.GroupAssignment{
 		{GroupID: group.ID, Date: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), Kind: "training", SessionInstanceID: &insID},
 		{GroupID: group.ID, Date: time.Date(2026, 10, 2, 0, 0, 0, 0, time.UTC), Kind: "training"},
 		{GroupID: group.ID, Date: time.Date(2026, 10, 3, 0, 0, 0, 0, time.UTC), Kind: "rest"},

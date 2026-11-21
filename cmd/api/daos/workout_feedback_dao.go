@@ -443,7 +443,7 @@ func historyOrderClause(sortCol, order string) string {
 // applyHistoryFilters agrega el WHERE dinámico sobre la tabla aliaseada wf.
 // withSecondLevel en false deja pasar solo el primer nivel (pools).
 // Ojo: GroupID filtra por gcd.group_id, así que el caller debe haber agregado el
-// join con group_calendar_days si puede venir seteado.
+// join con group_assignments si puede venir seteado.
 func applyHistoryFilters(query *gorm.DB, filters WorkoutFeedbackHistoryFilters, withSecondLevel bool) *gorm.DB {
 	query = query.Where("wf.deleted_at IS NULL")
 	if filters.AthleteUserID != nil {
@@ -495,7 +495,7 @@ func (d *workoutFeedbackDao) HistorySearch(ctx *gin.Context, filters WorkoutFeed
 			wf.assigned_session_id AS session_instance_id, si.name AS session_name,
 			COUNT(*) OVER() AS total_count`).
 		Joins("LEFT JOIN users u ON u.id = wf.athlete_user_id").
-		Joins("LEFT JOIN group_calendar_days gcd ON gcd.session_instance_id = wf.assigned_session_id").
+		Joins("LEFT JOIN group_assignments gcd ON gcd.session_instance_id = wf.assigned_session_id").
 		Joins("LEFT JOIN exercise_instances ei ON ei.id = wf.assigned_exercise_id").
 		Joins("LEFT JOIN session_instances si ON si.id = wf.assigned_session_id")
 	query = applyHistoryFilters(query, filters, true)
@@ -514,13 +514,13 @@ func (d *workoutFeedbackDao) HistorySearch(ctx *gin.Context, filters WorkoutFeed
 }
 
 // HistoryCount cuenta con todos los niveles de filtro, sin paginación. El join
-// con group_calendar_days solo se agrega si el filtro de grupo lo necesita
+// con group_assignments solo se agrega si el filtro de grupo lo necesita
 // (los demás filtros son columnas de wf); COUNT DISTINCT por si algún día el
 // join llegara a multiplicar filas (D5).
 func (d *workoutFeedbackDao) HistoryCount(ctx *gin.Context, filters WorkoutFeedbackHistoryFilters) (int64, error) {
 	query := d.DB.Table("workout_feedback AS wf")
 	if filters.GroupID != nil {
-		query = query.Joins("LEFT JOIN group_calendar_days gcd ON gcd.session_instance_id = wf.assigned_session_id")
+		query = query.Joins("LEFT JOIN group_assignments gcd ON gcd.session_instance_id = wf.assigned_session_id")
 	}
 	if filters.ExerciseInstanceID != nil {
 		// El filtro de ejercicio matchea por familia vía ei.source_exercise_id.
@@ -544,7 +544,7 @@ func (d *workoutFeedbackDao) HistoryAvailableAthletes(ctx *gin.Context, filters 
 		Select("DISTINCT wf.athlete_user_id AS id, u.name AS name").
 		Joins("JOIN users u ON u.id = wf.athlete_user_id")
 	if filters.GroupID != nil {
-		query = query.Joins("LEFT JOIN group_calendar_days gcd ON gcd.session_instance_id = wf.assigned_session_id")
+		query = query.Joins("LEFT JOIN group_assignments gcd ON gcd.session_instance_id = wf.assigned_session_id")
 	}
 	var athletes []dbs.IDName
 	err := applyHistoryFilters(query, filters, false).
@@ -567,7 +567,7 @@ func (d *workoutFeedbackDao) HistoryAvailableExercises(ctx *gin.Context, filters
 		Select("DISTINCT ON (COALESCE(ei.source_exercise_id, ei.id)) COALESCE(ei.source_exercise_id, ei.id) AS id, ei.name AS name").
 		Joins("JOIN exercise_instances ei ON ei.id = wf.assigned_exercise_id")
 	if filters.GroupID != nil {
-		inner = inner.Joins("LEFT JOIN group_calendar_days gcd ON gcd.session_instance_id = wf.assigned_session_id")
+		inner = inner.Joins("LEFT JOIN group_assignments gcd ON gcd.session_instance_id = wf.assigned_session_id")
 	}
 	inner = applyHistoryFilters(inner, filters, false).
 		Order("COALESCE(ei.source_exercise_id, ei.id) ASC, ei.id ASC")

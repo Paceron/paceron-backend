@@ -125,8 +125,8 @@ var cleanupOrder = []string{
 	"session_exercise_instances",
 	"exercise_instances",
 	"session_instances",
-	"group_calendar_days",
-	"plan_days",
+	"group_assignments",
+	"plan_activities",
 	"training_plans",
 	"session_exercises",
 	"sessions",
@@ -184,10 +184,10 @@ func buildCleanupSteps(db *gorm.DB, scope cleanupScope) ([]cleanupStep, error) {
 	if len(instanceIDs) > 0 {
 		add("session_instances", "id IN ?", instanceIDs)
 	}
-	add("group_calendar_days", "group_id = ? AND source_plan_id IN ? AND date BETWEEN ? AND ?",
+	add("group_assignments", "group_id = ? AND source_plan_id IN ? AND date BETWEEN ? AND ?",
 		scope.GroupID, planIDs, scope.From, scope.To)
 	if len(planIDs) > 0 {
-		add("plan_days", "plan_id IN ?", planIDs)
+		add("plan_activities", "plan_id IN ?", planIDs)
 		add("training_plans", "id IN ? AND owner_id = ?", planIDs, scope.OwnerID)
 	}
 	if len(sessionIDs) > 0 {
@@ -222,7 +222,7 @@ func seedCalendarArtifacts(db *gorm.DB, scope cleanupScope, planIDs []int64) (da
 		SessionInstanceID *int64
 	}
 	var rows []row
-	if err := db.Model(&dbs.GroupCalendarDay{}).
+	if err := db.Model(&dbs.GroupAssignment{}).
 		Select("id", "session_instance_id").
 		Where("group_id = ? AND source_plan_id IN ? AND date BETWEEN ? AND ?",
 			scope.GroupID, planIDs, scope.From, scope.To).
@@ -270,7 +270,7 @@ func seedExerciseInstanceIDs(db *gorm.DB, instanceIDs []int64) ([]int64, error) 
 func seedSessionIDs(db *gorm.DB, planIDs []int64) ([]int64, error) {
 	type row struct{ SessionID *int64 }
 	var rows []row
-	if err := db.Model(&dbs.PlanDay{}).
+	if err := db.Model(&dbs.PlanActivity{}).
 		Select("session_id").
 		Where("plan_id IN ? AND session_id IS NOT NULL", planIDs).
 		Find(&rows).Error; err != nil {

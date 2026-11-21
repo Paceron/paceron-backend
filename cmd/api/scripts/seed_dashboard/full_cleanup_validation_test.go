@@ -46,12 +46,12 @@ func TestValidateFullCatalogReferences_DetectaReferenciasAjenas(t *testing.T) {
 	state := &fullCleanupState{sessions: []int64{session.ID}}
 	require.NoError(t, validateFullCatalogReferences(db, state))
 
-	require.NoError(t, db.Create(&dbs.PlanDay{
+	require.NoError(t, db.Create(&dbs.PlanActivity{
 		PlanID: 999, SequenceNo: 1, Kind: "training", SessionID: &session.ID,
 	}).Error)
 	err := validateFullCatalogReferences(db, state)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "plan_days ajenos")
+	assert.Contains(t, err.Error(), "plan_activities ajenos")
 
 	state = &fullCleanupState{exercises: []int64{exercise.ID}}
 	require.NoError(t, validateFullCatalogReferences(db, state))

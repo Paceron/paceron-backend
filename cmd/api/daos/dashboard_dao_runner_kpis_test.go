@@ -189,7 +189,7 @@ func TestDashboardDao_FindRunnerSeries_SinDatos(t *testing.T) {
 // esas condiciones vuelve, el Home dejaría de sumar warmup/cooldown o el
 // histórico de grupos dejados.
 func TestDashboardDao_RunnerSeriesQueryNoUsaGruposNiRoles(t *testing.T) {
-	assert.NotContains(t, runnerSeriesFromClause, "group_calendar_days")
+	assert.NotContains(t, runnerSeriesFromClause, "group_assignments")
 	assert.NotContains(t, runnerSeriesFromClause, "session_exercise_instances")
 	assert.NotContains(t, runnerSeriesFromClause, "role")
 	assert.Contains(t, runnerSeriesFromClause, "ei.kind IN (?)",

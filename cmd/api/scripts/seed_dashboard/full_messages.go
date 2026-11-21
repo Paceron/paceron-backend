@@ -104,7 +104,7 @@ func fullMessageBody(key, text string) string {
 }
 
 func validateFullTrainerCalendarInstance(tx *gorm.DB, instanceID, trainerID int64) error {
-	var days []dbs.GroupCalendarDay
+	var days []dbs.GroupAssignment
 	if err := tx.Where("session_instance_id = ?", instanceID).Find(&days).Error; err != nil {
 		return err
 	}

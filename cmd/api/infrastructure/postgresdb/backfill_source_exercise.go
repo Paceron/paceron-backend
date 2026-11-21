@@ -42,7 +42,7 @@ func BackfillSourceExerciseID(db *gorm.DB) error {
 		SELECT DISTINCT ei.id AS instance_id, ei.name AS name, t.owner_id AS owner_id
 		FROM exercise_instances ei
 		JOIN session_exercise_instances sei ON sei.exercise_instance_id = ei.id
-		JOIN group_calendar_days gcd       ON gcd.session_instance_id = sei.session_instance_id
+		JOIN group_assignments gcd       ON gcd.session_instance_id = sei.session_instance_id
 		JOIN groups g  ON g.id = gcd.group_id
 		JOIN teams t   ON t.id = g.team_id
 		WHERE ei.source_exercise_id IS NULL

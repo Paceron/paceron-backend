@@ -179,7 +179,7 @@ func TestLeaderboardDAO_AggregateRunnerSessions(t *testing.T) {
 		t.Helper()
 		ins := &dbs.SessionInstance{Name: "instancia_lb"}
 		require.NoError(t, db.Create(ins).Error)
-		require.NoError(t, db.Create(&dbs.GroupCalendarDay{
+		require.NoError(t, db.Create(&dbs.GroupAssignment{
 			GroupID: groupID, Date: startDate, Kind: "training", SessionInstanceID: &ins.ID,
 		}).Error)
 		require.NoError(t, db.Create(&dbs.RunnerSession{

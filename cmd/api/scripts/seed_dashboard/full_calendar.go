@@ -65,9 +65,9 @@ func (s *fullSeeder) seedFullCalendar() error {
 
 func fullCalendarService(db *gorm.DB) services.CalendarServiceInterface {
 	return services.NewCalendarService(
-		daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db),
+		daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db),
 		daos.NewGroupUserDao(db), daos.NewTeamUserDao(db), daos.NewTrainingPlanDao(db),
-		daos.NewPlanDayDao(db), daos.NewSessionDao(db), db,
+		daos.NewPlanActivityDao(db), daos.NewSessionDao(db), db,
 	)
 }
 
@@ -86,7 +86,7 @@ func (s *fullSeeder) stampFullPlan(service services.CalendarServiceInterface, gr
 	if err := s.db.First(&plan, planID).Error; err != nil {
 		return fmt.Errorf("buscar plan %s: %w", planKey, err)
 	}
-	var planDays []dbs.PlanDay
+	var planDays []dbs.PlanActivity
 	if err := s.db.Where("plan_id = ?", planID).Order("sequence_no").Find(&planDays).Error; err != nil {
 		return fmt.Errorf("leer días del plan %s: %w", planKey, err)
 	}
@@ -95,7 +95,7 @@ func (s *fullSeeder) stampFullPlan(service services.CalendarServiceInterface, gr
 	}
 	start = fullDate(start)
 	end := start.AddDate(0, 0, len(planDays)-1)
-	rows, err := daos.NewGroupCalendarDayDao(s.db).FindByGroupAndRange(nil, groupID, start, end)
+	rows, err := daos.NewGroupAssignmentDao(s.db).FindByGroupAndRange(nil, groupID, start, end)
 	if err != nil {
 		return fmt.Errorf("leer calendario existente para %s: %w", groupKey, err)
 	}
@@ -119,7 +119,7 @@ func (s *fullSeeder) stampFullPlan(service services.CalendarServiceInterface, gr
 			s.ids.sessionInstances[key] = day.SessionInstance.ID
 		}
 	}
-	rows, err = daos.NewGroupCalendarDayDao(s.db).FindByGroupAndRange(nil, groupID, start, end)
+	rows, err = daos.NewGroupAssignmentDao(s.db).FindByGroupAndRange(nil, groupID, start, end)
 	if err != nil {
 		return fmt.Errorf("recargar días del plan %s: %w", planKey, err)
 	}
@@ -133,11 +133,11 @@ func (s *fullSeeder) stampFullPlan(service services.CalendarServiceInterface, gr
 	return nil
 }
 
-func (s *fullSeeder) ensureFullTodayDay(date time.Time, groupID, sessionID, ownerID int64, spec fullTodayCalendarSpec) (dbs.GroupCalendarDay, int64, error) {
-	var day dbs.GroupCalendarDay
+func (s *fullSeeder) ensureFullTodayDay(date time.Time, groupID, sessionID, ownerID int64, spec fullTodayCalendarSpec) (dbs.GroupAssignment, int64, error) {
+	var day dbs.GroupAssignment
 	var instanceID int64
 	err := s.db.Transaction(func(tx *gorm.DB) error {
-		var existing dbs.GroupCalendarDay
+		var existing dbs.GroupAssignment
 		lookupErr := tx.Where("group_id = ? AND date = ?", groupID, date).Take(&existing).Error
 		found := lookupErr == nil
 		if found {
@@ -161,10 +161,10 @@ func (s *fullSeeder) ensureFullTodayDay(date time.Time, groupID, sessionID, owne
 			}
 			instanceID = instance.ID
 		}
-		row := dbs.GroupCalendarDay{
+		row := dbs.GroupAssignment{
 			GroupID: groupID, Date: date, Kind: string(constants.GroupCalendarDayKindTraining),
 			SessionInstanceID: &instanceID, IsPresencial: spec.presencial,
-			PresencialTimeFrom: spec.from, PresencialTimeTo: spec.to,
+			TimeFrom: spec.from, TimeTo: spec.to,
 			PresencialOpenedAt: spec.openedAt, PresencialClosedAt: spec.closedAt,
 		}
 		if spec.location != nil {
@@ -173,7 +173,7 @@ func (s *fullSeeder) ensureFullTodayDay(date time.Time, groupID, sessionID, owne
 				return err
 			}
 			location := string(encoded)
-			row.PresencialLocation = &location
+			row.Location = &location
 		}
 		if !found {
 			if err := tx.Create(&row).Error; err != nil {
@@ -182,10 +182,10 @@ func (s *fullSeeder) ensureFullTodayDay(date time.Time, groupID, sessionID, owne
 			day = row
 			return nil
 		}
-		if err := tx.Model(&dbs.GroupCalendarDay{}).Where("id = ?", existing.ID).Updates(map[string]any{
+		if err := tx.Model(&dbs.GroupAssignment{}).Where("id = ?", existing.ID).Updates(map[string]any{
 			"kind": row.Kind, "session_instance_id": instanceID, "is_presencial": row.IsPresencial,
-			"presencial_time_from": row.PresencialTimeFrom, "presencial_time_to": row.PresencialTimeTo,
-			"presencial_location": row.PresencialLocation, "presencial_opened_at": row.PresencialOpenedAt,
+			"time_from": row.TimeFrom, "time_to": row.TimeTo,
+			"location": row.Location, "presencial_opened_at": row.PresencialOpenedAt,
 			"presencial_closed_at": row.PresencialClosedAt, "source_plan_id": nil, "updated_at": s.now,
 		}).Error; err != nil {
 			return err
@@ -247,7 +247,7 @@ func instantiateFullSession(tx *gorm.DB, sessionID, ownerID int64, now time.Time
 
 func (s *fullSeeder) cancelFullFutureTraining(service services.CalendarServiceInterface, date time.Time) error {
 	date = fullDate(date)
-	var existing dbs.GroupCalendarDay
+	var existing dbs.GroupAssignment
 	if err := s.db.Where("group_id = ? AND date = ?", s.ids.groups["group_a_main"], date).Take(&existing).Error; err != nil {
 		return fmt.Errorf("leer día futuro a cancelar: %w", err)
 	}
@@ -262,13 +262,13 @@ func (s *fullSeeder) cancelFullFutureTraining(service services.CalendarServiceIn
 			return fmt.Errorf("cancelar día futuro full: %w", err)
 		}
 	}
-	return s.db.Model(&dbs.GroupCalendarDay{}).Where("id = ?", existing.ID).Update("source_plan_id", s.ids.trainingPlans["full_14_days"]).Error
+	return s.db.Model(&dbs.GroupAssignment{}).Where("id = ?", existing.ID).Update("source_plan_id", s.ids.trainingPlans["full_14_days"]).Error
 }
 
 func (s *fullSeeder) ensureFullSameTeamTraining(service services.CalendarServiceInterface, date time.Time, timeFrom, timeTo time.Time, location *trainingplan.Location) error {
 	date = fullDate(date)
 	groupID := s.ids.groups["group_a_secondary"]
-	var existing dbs.GroupCalendarDay
+	var existing dbs.GroupAssignment
 	err := s.db.Where("group_id = ? AND date = ?", groupID, date).Take(&existing).Error
 	if err == nil {
 		if existing.SourcePlanID == nil || *existing.SourcePlanID != s.ids.trainingPlans["full_14_days"] || existing.SessionInstanceID == nil {
@@ -299,7 +299,7 @@ func (s *fullSeeder) ensureFullSameTeamTraining(service services.CalendarService
 	if len(result.SameTeamWarnings) == 0 {
 		return fmt.Errorf("se esperaba warning presencial same-team para el grupo A secundario")
 	}
-	if err := s.db.Model(&dbs.GroupCalendarDay{}).
+	if err := s.db.Model(&dbs.GroupAssignment{}).
 		Where("group_id = ? AND date = ?", groupID, date).
 		Update("source_plan_id", s.ids.trainingPlans["full_14_days"]).Error; err != nil {
 		return err

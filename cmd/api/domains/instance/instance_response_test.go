@@ -33,7 +33,7 @@ func TestApplyPresencialState(t *testing.T) {
 
 	t.Run("día presencial abierta", func(t *testing.T) {
 		resp := SessionInstanceResponse{}
-		ApplyPresencialState(&resp, &dbs.GroupCalendarDay{IsPresencial: true, PresencialOpenedAt: &opened})
+		ApplyPresencialState(&resp, &dbs.GroupAssignment{IsPresencial: true, PresencialOpenedAt: &opened})
 		require.NotNil(t, resp.PresencialOpen)
 		assert.True(t, *resp.PresencialOpen)
 		require.NotNil(t, resp.PresencialOpenedAt)
@@ -41,14 +41,14 @@ func TestApplyPresencialState(t *testing.T) {
 	})
 	t.Run("día presencial cerrada", func(t *testing.T) {
 		resp := SessionInstanceResponse{}
-		ApplyPresencialState(&resp, &dbs.GroupCalendarDay{IsPresencial: true, PresencialOpenedAt: &opened, PresencialClosedAt: &closed})
+		ApplyPresencialState(&resp, &dbs.GroupAssignment{IsPresencial: true, PresencialOpenedAt: &opened, PresencialClosedAt: &closed})
 		require.NotNil(t, resp.PresencialOpen)
 		assert.False(t, *resp.PresencialOpen)
 		require.NotNil(t, resp.PresencialClosedAt)
 	})
 	t.Run("día no presencial", func(t *testing.T) {
 		resp := SessionInstanceResponse{}
-		ApplyPresencialState(&resp, &dbs.GroupCalendarDay{})
+		ApplyPresencialState(&resp, &dbs.GroupAssignment{})
 		assert.Nil(t, resp.PresencialOpen)
 		assert.Nil(t, resp.PresencialOpenedAt)
 		assert.Nil(t, resp.PresencialClosedAt)

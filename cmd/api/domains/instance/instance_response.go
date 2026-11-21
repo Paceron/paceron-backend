@@ -52,7 +52,7 @@ type SessionInstanceResponse struct {
 // presencial_open = opened != NULL && closed == NULL (bool real). Día
 // inexistente (instancia huérfana) o no presencial → sin setear (nada de
 // los 3 campos en el JSON).
-func ApplyPresencialState(resp *SessionInstanceResponse, day *dbs.GroupCalendarDay) {
+func ApplyPresencialState(resp *SessionInstanceResponse, day *dbs.GroupAssignment) {
 	if resp == nil || day == nil || !day.IsPresencial {
 		return
 	}

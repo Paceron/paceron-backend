@@ -20,7 +20,7 @@ func TestFullSeederMessages_AreVisibleByModeAndCarryReplyAcrossCalendarDays(t *t
 	require.NoError(t, s.seedPaymentsAndMessages())
 
 	service := services.NewSessionMessageService(
-		daos.NewSessionMessageDao(db), daos.NewSessionInstanceDao(db), daos.NewGroupCalendarDayDao(db),
+		daos.NewSessionMessageDao(db), daos.NewSessionInstanceDao(db), daos.NewGroupAssignmentDao(db),
 		daos.NewGroupDao(db), daos.NewTeamDao(db),
 	)
 	todayID := s.ids.sessionInstances["today_a_main"]

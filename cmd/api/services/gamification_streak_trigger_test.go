@@ -266,7 +266,7 @@ func seedTriggerScene(t *testing.T, db *gorm.DB, tag string, finishedDays map[in
 	for i := 0; i < dayCount; i++ {
 		inst := &dbs.SessionInstance{Name: fmt.Sprintf("trigger inst %s %d", tag, i)}
 		require.NoError(t, db.Create(inst).Error)
-		day := dbs.GroupCalendarDay{GroupID: group.ID, Date: time.Date(2026, 10, 1+i, 0, 0, 0, 0, time.UTC), Kind: "training", SessionInstanceID: &inst.ID}
+		day := dbs.GroupAssignment{GroupID: group.ID, Date: time.Date(2026, 10, 1+i, 0, 0, 0, 0, time.UTC), Kind: "training", SessionInstanceID: &inst.ID}
 		require.NoError(t, db.Create(&day).Error)
 		if finishedDays[i] {
 			end := time.Date(2026, 10, 1+i, 10, 0, 0, 0, time.UTC)

@@ -615,9 +615,9 @@ func TestAchievementDAO_CountAttendanceDays(t *testing.T) {
 	// porque el calendario es único por (grupo, fecha)).
 	d1 := time.Date(2026, 10, 5, 15, 0, 0, 0, time.UTC)
 	d2 := time.Date(2026, 10, 6, 15, 0, 0, 0, time.UTC)
-	require.NoError(t, db.Create(&dbs.GroupCalendarDay{GroupID: 1, Date: d1, Kind: "training", SessionInstanceID: achievementsInstanceID(500)}).Error)
-	require.NoError(t, db.Create(&dbs.GroupCalendarDay{GroupID: 1, Date: d2, Kind: "training", SessionInstanceID: achievementsInstanceID(501)}).Error)
-	require.NoError(t, db.Create(&dbs.GroupCalendarDay{GroupID: 2, Date: d2, Kind: "training", SessionInstanceID: achievementsInstanceID(502)}).Error)
+	require.NoError(t, db.Create(&dbs.GroupAssignment{GroupID: 1, Date: d1, Kind: "training", SessionInstanceID: achievementsInstanceID(500)}).Error)
+	require.NoError(t, db.Create(&dbs.GroupAssignment{GroupID: 1, Date: d2, Kind: "training", SessionInstanceID: achievementsInstanceID(501)}).Error)
+	require.NoError(t, db.Create(&dbs.GroupAssignment{GroupID: 2, Date: d2, Kind: "training", SessionInstanceID: achievementsInstanceID(502)}).Error)
 	require.NoError(t, db.Create(&dbs.Attendance{TeamID: 1, TrainingSessionID: 500, UserID: runner.ID, Source: "qr"}).Error)
 	require.NoError(t, db.Create(&dbs.Attendance{TeamID: 1, TrainingSessionID: 501, UserID: runner.ID, Source: "manual"}).Error)
 	require.NoError(t, db.Create(&dbs.Attendance{TeamID: 1, TrainingSessionID: 502, UserID: runner.ID, Source: "qr"}).Error) // mismo día
@@ -642,9 +642,9 @@ func TestAchievementDAO_CountAttendanceDaysByUsers(t *testing.T) {
 
 	d1 := time.Date(2026, 10, 5, 15, 0, 0, 0, time.UTC)
 	d2 := time.Date(2026, 10, 6, 15, 0, 0, 0, time.UTC)
-	require.NoError(t, db.Create(&dbs.GroupCalendarDay{GroupID: 1, Date: d1, Kind: "training", SessionInstanceID: achievementsInstanceID(510)}).Error)
-	require.NoError(t, db.Create(&dbs.GroupCalendarDay{GroupID: 1, Date: d2, Kind: "training", SessionInstanceID: achievementsInstanceID(511)}).Error)
-	require.NoError(t, db.Create(&dbs.GroupCalendarDay{GroupID: 2, Date: d2, Kind: "training", SessionInstanceID: achievementsInstanceID(512)}).Error)
+	require.NoError(t, db.Create(&dbs.GroupAssignment{GroupID: 1, Date: d1, Kind: "training", SessionInstanceID: achievementsInstanceID(510)}).Error)
+	require.NoError(t, db.Create(&dbs.GroupAssignment{GroupID: 1, Date: d2, Kind: "training", SessionInstanceID: achievementsInstanceID(511)}).Error)
+	require.NoError(t, db.Create(&dbs.GroupAssignment{GroupID: 2, Date: d2, Kind: "training", SessionInstanceID: achievementsInstanceID(512)}).Error)
 
 	// A: dos días distintos, incluso desde equipos distintos. B y C: un día,
 	// compartido entre dos grupos para probar el COUNT(DISTINCT date).

@@ -25,7 +25,7 @@ func TestFullSeederSeedGamification_RequiresPreviousPhases(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "seedIdentity")
-	assert.Zero(t, fullGamificationCount(t, db, &dbs.GroupCalendarDay{}))
+	assert.Zero(t, fullGamificationCount(t, db, &dbs.GroupAssignment{}))
 	assert.Zero(t, fullGamificationCount(t, db, &dbs.UserAchievementProgress{}))
 }
 
@@ -53,10 +53,10 @@ func TestFullSeederSeedGamification_SeedsProfileContractsIdempotently(t *testing
 	require.NoError(t, db.First(&plan, s.ids.trainingPlans[fullStreakPlanKey]).Error)
 	assert.Contains(t, pointerValue(plan.Description), fullSeedMarker)
 	var mainDays int64
-	require.NoError(t, db.Model(&dbs.GroupCalendarDay{}).
+	require.NoError(t, db.Model(&dbs.GroupAssignment{}).
 		Where("group_id = ? AND source_plan_id = ?", s.ids.groups["group_a_main"], plan.ID).Count(&mainDays).Error)
 	assert.Zero(t, mainDays)
-	var streakDays []dbs.GroupCalendarDay
+	var streakDays []dbs.GroupAssignment
 	require.NoError(t, db.Where("group_id = ? AND source_plan_id = ?", s.ids.groups["group_a_secondary"], plan.ID).
 		Order("date").Find(&streakDays).Error)
 	require.Len(t, streakDays, 9)
@@ -178,7 +178,7 @@ func TestFullSeederSeedGamification_SeedsProfileContractsIdempotently(t *testing
 func fullGamificationCounts(t *testing.T, db *gorm.DB) map[string]int64 {
 	t.Helper()
 	return map[string]int64{
-		"calendar":     fullGamificationCount(t, db, &dbs.GroupCalendarDay{}),
+		"calendar":     fullGamificationCount(t, db, &dbs.GroupAssignment{}),
 		"instances":    fullGamificationCount(t, db, &dbs.SessionInstance{}),
 		"runner":       fullGamificationCount(t, db, &dbs.RunnerSession{}),
 		"achievements": fullGamificationCount(t, db, &dbs.UserAchievementProgress{}),

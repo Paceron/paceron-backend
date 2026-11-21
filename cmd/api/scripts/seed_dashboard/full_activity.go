@@ -202,7 +202,7 @@ func (s *fullSeeder) requireFullActivityPrerequisites() error {
 		}
 	}
 	for _, key := range []string{minus14Key, "today_a_main"} {
-		var day dbs.GroupCalendarDay
+		var day dbs.GroupAssignment
 		if err := s.db.First(&day, s.ids.calendarDays[key]).Error; err != nil {
 			return fmt.Errorf("seedActivity requiere seedCatalogCalendar: día %s no existe: %w", key, err)
 		}
@@ -296,7 +296,7 @@ func (s *fullSeeder) ensureFullActivitySecondaryDay(tx *gorm.DB) (int64, int64, 
 	if sourceSession.OwnerID != s.ids.users["trainer_1"] || !containsFullSeedMarker(pointerValue(sourceSession.Description)) {
 		return 0, 0, fmt.Errorf("seedActivity requiere la sesión full_interval marcada")
 	}
-	var existing dbs.GroupCalendarDay
+	var existing dbs.GroupAssignment
 	err := tx.Where("group_id = ? AND date = ?", groupID, date).Take(&existing).Error
 	if err == nil {
 		if existing.Kind != "training" || !existing.IsPresencial || existing.SessionInstanceID == nil {
@@ -320,9 +320,9 @@ func (s *fullSeeder) ensureFullActivitySecondaryDay(tx *gorm.DB) (int64, int64, 
 	}
 	from := time.Date(0, time.January, 1, 8, 0, 0, 0, time.UTC)
 	to := time.Date(0, time.January, 1, 9, 30, 0, 0, time.UTC)
-	day := dbs.GroupCalendarDay{
+	day := dbs.GroupAssignment{
 		GroupID: groupID, Date: date, Kind: "training", SessionInstanceID: &instance.ID,
-		IsPresencial: true, PresencialTimeFrom: &from, PresencialTimeTo: &to,
+		IsPresencial: true, TimeFrom: &from, TimeTo: &to,
 	}
 	if err := tx.Create(&day).Error; err != nil {
 		return 0, 0, fmt.Errorf("crear día presencial full de -7: %w", err)
@@ -428,7 +428,7 @@ func validateFullActivityAttendanceContext(tx *gorm.DB, groupID, teamID, session
 	default:
 		expectedDate = fullDate(now.AddDate(0, 0, -14))
 	}
-	var day dbs.GroupCalendarDay
+	var day dbs.GroupAssignment
 	if err := tx.Where("group_id = ? AND session_instance_id = ?", groupID, sessionInstanceID).Take(&day).Error; err != nil {
 		return fmt.Errorf("no hay día de calendario para el grupo y la instancia full: %w", err)
 	}

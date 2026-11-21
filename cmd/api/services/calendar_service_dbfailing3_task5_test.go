@@ -27,7 +27,7 @@ func TestDBError_Bulk_MockPaths(t *testing.T) {
 	assert.Contains(t, err.Error(), "fecha inválida")
 
 	// Training sin session_id y sin instancia previa: error de lote.
-	calDao := &mockGroupCalendarDao{findByGroupAndDateFn: func(ctx *gin.Context, groupID int64, date time.Time) (*dbs.GroupCalendarDay, error) {
+	calDao := &mockGroupCalendarDao{findByGroupAndDateFn: func(ctx *gin.Context, groupID int64, date time.Time) (*dbs.GroupAssignment, error) {
 		return nil, nil
 	}}
 	svc = NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
@@ -37,7 +37,7 @@ func TestDBError_Bulk_MockPaths(t *testing.T) {
 
 func TestDBError_Bulk_FindByGroupAndDateErrorMidLoop(t *testing.T) {
 	groupDao, teamDao := task5BaseAuthDaos()
-	calDao := &mockGroupCalendarDao{findByGroupAndDateFn: func(ctx *gin.Context, groupID int64, date time.Time) (*dbs.GroupCalendarDay, error) {
+	calDao := &mockGroupCalendarDao{findByGroupAndDateFn: func(ctx *gin.Context, groupID int64, date time.Time) (*dbs.GroupAssignment, error) {
 		return nil, errors.New("boom find")
 	}}
 	svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
@@ -51,9 +51,9 @@ func TestDBError_Bulk_FindByGroupAndDateErrorMidLoop(t *testing.T) {
 func TestDBError_Bulk_TXValidateFails(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "dberr30")
-	dao := daos.NewGroupCalendarDayDao(db)
+	dao := daos.NewGroupAssignmentDao(db)
 	d1 := time.Now().AddDate(0, 0, 11)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: d1, Kind: "rest"}))
+	require.NoError(t, dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "rest"}))
 	svc := NewCalendarService(dao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
 	_, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{d1.Format("2006-01-02")}, Kind: "other"})
@@ -70,7 +70,7 @@ func TestDBError_Bulk_TXInstantiateSelectFails(t *testing.T) {
 	req := calendar.BulkRequest{Dates: []string{d1.Format("2006-01-02")}, Kind: "training", SessionID: &sessionID}
 
 	failing := testutils.FailingDB(t, db, nthFail("select", 2))
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)
 	_, err := svc.Bulk(nil, group.ID, owner.ID, req)
 	require.EqualError(t, err, "error al aplicar bulk")
 
@@ -90,9 +90,9 @@ func TestDBError_Bulk_DeleteSupersededSelectFails(t *testing.T) {
 	ex := &dbs.ExerciseInstance{Name: "E super", Kind: "running"}
 	require.NoError(t, exerciseDao.Create(nil, ex))
 	require.NoError(t, linkDao.Create(nil, &dbs.SessionExerciseInstance{SessionInstanceID: inst.ID, ExerciseInstanceID: ex.ID, Role: "main"}))
-	dao := daos.NewGroupCalendarDayDao(db)
+	dao := daos.NewGroupAssignmentDao(db)
 	d1 := time.Now().AddDate(0, 0, 14)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &inst.ID}))
+	require.NoError(t, dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &inst.ID}))
 	// Orden de SELECTs en la tx: #1 FindByGroupAndDate; #2 First del Upsert de
 	// la DAO; #3 HasFeedback del deleteSuperseded.
 	failing := testutils.FailingDB(t, db, nthFail("select", 3))
@@ -121,9 +121,9 @@ func TestDBError_BulkClear_FailsPuntuales(t *testing.T) {
 	ex := &dbs.ExerciseInstance{Name: "E clear", Kind: "running"}
 	require.NoError(t, exerciseDao.Create(nil, ex))
 	require.NoError(t, linkDao.Create(nil, &dbs.SessionExerciseInstance{SessionInstanceID: inst.ID, ExerciseInstanceID: ex.ID, Role: "main"}))
-	dao := daos.NewGroupCalendarDayDao(db)
+	dao := daos.NewGroupAssignmentDao(db)
 	d1 := time.Now().AddDate(0, 0, 15)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &inst.ID}))
+	require.NoError(t, dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &inst.ID}))
 	dbFailing := testutils.FailingDB(t, db, nthFail("delete", 1))
 	svc = NewCalendarService(dao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, dbFailing)
 
@@ -135,9 +135,9 @@ func TestDBError_BulkClear_FailsPuntuales(t *testing.T) {
 func TestDBError_Shift_GuardSelectFailYUpdateNoDuplicate(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "dberr35")
-	dao := daos.NewGroupCalendarDayDao(db)
+	dao := daos.NewGroupAssignmentDao(db)
 	d1 := time.Now().AddDate(0, 0, 16)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: d1, Kind: "rest"}))
+	require.NoError(t, dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "rest"}))
 
 	// Guard: la SELECT del occupant falla (2ª select de la tx).
 	failing := testutils.FailingDB(t, db, nthFail("select", 2))
@@ -169,8 +169,8 @@ func TestDBError_NextSession_BannerPresencialConLocationValida(t *testing.T) {
 	require.NoError(t, db.Create(&dbs.GroupUser{GroupID: group.ID, UserID: owner.ID, DateStart: time.Now()}).Error)
 	location := `{"lat":-31.4,"lng":-64.2,"label":"despegue"}`
 	d1 := time.Now().AddDate(0, 0, 5)
-	require.NoError(t, daos.NewGroupCalendarDayDao(db).Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: d1, Kind: "training", IsPresencial: true, PresencialTimeFrom: utcTimeHHMM("09:00"), PresencialTimeTo: utcTimeHHMM("10:00"), PresencialLocation: &location}))
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
+	require.NoError(t, daos.NewGroupAssignmentDao(db).Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "training", IsPresencial: true, TimeFrom: utcTimeHHMM("09:00"), TimeTo: utcTimeHHMM("10:00"), Location: &location}))
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
 	resp, err := svc.NextSession(nil, owner.ID)
 
@@ -188,10 +188,10 @@ func TestDBError_MemberCalendar_ConInstanciaHuerfanaRompe(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "dberr36")
 	require.NoError(t, db.Create(&dbs.GroupUser{GroupID: group.ID, UserID: owner.ID, DateStart: time.Now()}).Error)
-	dao := daos.NewGroupCalendarDayDao(db)
+	dao := daos.NewGroupAssignmentDao(db)
 	d1 := time.Now().AddDate(0, 0, 16)
 	missing := int64(987654321)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &missing}))
+	require.NoError(t, dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &missing}))
 	svc := NewCalendarService(dao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
 	_, err := svc.MemberCalendar(nil, owner.ID, d1, d1)
@@ -204,7 +204,7 @@ func TestDBError_AdministeredCalendar_SinDias(t *testing.T) {
 	groupDao := &mockGroupDao{findByOwnerIDWithTeamNameFn: func(ctx *gin.Context, ownerID int64) ([]daos.GroupWithTeamName, error) {
 		return []daos.GroupWithTeamName{{ID: 1, Name: "G1", TeamID: 10, TeamName: "T10"}}, nil
 	}}
-	calDao := &mockGroupCalendarDao{findForGroupsInRangeFn: func(ctx *gin.Context, groupIDs []int64, from, to time.Time) ([]dbs.GroupCalendarDay, error) {
+	calDao := &mockGroupCalendarDao{findForGroupsInRangeFn: func(ctx *gin.Context, groupIDs []int64, from, to time.Time) ([]dbs.GroupAssignment, error) {
 		return nil, nil
 	}}
 	svc := NewCalendarService(calDao, groupDao, nil, nil, nil, nil, nil, nil, nil)
@@ -219,7 +219,7 @@ func TestDBError_AdministeredCalendar_SinDias(t *testing.T) {
 
 func TestDBError_DeleteDay_EntryFindError(t *testing.T) {
 	groupDao, teamDao := task5BaseAuthDaos()
-	calDao := &mockGroupCalendarDao{findByGroupAndDateFn: func(ctx *gin.Context, groupID int64, date time.Time) (*dbs.GroupCalendarDay, error) {
+	calDao := &mockGroupCalendarDao{findByGroupAndDateFn: func(ctx *gin.Context, groupID int64, date time.Time) (*dbs.GroupAssignment, error) {
 		return nil, errors.New("boom find entry")
 	}}
 	svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
@@ -261,7 +261,7 @@ func TestDBError_Stamp_PlanDaysDaoError(t *testing.T) {
 	planDao := &mockTrainingPlanDao{findByIDFn: func(ctx *gin.Context, id int64) (*dbs.TrainingPlan, error) {
 		return &dbs.TrainingPlan{ID: id, OwnerID: 7}, nil
 	}}
-	dayDao := &mockPlanDayDao{findByPlanFn: func(ctx *gin.Context, planID int64) ([]dbs.PlanDay, error) {
+	dayDao := &mockPlanDayDao{findByPlanFn: func(ctx *gin.Context, planID int64) ([]dbs.PlanActivity, error) {
 		return nil, errors.New("boom días")
 	}}
 	svc := NewCalendarService(nil, groupDao, teamDao, &mockGroupUserDao{}, nil, planDao, dayDao, nil, nil)
@@ -279,9 +279,9 @@ func TestDBError_Banners_InstanciaReadFails(t *testing.T) {
 	sessionDao := daos.NewSessionInstanceDao(db)
 	inst := &dbs.SessionInstance{Name: "inst banner read fail"}
 	require.NoError(t, sessionDao.Create(nil, inst))
-	dao := daos.NewGroupCalendarDayDao(db)
+	dao := daos.NewGroupAssignmentDao(db)
 	d1 := time.Now().AddDate(0, 0, 6)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: d1, Kind: "training", IsPresencial: true, PresencialTimeFrom: utcTimeHHMM("10:00"), PresencialTimeTo: utcTimeHHMM("11:00"), SessionInstanceID: &inst.ID}))
+	require.NoError(t, dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "training", IsPresencial: true, TimeFrom: utcTimeHHMM("10:00"), TimeTo: utcTimeHHMM("11:00"), SessionInstanceID: &inst.ID}))
 	failing := testutils.FailingDB(t, db, nthFail("select", 1))
 	svc := NewCalendarService(dao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)
 
@@ -307,11 +307,11 @@ func TestDBError_Stamp_InstantiateSelectFails(t *testing.T) {
 	sessionID := catalogSession.ID
 	plan := &dbs.TrainingPlan{OwnerID: owner.ID, Name: "plan stampi"}
 	require.NoError(t, db.Create(plan).Error)
-	pd := dbs.PlanDay{PlanID: plan.ID, SequenceNo: 1, Kind: "training", SessionID: &sessionID}
+	pd := dbs.PlanActivity{PlanID: plan.ID, SequenceNo: 1, Kind: "training", SessionID: &sessionID}
 	require.NoError(t, db.Create(&pd).Error)
 	// SELECTs en la tx: #1 FindByGroupAndDate; #2 sessionDao FindByID.
 	failing := testutils.FailingDB(t, db, nthFail("select", 2))
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, daos.NewTrainingPlanDao(db), daos.NewPlanDayDao(db), nil, failing)
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, daos.NewTrainingPlanDao(db), daos.NewPlanActivityDao(db), nil, failing)
 
 	_, err := svc.Stamp(nil, group.ID, owner.ID, calendar.StampRequest{PlanID: plan.ID, StartDate: "2999-10-05"})
 
@@ -330,16 +330,16 @@ func TestDBError_Stamp_DeleteSupersededSelectFails(t *testing.T) {
 	ex := &dbs.ExerciseInstance{Name: "E stamp super", Kind: "running"}
 	require.NoError(t, exerciseDao.Create(nil, ex))
 	require.NoError(t, linkDao.Create(nil, &dbs.SessionExerciseInstance{SessionInstanceID: inst.ID, ExerciseInstanceID: ex.ID, Role: "main"}))
-	dao := daos.NewGroupCalendarDayDao(db)
+	dao := daos.NewGroupAssignmentDao(db)
 	d1 := time.Now().AddDate(0, 0, 17)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &inst.ID}))
+	require.NoError(t, dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &inst.ID}))
 	plan := &dbs.TrainingPlan{OwnerID: owner.ID, Name: "plan rest dbstamps"}
 	require.NoError(t, db.Create(plan).Error)
-	pd := dbs.PlanDay{PlanID: plan.ID, SequenceNo: 1, Kind: "rest"}
+	pd := dbs.PlanActivity{PlanID: plan.ID, SequenceNo: 1, Kind: "rest"}
 	require.NoError(t, db.Create(&pd).Error)
 	// SELECTs: #1 FindByGroupAndDate; #2 First del Upsert; #3 HasFeedback.
 	failing := testutils.FailingDB(t, db, nthFail("select", 3))
-	svc := NewCalendarService(dao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, daos.NewTrainingPlanDao(db), daos.NewPlanDayDao(db), nil, failing)
+	svc := NewCalendarService(dao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, daos.NewTrainingPlanDao(db), daos.NewPlanActivityDao(db), nil, failing)
 
 	_, err := svc.Stamp(nil, group.ID, owner.ID, calendar.StampRequest{PlanID: plan.ID, StartDate: d1.Format("2006-01-02"), Force: true})
 
@@ -350,9 +350,9 @@ func TestDBError_Stamp_DeleteSupersededSelectFails(t *testing.T) {
 func TestDBError_UpsertDay_UpdateFails(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "dbupu")
-	dao := daos.NewGroupCalendarDayDao(db)
+	dao := daos.NewGroupAssignmentDao(db)
 	d1 := time.Now().AddDate(0, 0, 18)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: d1, Kind: "rest"}))
+	require.NoError(t, dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "rest"}))
 	failing := testutils.FailingDB(t, db, nthFail("update", 1))
 	svc := NewCalendarService(dao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)
 
@@ -366,7 +366,7 @@ func TestDBError_Bulk_UpsertInsertFails(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "dbbullin")
 	failing := testutils.FailingDB(t, db, nthFail("insert", 1))
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)
 
 	_, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{"2999-10-05"}, Kind: "rest"})
 
@@ -385,9 +385,9 @@ func TestDBError_Bulk_RespuestaDetalleFails(t *testing.T) {
 	ex := &dbs.ExerciseInstance{Name: "E resp fail", Kind: "running"}
 	require.NoError(t, exerciseDao.Create(nil, ex))
 	require.NoError(t, linkDao.Create(nil, &dbs.SessionExerciseInstance{SessionInstanceID: inst.ID, ExerciseInstanceID: ex.ID, Role: "main"}))
-	dao := daos.NewGroupCalendarDayDao(db)
+	dao := daos.NewGroupAssignmentDao(db)
 	d1 := time.Now().AddDate(0, 0, 19)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &inst.ID}))
+	require.NoError(t, dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &inst.ID}))
 	// SELECTs: #1 tx FindByGroupAndDate. Con el upsert batch (D5) el Upsert
 	// ya no hace el First, así que la lectura del detalle falla en select #2.
 	failing := testutils.FailingDB(t, db, nthFail("select", 2))
@@ -408,7 +408,7 @@ func TestDBError_Bulk_DetectSelectFails(t *testing.T) {
 	sessionID := catalogSession.ID
 	d1 := time.Now().AddDate(0, 0, 20)
 	failing := testutils.FailingDB(t, db, nthFail("select", 2))
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)
 	from := "10:00"
 	to := "11:00"
 
@@ -433,9 +433,9 @@ func TestDBError_BulkClear_DeleteSuperFails(t *testing.T) {
 	ex := &dbs.ExerciseInstance{Name: "E clearsuper", Kind: "running"}
 	require.NoError(t, exerciseDao.Create(nil, ex))
 	require.NoError(t, linkDao.Create(nil, &dbs.SessionExerciseInstance{SessionInstanceID: inst.ID, ExerciseInstanceID: ex.ID, Role: "main"}))
-	dao := daos.NewGroupCalendarDayDao(db)
+	dao := daos.NewGroupAssignmentDao(db)
 	d1 := time.Now().AddDate(0, 0, 21)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &inst.ID}))
+	require.NoError(t, dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &inst.ID}))
 	dbFailing := testutils.FailingDB(t, db, nthFail("delete", 2))
 	svc := NewCalendarService(dao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, dbFailing)
 
@@ -448,9 +448,9 @@ func TestDBError_BulkClear_DeleteSuperFails(t *testing.T) {
 func TestDBError_Shift_DetectSelectFails(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "dbshiftd")
-	dao := daos.NewGroupCalendarDayDao(db)
+	dao := daos.NewGroupAssignmentDao(db)
 	d1 := time.Now().AddDate(0, 0, 22)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: d1, Kind: "training", IsPresencial: true, PresencialTimeFrom: utcTimeHHMM("10:00"), PresencialTimeTo: utcTimeHHMM("11:00")}))
+	require.NoError(t, dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "training", IsPresencial: true, TimeFrom: utcTimeHHMM("10:00"), TimeTo: utcTimeHHMM("11:00")}))
 	failing := testutils.FailingDB(t, db, nthFail("select", 2))
 	svc := NewCalendarService(dao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)
 
@@ -463,10 +463,10 @@ func TestDBError_Shift_DetectSelectFails(t *testing.T) {
 func TestDBError_Shift_RespuestaDetalleFails(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "dbshiftor")
-	dao := daos.NewGroupCalendarDayDao(db)
+	dao := daos.NewGroupAssignmentDao(db)
 	d1 := time.Now().AddDate(0, 0, 23)
 	missing := int64(987654321)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &missing}))
+	require.NoError(t, dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &missing}))
 	svc := NewCalendarService(dao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
 	_, err := svc.Shift(nil, group.ID, owner.ID, calendar.ShiftRequest{FromDate: d1.Format("2006-01-02"), Days: 3})
@@ -480,10 +480,10 @@ func TestDBError_AdministeredCalendar_ConInstanciaHuerfanaRompe(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "dbadmin2")
 	require.NoError(t, db.Create(&dbs.GroupUser{GroupID: group.ID, UserID: owner.ID, DateStart: time.Now()}).Error)
-	dao := daos.NewGroupCalendarDayDao(db)
+	dao := daos.NewGroupAssignmentDao(db)
 	d1 := time.Now().AddDate(0, 0, 25)
 	missing := int64(987654321)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &missing}))
+	require.NoError(t, dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &missing}))
 	svc := NewCalendarService(dao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
 	_, err := svc.AdministeredCalendar(nil, owner.ID, d1, d1)
@@ -504,9 +504,9 @@ func TestDBError_UpsertDay_RespuestaDetalleFails(t *testing.T) {
 	ex := &dbs.ExerciseInstance{Name: "E resp fail up", Kind: "running"}
 	require.NoError(t, exerciseDao.Create(nil, ex))
 	require.NoError(t, linkDao.Create(nil, &dbs.SessionExerciseInstance{SessionInstanceID: inst.ID, ExerciseInstanceID: ex.ID, Role: "main"}))
-	dao := daos.NewGroupCalendarDayDao(db)
+	dao := daos.NewGroupAssignmentDao(db)
 	d1 := time.Now().AddDate(0, 0, 26)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &inst.ID}))
+	require.NoError(t, dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &inst.ID}))
 	// SELECTs: #1 FindByGroupAndDate; #2 First del Upsert; #3 respuesta detalle.
 	failing := testutils.FailingDB(t, db, nthFail("select", 3))
 	svc := NewCalendarService(dao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)

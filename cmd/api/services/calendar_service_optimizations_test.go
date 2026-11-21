@@ -26,8 +26,8 @@ func TestCalendarService_NextSession_NamesOnlyForReturnedGroups(t *testing.T) {
 		lookedUp = append([]int64(nil), ids...)
 		return []daos.GroupWithTeamName{{ID: 2, Name: "Grupo 2", TeamID: 10, TeamName: "Equipo 10"}}, nil
 	}}
-	calDao := &mockGroupCalendarDao{findNextForGroupsByKindsFn: func(ctx *gin.Context, groupIDs []int64, kinds []string, today time.Time, nowHHMM string) ([]dbs.GroupCalendarDay, error) {
-		return []dbs.GroupCalendarDay{{GroupID: 2, Date: today.AddDate(0, 0, 1), Kind: "training"}}, nil
+	calDao := &mockGroupCalendarDao{findNextForGroupsByKindsFn: func(ctx *gin.Context, groupIDs []int64, kinds []string, today time.Time, nowHHMM string) ([]dbs.GroupAssignment, error) {
+		return []dbs.GroupAssignment{{GroupID: 2, Date: today.AddDate(0, 0, 1), Kind: "training"}}, nil
 	}}
 	svc := NewCalendarService(calDao, groupDao, &mockTeamDao{}, groupUserDao, nil, nil, nil, nil, nil)
 
@@ -55,8 +55,8 @@ func TestCalendarService_MemberCalendar_NamesOnlyForGroupsWithDays(t *testing.T)
 	}}
 	d1, _ := time.Parse("2006-01-02", "2099-10-05")
 	d2, _ := time.Parse("2006-01-02", "2099-10-06")
-	calDao := &mockGroupCalendarDao{findForGroupsInRangeFn: func(ctx *gin.Context, groupIDs []int64, from, to time.Time) ([]dbs.GroupCalendarDay, error) {
-		return []dbs.GroupCalendarDay{
+	calDao := &mockGroupCalendarDao{findForGroupsInRangeFn: func(ctx *gin.Context, groupIDs []int64, from, to time.Time) ([]dbs.GroupAssignment, error) {
+		return []dbs.GroupAssignment{
 			{GroupID: 1, Date: d1, Kind: "training"},
 			{GroupID: 3, Date: d2, Kind: "rest"},
 		}, nil
@@ -87,8 +87,8 @@ func TestCalendarService_NextPresencialSession_ResolvesOnlySelectedTeam(t *testi
 		lookedUp = append([]int64(nil), ids...)
 		return []dbs.Team{{ID: 12, Name: "Equipo 12"}}, nil
 	}}
-	calDao := &mockGroupCalendarDao{findNextPresencialFn: func(ctx *gin.Context, groupIDs []int64, today time.Time, nowHHMM string) (*dbs.GroupCalendarDay, error) {
-		return &dbs.GroupCalendarDay{GroupID: 3, Date: today.AddDate(0, 0, 1), Kind: "training", IsPresencial: true}, nil
+	calDao := &mockGroupCalendarDao{findNextPresencialFn: func(ctx *gin.Context, groupIDs []int64, today time.Time, nowHHMM string) (*dbs.GroupAssignment, error) {
+		return &dbs.GroupAssignment{GroupID: 3, Date: today.AddDate(0, 0, 1), Kind: "training", IsPresencial: true}, nil
 	}}
 	svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 
@@ -115,7 +115,7 @@ func TestCalendarService_UpsertDay_SingleReadInTransaction(t *testing.T) {
 	counter := 0
 	cdb := txCountingDB(t, db, &counter)
 	svc := NewCalendarService(
-		daos.NewGroupCalendarDayDao(cdb), daos.NewGroupDao(cdb), daos.NewTeamDao(cdb),
+		daos.NewGroupAssignmentDao(cdb), daos.NewGroupDao(cdb), daos.NewTeamDao(cdb),
 		daos.NewGroupUserDao(cdb), nil, nil, nil, nil, cdb,
 	)
 
@@ -157,14 +157,14 @@ func TestCalendarService_GetRange_AuthQueryCount(t *testing.T) {
 	}))
 	date := time.Now().AddDate(0, 0, 30)
 	instID := inst.ID
-	require.NoError(t, daos.NewGroupCalendarDayDao(db).Upsert(nil, &dbs.GroupCalendarDay{
+	require.NoError(t, daos.NewGroupAssignmentDao(db).Upsert(nil, &dbs.GroupAssignment{
 		GroupID: group.ID, Date: date, Kind: "training", SessionInstanceID: &instID,
 	}))
 
 	counter := 0
 	cdb := countingDB(t, db, &counter)
 	svc := NewCalendarService(
-		daos.NewGroupCalendarDayDao(cdb), daos.NewGroupDao(cdb), daos.NewTeamDao(cdb),
+		daos.NewGroupAssignmentDao(cdb), daos.NewGroupDao(cdb), daos.NewTeamDao(cdb),
 		daos.NewGroupUserDao(cdb), nil, nil, nil, nil, cdb,
 	)
 
@@ -220,7 +220,7 @@ func TestCalendarService_UpsertDay_DBPathPresencialValidationBeforeBuildRow(t *t
 	require.NoError(t, db.Create(group).Error)
 
 	svc := NewCalendarService(
-		daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db),
+		daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db),
 		daos.NewGroupUserDao(db), nil, nil, nil, nil, db,
 	)
 	isPresencial := true
@@ -242,7 +242,7 @@ func TestCalendarService_UpsertDay_DBPathPresencialValidationBeforeBuildRow(t *t
 		assert.ErrorIs(t, err, ErrCalendarInvalidTimeFormat)
 	})
 
-	day, err := daos.NewGroupCalendarDayDao(db).FindByGroupAndDate(nil, group.ID, time.Now().AddDate(0, 0, 43))
+	day, err := daos.NewGroupAssignmentDao(db).FindByGroupAndDate(nil, group.ID, time.Now().AddDate(0, 0, 43))
 	require.NoError(t, err)
 	assert.Nil(t, day, "la validación falla antes de escribir")
 }

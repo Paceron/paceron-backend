@@ -22,8 +22,8 @@ func presencialServiceTimes(hourFrom, hourTo int) (*time.Time, *time.Time) {
 func seedPresencialServiceDay(t *testing.T, db *gorm.DB, groupID int64, date time.Time, fromH, toH int) int64 {
 	t.Helper()
 	from, to := presencialServiceTimes(fromH, toH)
-	day := &dbs.GroupCalendarDay{GroupID: groupID, Date: date, Kind: "training", IsPresencial: true, PresencialTimeFrom: from, PresencialTimeTo: to}
-	require.NoError(t, daos.NewGroupCalendarDayDao(db).Upsert(nil, day))
+	day := &dbs.GroupAssignment{GroupID: groupID, Date: date, Kind: "training", IsPresencial: true, TimeFrom: from, TimeTo: to}
+	require.NoError(t, daos.NewGroupAssignmentDao(db).Upsert(nil, day))
 	return day.ID
 }
 
@@ -41,9 +41,9 @@ func extraOwnerTeam(t *testing.T, db *gorm.DB, ownerID int64, name string) *dbs.
 	return team
 }
 
-func presencialCandidate(groupID int64, date time.Time, fromH, toH int) dbs.GroupCalendarDay {
+func presencialCandidate(groupID int64, date time.Time, fromH, toH int) dbs.GroupAssignment {
 	from, to := presencialServiceTimes(fromH, toH)
-	return dbs.GroupCalendarDay{GroupID: groupID, Date: date, Kind: "training", IsPresencial: true, PresencialTimeFrom: from, PresencialTimeTo: to}
+	return dbs.GroupAssignment{GroupID: groupID, Date: date, Kind: "training", IsPresencial: true, TimeFrom: from, TimeTo: to}
 }
 
 func TestFindPresencialCollisions_ClassifiesCrossAndSame(t *testing.T) {
@@ -57,9 +57,9 @@ func TestFindPresencialCollisions_ClassifiesCrossAndSame(t *testing.T) {
 	seedPresencialServiceDay(t, db, groupB.ID, date, 9, 10)   // cross esperado
 	seedPresencialServiceDay(t, db, groupA2.ID, date, 10, 11) // same esperado
 	seedPresencialServiceDay(t, db, groupB2.ID, date, 11, 12) // borde que toca: no choca con 9-11
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db).(*calendarService)
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db).(*calendarService)
 
-	cross, same, err := svc.findPresencialCollisions(nil, db, owner.ID, &groupA.ID, nil, []time.Time{date}, []dbs.GroupCalendarDay{
+	cross, same, err := svc.findPresencialCollisions(nil, db, owner.ID, &groupA.ID, nil, []time.Time{date}, []dbs.GroupAssignment{
 		presencialCandidate(groupA.ID, date, 9, 11),
 	})
 
@@ -82,9 +82,9 @@ func TestFindPresencialCollisions_ExcludesSelfGroupAndMovedDayIDs(t *testing.T) 
 	date := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
 	seedPresencialServiceDay(t, db, groupB.ID, date, 9, 10)
 	movedID := seedPresencialServiceDay(t, db, groupB.ID, date, 15, 16)
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db).(*calendarService)
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db).(*calendarService)
 
-	cross, same, err := svc.findPresencialCollisions(nil, db, owner.ID, &groupA.ID, []int64{movedID}, []time.Time{date}, []dbs.GroupCalendarDay{
+	cross, same, err := svc.findPresencialCollisions(nil, db, owner.ID, &groupA.ID, []int64{movedID}, []time.Time{date}, []dbs.GroupAssignment{
 		presencialCandidate(groupA.ID, date, 9, 10),
 		presencialCandidate(groupA.ID, date, 15, 16),
 	})
@@ -103,12 +103,12 @@ func TestFindPresencialCollisions_DedupKeepsCrossAndSameForSameDay(t *testing.T)
 	groupZ := extraOwnerTeamGroup(t, db, teamZ.ID, "prescls3-z")
 	date := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
 	seedPresencialServiceDay(t, db, groupX.ID, date, 9, 10)
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db).(*calendarService)
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db).(*calendarService)
 
 	// groupY es del mismo equipo que groupX; groupZ de otro. El mismo día
 	// colisionante debe aparecer en ambas clasificaciones: el dedup no puede
 	// suprimir el cross solo porque un candidato same-team pasó primero.
-	cross, same, err := svc.findPresencialCollisions(nil, db, owner.ID, nil, nil, []time.Time{date}, []dbs.GroupCalendarDay{
+	cross, same, err := svc.findPresencialCollisions(nil, db, owner.ID, nil, nil, []time.Time{date}, []dbs.GroupAssignment{
 		presencialCandidate(groupY.ID, date, 9, 10),
 		presencialCandidate(groupZ.ID, date, 9, 10),
 	})

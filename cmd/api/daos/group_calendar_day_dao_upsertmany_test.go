@@ -13,9 +13,9 @@ import (
 
 func TestGroupCalendarDayDao_UpsertMany_InsertMapeaOrdenAIds(t *testing.T) {
 	db := testutils.SetupTestDB(t)
-	dao := NewGroupCalendarDayDao(db)
+	dao := NewGroupAssignmentDao(db)
 	group := setupCalendarGroup(t, db, "umn1")
-	days := []*dbs.GroupCalendarDay{
+	days := []*dbs.GroupAssignment{
 		{GroupID: group.ID, Date: time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), Kind: "rest"},
 		{GroupID: group.ID, Date: time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC), Kind: "other", OtherName: strPtrCal("Elongación")},
 		{GroupID: group.ID, Date: time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC), Kind: "rest"},
@@ -46,15 +46,15 @@ func TestGroupCalendarDayDao_UpsertMany_InsertMapeaOrdenAIds(t *testing.T) {
 
 func TestGroupCalendarDayDao_UpsertMany_ConflictActualizaYConservaId(t *testing.T) {
 	db := testutils.SetupTestDB(t)
-	dao := NewGroupCalendarDayDao(db)
+	dao := NewGroupAssignmentDao(db)
 	group := setupCalendarGroup(t, db, "umn2")
 	date := time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
 	existingID := int64(0)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: date, Kind: "rest"}))
+	require.NoError(t, dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: date, Kind: "rest"}))
 	found, _ := dao.FindByGroupAndDate(nil, group.ID, date)
 	existingID = found.ID
 
-	results, err := dao.UpsertMany(nil, []*dbs.GroupCalendarDay{
+	results, err := dao.UpsertMany(nil, []*dbs.GroupAssignment{
 		{GroupID: group.ID, Date: date, Kind: "other", OtherName: strPtrCal("Cambió")},
 	})
 
@@ -69,17 +69,17 @@ func TestGroupCalendarDayDao_UpsertMany_ConflictActualizaYConservaId(t *testing.
 
 func TestGroupCalendarDayDao_UpsertMany_MismaInstanciaConservaEstado(t *testing.T) {
 	db := testutils.SetupTestDB(t)
-	dao := NewGroupCalendarDayDao(db)
+	dao := NewGroupAssignmentDao(db)
 	inst, day := presencialDaySeed(t, db, "umn3", true)
 	opened := time.Date(2027, 3, 10, 17, 5, 0, 0, time.UTC)
 	_, _, err := dao.SetPresencialOpenedAt(nil, day.ID, opened)
 	require.NoError(t, err)
 
-	sameInst := &dbs.GroupCalendarDay{
+	sameInst := &dbs.GroupAssignment{
 		GroupID: day.GroupID, Date: day.Date, Kind: day.Kind,
 		SessionInstanceID: day.SessionInstanceID, IsPresencial: true,
 	}
-	_, err = dao.UpsertMany(nil, []*dbs.GroupCalendarDay{sameInst})
+	_, err = dao.UpsertMany(nil, []*dbs.GroupAssignment{sameInst})
 	require.NoError(t, err)
 
 	found, findErr := dao.FindBySessionInstanceID(nil, inst.ID)
@@ -90,7 +90,7 @@ func TestGroupCalendarDayDao_UpsertMany_MismaInstanciaConservaEstado(t *testing.
 
 func TestGroupCalendarDayDao_UpsertMany_CambioInstanciaLimpiaEstado(t *testing.T) {
 	db := testutils.SetupTestDB(t)
-	dao := NewGroupCalendarDayDao(db)
+	dao := NewGroupAssignmentDao(db)
 	_, day := presencialDaySeed(t, db, "umn4", true)
 	opened := time.Date(2027, 3, 10, 17, 5, 0, 0, time.UTC)
 	_, _, err := dao.SetPresencialOpenedAt(nil, day.ID, opened)
@@ -98,11 +98,11 @@ func TestGroupCalendarDayDao_UpsertMany_CambioInstanciaLimpiaEstado(t *testing.T
 
 	newInst := &dbs.SessionInstance{Name: "otra instancia"}
 	require.NoError(t, db.Create(newInst).Error)
-	reassigned := &dbs.GroupCalendarDay{
+	reassigned := &dbs.GroupAssignment{
 		GroupID: day.GroupID, Date: day.Date, Kind: day.Kind,
 		SessionInstanceID: &newInst.ID, IsPresencial: true,
 	}
-	_, err = dao.UpsertMany(nil, []*dbs.GroupCalendarDay{reassigned})
+	_, err = dao.UpsertMany(nil, []*dbs.GroupAssignment{reassigned})
 	require.NoError(t, err)
 
 	found, findErr := dao.FindBySessionInstanceID(nil, newInst.ID)
@@ -113,7 +113,7 @@ func TestGroupCalendarDayDao_UpsertMany_CambioInstanciaLimpiaEstado(t *testing.T
 
 func TestGroupCalendarDayDao_UpsertMany_ApagaPresencialLimpiaEstado(t *testing.T) {
 	db := testutils.SetupTestDB(t)
-	dao := NewGroupCalendarDayDao(db)
+	dao := NewGroupAssignmentDao(db)
 	inst, day := presencialDaySeed(t, db, "umn5", true)
 	opened := time.Date(2027, 3, 10, 17, 5, 0, 0, time.UTC)
 	closed := opened.Add(2 * time.Hour)
@@ -122,11 +122,11 @@ func TestGroupCalendarDayDao_UpsertMany_ApagaPresencialLimpiaEstado(t *testing.T
 	_, _, err = dao.SetPresencialClosedAt(nil, day.ID, closed)
 	require.NoError(t, err)
 
-	off := &dbs.GroupCalendarDay{
+	off := &dbs.GroupAssignment{
 		GroupID: day.GroupID, Date: day.Date, Kind: day.Kind,
 		SessionInstanceID: day.SessionInstanceID, IsPresencial: false,
 	}
-	_, err = dao.UpsertMany(nil, []*dbs.GroupCalendarDay{off})
+	_, err = dao.UpsertMany(nil, []*dbs.GroupAssignment{off})
 	require.NoError(t, err)
 
 	found, findErr := dao.FindBySessionInstanceID(nil, inst.ID)
@@ -139,16 +139,16 @@ func TestGroupCalendarDayDao_UpsertMany_ApagaPresencialLimpiaEstado(t *testing.T
 
 func TestGroupCalendarDayDao_UpsertMany_TransicionesEstadoPresencial(t *testing.T) {
 	db := testutils.SetupTestDB(t)
-	dao := NewGroupCalendarDayDao(db)
+	dao := NewGroupAssignmentDao(db)
 
 	t.Run("día rest sin instancia pasa a presencial: estado NULL", func(t *testing.T) {
 		group := setupCalendarGroup(t, db, "umn6")
 		date := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-		require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: date, Kind: "rest"}))
+		require.NoError(t, dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: date, Kind: "rest"}))
 		inst := &dbs.SessionInstance{Name: "primera instancia"}
 		require.NoError(t, db.Create(inst).Error)
 
-		_, err := dao.UpsertMany(nil, []*dbs.GroupCalendarDay{{
+		_, err := dao.UpsertMany(nil, []*dbs.GroupAssignment{{
 			GroupID: group.ID, Date: date, Kind: "training",
 			SessionInstanceID: &inst.ID, IsPresencial: true,
 		}})
@@ -171,7 +171,7 @@ func TestGroupCalendarDayDao_UpsertMany_TransicionesEstadoPresencial(t *testing.
 		_, _, err = dao.SetPresencialClosedAt(nil, day.ID, closed)
 		require.NoError(t, err)
 
-		_, err = dao.UpsertMany(nil, []*dbs.GroupCalendarDay{{
+		_, err = dao.UpsertMany(nil, []*dbs.GroupAssignment{{
 			GroupID: day.GroupID, Date: day.Date, Kind: day.Kind,
 			SessionInstanceID: day.SessionInstanceID, IsPresencial: true,
 		}})
@@ -197,7 +197,7 @@ func TestGroupCalendarDayDao_UpsertMany_TransicionesEstadoPresencial(t *testing.
 		newInst := &dbs.SessionInstance{Name: "otra instancia distinta"}
 		require.NoError(t, db.Create(newInst).Error)
 
-		_, err = dao.UpsertMany(nil, []*dbs.GroupCalendarDay{{
+		_, err = dao.UpsertMany(nil, []*dbs.GroupAssignment{{
 			GroupID: day.GroupID, Date: day.Date, Kind: day.Kind,
 			SessionInstanceID: &newInst.ID, IsPresencial: true,
 		}})
@@ -217,11 +217,11 @@ func TestGroupCalendarDayDao_UpsertMany_TransicionesEstadoPresencial(t *testing.
 // deduplica y gana la ÚLTIMA ocurrencia (last-write-wins del loop secuencial).
 func TestGroupCalendarDayDao_UpsertMany_FechasDuplicadasUltimaGana(t *testing.T) {
 	db := testutils.SetupTestDB(t)
-	dao := NewGroupCalendarDayDao(db)
+	dao := NewGroupAssignmentDao(db)
 	group := setupCalendarGroup(t, db, "umn9")
 	duplicated := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	unique := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
-	days := []*dbs.GroupCalendarDay{
+	days := []*dbs.GroupAssignment{
 		{GroupID: group.ID, Date: duplicated, Kind: "rest"},
 		{GroupID: group.ID, Date: duplicated, Kind: "other", OtherName: strPtrCal("Ganadora")},
 		{GroupID: group.ID, Date: unique, Kind: "rest"},

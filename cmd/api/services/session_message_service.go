@@ -39,13 +39,13 @@ type SessionMessageServiceInterface interface {
 type sessionMessageService struct {
 	sessionMessageDao  daos.SessionMessageDaoInterface
 	sessionInstanceDao daos.SessionInstanceDaoInterface
-	calendarDayDao     daos.GroupCalendarDaoInterface
+	calendarDayDao     daos.GroupAssignmentDaoInterface
 	groupDao           daos.GroupDaoInterface
 	teamDao            daos.TeamDaoInterface
 }
 
 // NewSessionMessageService crea una nueva instancia de SessionMessageService.
-func NewSessionMessageService(sessionMessageDao daos.SessionMessageDaoInterface, sessionInstanceDao daos.SessionInstanceDaoInterface, calendarDayDao daos.GroupCalendarDaoInterface, groupDao daos.GroupDaoInterface, teamDao daos.TeamDaoInterface) SessionMessageServiceInterface {
+func NewSessionMessageService(sessionMessageDao daos.SessionMessageDaoInterface, sessionInstanceDao daos.SessionInstanceDaoInterface, calendarDayDao daos.GroupAssignmentDaoInterface, groupDao daos.GroupDaoInterface, teamDao daos.TeamDaoInterface) SessionMessageServiceInterface {
 	return &sessionMessageService{
 		sessionMessageDao:  sessionMessageDao,
 		sessionInstanceDao: sessionInstanceDao,

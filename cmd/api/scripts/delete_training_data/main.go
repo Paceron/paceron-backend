@@ -8,7 +8,7 @@
 //   - attendances del team cuya sesión (training_session_id) es un día del
 //     calendario que entra en el rango.
 //   - runner_session (estado wip/finished por atleta) de esas sesiones.
-//   - group_calendar_days del team en el rango (todos los kinds por default) y
+//   - group_assignments del team en el rango (todos los kinds por default) y
 //     las session_instances/exercise_instances que queden huérfanas.
 //   - la gamificación derivada de esos atletas: logros desbloqueados, estampas,
 //     avisos "unseen" y el cache de rachas, con el mismo criterio de fecha

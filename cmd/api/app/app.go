@@ -247,18 +247,18 @@ func NewApplication() *Application {
 	sessionDao := daos.NewSessionDao(db)
 	sessionExerciseDao := daos.NewSessionExerciseDao(db)
 	trainingPlanDao := daos.NewTrainingPlanDao(db)
-	planDayDao := daos.NewPlanDayDao(db)
-	groupCalendarDayDao := daos.NewGroupCalendarDayDao(db)
+	planActivityDao := daos.NewPlanActivityDao(db)
+	groupAssignmentDao := daos.NewGroupAssignmentDao(db)
 
 	exerciseService := services.NewExerciseService(exerciseDao)
 	exerciseController := controllers.NewExerciseController(exerciseService)
 
 	sessionService := services.NewSessionService(sessionDao, sessionExerciseDao, exerciseDao)
-	calendarService := services.NewCalendarService(groupCalendarDayDao, groupDao, teamDao, groupUserDao, teamUserDao, trainingPlanDao, planDayDao, sessionDao, db)
+	calendarService := services.NewCalendarService(groupAssignmentDao, groupDao, teamDao, groupUserDao, teamUserDao, trainingPlanDao, planActivityDao, sessionDao, db)
 	sessionController := controllers.NewSessionController(sessionService)
 	calendarController := controllers.NewCalendarController(calendarService)
 
-	trainingPlanService := services.NewTrainingPlanService(trainingPlanDao, planDayDao, sessionDao, groupCalendarDayDao)
+	trainingPlanService := services.NewTrainingPlanService(trainingPlanDao, planActivityDao, sessionDao, groupAssignmentDao)
 	trainingPlanController := controllers.NewTrainingPlanController(trainingPlanService)
 
 	// Push token flow
@@ -364,13 +364,13 @@ func NewApplication() *Application {
 	// Session messages (chat de sesión instanciada, Gap 27). El controller emite
 	// control:message_created con la misma instancia compartida del notifier.
 	sessionMessageDao := daos.NewSessionMessageDao(db)
-	sessionMessageService := services.NewSessionMessageService(sessionMessageDao, sessionInstanceDao, groupCalendarDayDao, groupDao, teamDao)
+	sessionMessageService := services.NewSessionMessageService(sessionMessageDao, sessionInstanceDao, groupAssignmentDao, groupDao, teamDao)
 	sessionMessageController := controllers.NewSessionMessageController(sessionMessageService, realtimeNotifier)
 
 	// Runner Session flow (estado de sesión del corredor, wip -> finished).
 	// Gap 26: gateway presencial = gate D9 del corredor + hooks D7 de
 	// apertura/cierre del entrenador; el controller emite update:session_state.
-	presencialSessionService := services.NewPresencialSessionService(groupCalendarDayDao)
+	presencialSessionService := services.NewPresencialSessionService(groupAssignmentDao)
 	// Dashboard analítico (change dashboard-analitico-rendimiento): el scope del
 	// solicitante se resuelve una vez por request (dashboardScopeService) y el
 	// dashboardDao ya lo recibe resuelto — ningún DAO del dashboard acepta un

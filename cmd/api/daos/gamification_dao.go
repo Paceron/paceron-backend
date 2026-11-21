@@ -26,7 +26,7 @@ type GamificationDAOInterface interface {
 	// dados hasta la fecha provista (inclusive) — rango ABIERTO hacia el
 	// pasado a propósito: best de racha se computa sobre TODO el histórico
 	// hasta ayer.
-	FindTrainingDaysUntil(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupCalendarDay, error)
+	FindTrainingDaysUntil(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error)
 	// FindFinishedRunnerSessions devuelve las runner sessions finished del
 	// atleta sobre las instancias indicadas (batch por IN, sin N+1).
 	FindFinishedRunnerSessions(ctx *gin.Context, sessionInstanceIDs []int64, athleteUserID int64) ([]dbs.RunnerSession, error)
@@ -66,11 +66,11 @@ func (d *gamificationDao) FindActiveGroupMemberships(ctx *gin.Context, userID in
 	return memberships, nil
 }
 
-func (d *gamificationDao) FindTrainingDaysUntil(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupCalendarDay, error) {
+func (d *gamificationDao) FindTrainingDaysUntil(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
 	if len(groupIDs) == 0 {
 		return nil, nil
 	}
-	var days []dbs.GroupCalendarDay
+	var days []dbs.GroupAssignment
 	err := d.DB.
 		Where("group_id IN ? AND date <= ? AND kind = ?", groupIDs, until, string(constants.GroupCalendarDayKindTraining)).
 		Order("date").

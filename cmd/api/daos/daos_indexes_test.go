@@ -52,7 +52,7 @@ func TestDaos_HotTablesIndexes(t *testing.T) {
 		{name: "idx_installments_subscription_id", table: "installments"},
 		{name: "idx_payments_installment_id", table: "payments"},
 		{name: "idx_session_exercises_session_id", table: "session_exercises"},
-		{name: "idx_plan_days_plan_id", table: "plan_days"},
+		{name: "idx_plan_days_plan_id", table: "plan_activities"},
 		{name: "idx_join_requests_team_id_status", table: "join_requests"},
 		{name: "idx_join_requests_runner_id", table: "join_requests"},
 		{name: "idx_user_role_tier_subscriptions_user_id_role_id", table: "user_role_tier_subscriptions"},
@@ -62,7 +62,8 @@ func TestDaos_HotTablesIndexes(t *testing.T) {
 		{name: "idx_runner_session_competition", table: "runner_session", contains: []string{"(competition_id)", "where (competition_id is not null)"}},
 		{name: "uq_competition_route_session_instance", table: "competition", contains: []string{"(route_session_instance_id)", "where (route_session_instance_id is not null)"}},
 		{name: "idx_feedback_assigned_exercise", table: "workout_feedback", contains: []string{"(assigned_exercise_id)", "where (deleted_at is null)"}},
-		{name: "idx_group_calendar_days_source_plan_id", table: "group_calendar_days", contains: []string{"(source_plan_id)", "where (source_plan_id is not null)"}},
+		{name: "idx_group_calendar_days_source_plan_id", table: "group_assignments", contains: []string{"(source_plan_id)", "where (source_plan_id is not null)"}},
+		{name: "idx_group_assignments_group_date", table: "group_assignments", contains: []string{"(group_id, date)"}, excludes: []string{"unique"}},
 	}
 
 	for _, exp := range expected {
@@ -99,6 +100,20 @@ func TestDaos_HotTablesIndexes(t *testing.T) {
 		WHERE tablename = 'runner_session' AND indexdef LIKE '%USING btree (athlete_user_id)%'`).Scan(&athleteIndexes).Error
 	require.NoError(t, err)
 	require.Equal(t, int64(1), athleteIndexes, "debe quedar un solo índice simple sobre runner_session(athlete_user_id)")
+
+	// asignaciones-multiples-por-dia: la invariante de uno-por-día se cae a
+	// propósito (design.md §7.1) — ya no debe existir NINGÚN índice único
+	// sobre group_assignments(group_id, date), ni con el nombre viejo
+	// (idx_group_calendar_day_group_date, bajado por la migración) ni con
+	// ningún otro nombre que AutoMigrate pudiera volver a crear si algún
+	// struct todavía declarara un uniqueIndex ahí.
+	var uniqueGroupDateIndexes int64
+	err = db.Raw(`SELECT count(*) FROM pg_indexes
+		WHERE tablename = 'group_assignments'
+		AND indexdef ILIKE '%UNIQUE%'
+		AND indexdef ILIKE '%(group_id, date)%'`).Scan(&uniqueGroupDateIndexes).Error
+	require.NoError(t, err)
+	require.Zero(t, uniqueGroupDateIndexes, "group_assignments(group_id, date) no debe tener ningún índice único: un grupo puede tener N asignaciones en la misma fecha")
 }
 
 // Las consultas de los índices parciales nuevos no deben caer en Seq Scan con
@@ -119,8 +134,8 @@ func TestDaos_PartialIndexQueriesSinSeqScanConSeqscanOff(t *testing.T) {
 			query: "SELECT id FROM workout_feedback WHERE assigned_exercise_id = 1 AND deleted_at IS NULL",
 		},
 		{
-			name:  "group_calendar_days source_plan_id no nulo",
-			query: "SELECT id FROM group_calendar_days WHERE source_plan_id = 1",
+			name:  "group_assignments source_plan_id no nulo",
+			query: "SELECT id FROM group_assignments WHERE source_plan_id = 1",
 		},
 	}
 	for _, tc := range queries {

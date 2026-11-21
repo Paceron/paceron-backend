@@ -59,14 +59,14 @@ func detailFixtureSetup(t *testing.T, db *gorm.DB, tag string) *detailFixture {
 	f.desc = "Fartlek congelado"
 	f.instDay = &dbs.SessionInstance{Name: "Fartlek 5K", Description: &f.desc}
 	require.NoError(t, db.Create(f.instDay).Error)
-	require.NoError(t, db.Create(&dbs.GroupCalendarDay{
+	require.NoError(t, db.Create(&dbs.GroupAssignment{
 		GroupID: f.group.ID, Date: time.Now(), Kind: "training", SessionInstanceID: &f.instDay.ID,
 	}).Error)
 	return f
 }
 
 func detailSvc(db *gorm.DB) CalendarServiceInterface {
-	return NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
+	return NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 }
 
 // detailFeedback crea un workout_feedback con el mínimo exigido por la DB
@@ -173,10 +173,10 @@ func TestCalendarService_SessionInstanceDetail_FeedbackAjeno(t *testing.T) {
 
 // presencialDetailFixture reutiliza la infraestructura del detalle pero con
 // el día instanciado como training+presencial, y devuelve el día.
-func presencialDetailFixture(t *testing.T, db *gorm.DB, tag string) (*detailFixture, *gorm.DB, *dbs.GroupCalendarDay) {
+func presencialDetailFixture(t *testing.T, db *gorm.DB, tag string) (*detailFixture, *gorm.DB, *dbs.GroupAssignment) {
 	t.Helper()
 	f := detailFixtureSetup(t, db, tag)
-	var day dbs.GroupCalendarDay
+	var day dbs.GroupAssignment
 	require.NoError(t, db.Where("group_id = ?", f.group.ID).First(&day).Error)
 	require.NoError(t, db.Model(&day).Updates(map[string]interface{}{"is_presencial": true}).Error)
 	return f, db, &day

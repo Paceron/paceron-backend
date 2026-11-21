@@ -44,7 +44,7 @@ func newDashboardFixture(t *testing.T, db *gorm.DB, tag string) *dashboardFixtur
 
 	sessionDate := time.Date(2026, 9, 15, 0, 0, 0, 0, time.UTC)
 	sessionInst := testSessionInstance(db, "sesion-dash-"+tag)
-	require.NoError(t, NewGroupCalendarDayDao(db).Upsert(nil, &dbs.GroupCalendarDay{
+	require.NoError(t, NewGroupAssignmentDao(db).Upsert(nil, &dbs.GroupAssignment{
 		GroupID: group.ID, Date: sessionDate, Kind: "training", SessionInstanceID: &sessionInst,
 	}))
 
@@ -344,7 +344,7 @@ func TestDashboardDao_ScopeDateRange(t *testing.T) {
 	assert.Nil(t, maxDate)
 
 	second := time.Date(2026, 9, 20, 0, 0, 0, 0, time.UTC)
-	require.NoError(t, fixture.db.Create(&dbs.GroupCalendarDay{
+	require.NoError(t, fixture.db.Create(&dbs.GroupAssignment{
 		GroupID: fixture.groupID, Date: second, Kind: "training", SessionInstanceID: &fixture.sessionInst,
 	}).Error)
 	fixture.persistFeedback(t, fixture.mainEx, fixture.athleteID, 1, 240000, floatPtrDAO(4000))
@@ -425,7 +425,7 @@ func newScopeDateRangeFilterFixture(t *testing.T, db *gorm.DB, tag string) *scop
 
 	addSession := func(groupID int64, date time.Time, name string) (siID, mainEx, warmupEx, cooldownEx int64) {
 		siID = testSessionInstance(db, name)
-		require.NoError(t, db.Create(&dbs.GroupCalendarDay{
+		require.NoError(t, db.Create(&dbs.GroupAssignment{
 			GroupID: groupID, Date: date, Kind: "training", SessionInstanceID: &siID,
 		}).Error)
 		mainEx = persistExerciseInstance(t, db, siID, "Distancia", string(constants.ExerciseKindRitmoContinuo),
@@ -707,7 +707,7 @@ func TestDashboardDao_ScopeDateRangeFiltros(t *testing.T) {
 
 const legacyScopeDateRangeSQL = `
 SELECT MIN(wf.session_date) AS min_date, MAX(wf.session_date) AS max_date
-FROM group_calendar_days gcd
+FROM group_assignments gcd
 JOIN workout_feedback wf
 	ON wf.assigned_session_id = gcd.session_instance_id
 JOIN exercise_instances ei
@@ -790,7 +790,7 @@ func TestDashboardDao_UnlinkedExerciseInstancesAcotaAlRango(t *testing.T) {
 	}).Error)
 
 	oldSession := testSessionInstance(db, "sesion-dash-unlinkedrange-old")
-	require.NoError(t, db.Create(&dbs.GroupCalendarDay{
+	require.NoError(t, db.Create(&dbs.GroupAssignment{
 		GroupID: fixture.groupID, Date: time.Date(2025, 1, 10, 0, 0, 0, 0, time.UTC),
 		Kind: "training", SessionInstanceID: &oldSession,
 	}).Error)

@@ -24,21 +24,21 @@ import (
 // con fns opcionales (nil → no-op) para probar hooks y gate desde el
 // controller sin DB.
 type mockPresencialGateway struct {
-	checkEntryFn        func(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupCalendarDay, *int64, error)
-	onCreatedFn         func(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupCalendarDay, gateOwnerID *int64) (*dbs.GroupCalendarDay, bool, error)
-	onFinishedFn        func(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupCalendarDay, bool, error)
+	checkEntryFn        func(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupAssignment, *int64, error)
+	onCreatedFn         func(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupAssignment, gateOwnerID *int64) (*dbs.GroupAssignment, bool, error)
+	onFinishedFn        func(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupAssignment, bool, error)
 	createdInvocations  int
 	finishedInvocations int
 }
 
-func (m *mockPresencialGateway) CheckAthleteEntry(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupCalendarDay, *int64, error) {
+func (m *mockPresencialGateway) CheckAthleteEntry(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupAssignment, *int64, error) {
 	if m.checkEntryFn != nil {
 		return m.checkEntryFn(ctx, sessionInstanceID, authUserID)
 	}
 	return nil, nil, nil
 }
 
-func (m *mockPresencialGateway) OnRunnerCreated(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupCalendarDay, gateOwnerID *int64) (*dbs.GroupCalendarDay, bool, error) {
+func (m *mockPresencialGateway) OnRunnerCreated(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupAssignment, gateOwnerID *int64) (*dbs.GroupAssignment, bool, error) {
 	m.createdInvocations++
 	if m.onCreatedFn != nil {
 		return m.onCreatedFn(ctx, sessionInstanceID, authUserID, gateDay, gateOwnerID)
@@ -46,7 +46,7 @@ func (m *mockPresencialGateway) OnRunnerCreated(ctx *gin.Context, sessionInstanc
 	return nil, false, nil
 }
 
-func (m *mockPresencialGateway) OnRunnerFinished(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupCalendarDay, bool, error) {
+func (m *mockPresencialGateway) OnRunnerFinished(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupAssignment, bool, error) {
 	m.finishedInvocations++
 	if m.onFinishedFn != nil {
 		return m.onFinishedFn(ctx, sessionInstanceID, authUserID)
@@ -77,7 +77,7 @@ func runnerSessionPATCH(c *gin.Context, body string) {
 // prueba solo el mapping a 409 + Code slug.
 func TestRunnerSessionController_Create_GateClosed_409WithSlug(t *testing.T) {
 	mockSvc := &mockRunnerSessionControllerService{
-		createFn: func(ctx *gin.Context, authUserID, sessionInstanceID int64, req runnersession.CreateRunnerSessionRequest) (*dbs.RunnerSession, *dbs.GroupCalendarDay, *int64, bool, error) {
+		createFn: func(ctx *gin.Context, authUserID, sessionInstanceID int64, req runnersession.CreateRunnerSessionRequest) (*dbs.RunnerSession, *dbs.GroupAssignment, *int64, bool, error) {
 			return nil, nil, nil, false, services.ErrRunnerSessionClosed
 		},
 	}
@@ -96,7 +96,7 @@ func TestRunnerSessionController_Create_GateClosed_409WithSlug(t *testing.T) {
 
 func TestRunnerSessionController_Create_GateNotOpen_409WithSlug(t *testing.T) {
 	mockSvc := &mockRunnerSessionControllerService{
-		createFn: func(ctx *gin.Context, authUserID, sessionInstanceID int64, req runnersession.CreateRunnerSessionRequest) (*dbs.RunnerSession, *dbs.GroupCalendarDay, *int64, bool, error) {
+		createFn: func(ctx *gin.Context, authUserID, sessionInstanceID int64, req runnersession.CreateRunnerSessionRequest) (*dbs.RunnerSession, *dbs.GroupAssignment, *int64, bool, error) {
 			return nil, nil, nil, false, services.ErrRunnerSessionNotOpen
 		},
 	}
@@ -114,12 +114,12 @@ func TestRunnerSessionController_Create_GateNotOpen_409WithSlug(t *testing.T) {
 }
 
 func TestRunnerSessionController_Create_HookInvokedAfterSuccess(t *testing.T) {
-	gateDay := &dbs.GroupCalendarDay{ID: 9}
+	gateDay := &dbs.GroupAssignment{ID: 9}
 	gateOwner := int64(7)
-	var gotDay *dbs.GroupCalendarDay
+	var gotDay *dbs.GroupAssignment
 	var gotOwner *int64
 	called := false
-	presencial := &mockPresencialGateway{onCreatedFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64, day *dbs.GroupCalendarDay, ownerID *int64) (*dbs.GroupCalendarDay, bool, error) {
+	presencial := &mockPresencialGateway{onCreatedFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64, day *dbs.GroupAssignment, ownerID *int64) (*dbs.GroupAssignment, bool, error) {
 		called = true
 		gotDay = day
 		gotOwner = ownerID
@@ -128,7 +128,7 @@ func TestRunnerSessionController_Create_HookInvokedAfterSuccess(t *testing.T) {
 		return nil, false, nil
 	}}
 	mockSvc := &mockRunnerSessionControllerService{
-		createFn: func(ctx *gin.Context, authUserID, sessionInstanceID int64, req runnersession.CreateRunnerSessionRequest) (*dbs.RunnerSession, *dbs.GroupCalendarDay, *int64, bool, error) {
+		createFn: func(ctx *gin.Context, authUserID, sessionInstanceID int64, req runnersession.CreateRunnerSessionRequest) (*dbs.RunnerSession, *dbs.GroupAssignment, *int64, bool, error) {
 			return fixtureRunnerSessionResponse(), gateDay, &gateOwner, true, nil
 		},
 	}
@@ -149,7 +149,7 @@ func TestRunnerSessionController_Create_HookInvokedAfterSuccess(t *testing.T) {
 func TestRunnerSessionController_Create_HookNotInvokedOnServiceError(t *testing.T) {
 	presencial := &mockPresencialGateway{}
 	mockSvc := &mockRunnerSessionControllerService{
-		createFn: func(ctx *gin.Context, authUserID, sessionInstanceID int64, req runnersession.CreateRunnerSessionRequest) (*dbs.RunnerSession, *dbs.GroupCalendarDay, *int64, bool, error) {
+		createFn: func(ctx *gin.Context, authUserID, sessionInstanceID int64, req runnersession.CreateRunnerSessionRequest) (*dbs.RunnerSession, *dbs.GroupAssignment, *int64, bool, error) {
 			return nil, nil, nil, false, daos.ErrRunnerSessionNotFound
 		},
 	}
@@ -166,11 +166,11 @@ func TestRunnerSessionController_Create_HookNotInvokedOnServiceError(t *testing.
 
 func TestRunnerSessionController_Create_HookErrorSurfaces(t *testing.T) {
 	boom := assert.AnError
-	presencial := &mockPresencialGateway{onCreatedFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupCalendarDay, gateOwnerID *int64) (*dbs.GroupCalendarDay, bool, error) {
+	presencial := &mockPresencialGateway{onCreatedFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupAssignment, gateOwnerID *int64) (*dbs.GroupAssignment, bool, error) {
 		return nil, false, boom
 	}}
 	mockSvc := &mockRunnerSessionControllerService{
-		createFn: func(ctx *gin.Context, authUserID, sessionInstanceID int64, req runnersession.CreateRunnerSessionRequest) (*dbs.RunnerSession, *dbs.GroupCalendarDay, *int64, bool, error) {
+		createFn: func(ctx *gin.Context, authUserID, sessionInstanceID int64, req runnersession.CreateRunnerSessionRequest) (*dbs.RunnerSession, *dbs.GroupAssignment, *int64, bool, error) {
 			return fixtureRunnerSessionResponse(), nil, nil, true, nil
 		},
 	}
@@ -215,7 +215,7 @@ func TestRunnerSessionController_Finish_HookOnlyOnFinished(t *testing.T) {
 
 func TestRunnerSessionController_Finish_HookErrorSurfaces(t *testing.T) {
 	boom := assert.AnError
-	presencial := &mockPresencialGateway{onFinishedFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupCalendarDay, bool, error) {
+	presencial := &mockPresencialGateway{onFinishedFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupAssignment, bool, error) {
 		return nil, false, boom
 	}}
 	mockSvc := &mockRunnerSessionControllerService{

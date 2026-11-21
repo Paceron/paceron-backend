@@ -35,7 +35,7 @@ func TestSeeding_SinBanderaElPasadoSigueCerrado(t *testing.T) {
 	setSeedingFlag(t, false)
 	today, past := seedingTestNow()
 
-	assert.True(t, isCalendarDayClosed(dbs.GroupCalendarDay{Date: past}, today.Add(12*time.Hour)))
+	assert.True(t, isCalendarDayClosed(dbs.GroupAssignment{Date: past}, today.Add(12*time.Hour)))
 }
 
 // El seed de histórico no tiene otra vía que la API: con la bandera activa la
@@ -44,7 +44,7 @@ func TestSeeding_ConBanderaElPasadoSeAbrie(t *testing.T) {
 	setSeedingFlag(t, true)
 	today, past := seedingTestNow()
 
-	assert.False(t, isCalendarDayClosed(dbs.GroupCalendarDay{Date: past}, today.Add(12*time.Hour)))
+	assert.False(t, isCalendarDayClosed(dbs.GroupAssignment{Date: past}, today.Add(12*time.Hour)))
 }
 
 // Todo el día argentino actual es escribible, tanto presencial como async;
@@ -56,11 +56,11 @@ func TestSeeding_ConBanderaElDiaDeHoySigueAbiertoHastaMedianocheArgentina(t *tes
 	started := time.Date(0, 1, 1, 9, 0, 0, 0, time.UTC)
 	notStarted := time.Date(0, 1, 1, 15, 0, 0, 0, time.UTC)
 
-	assert.False(t, isCalendarDayClosed(dbs.GroupCalendarDay{Date: today, IsPresencial: true, PresencialTimeFrom: &started}, now),
+	assert.False(t, isCalendarDayClosed(dbs.GroupAssignment{Date: today, IsPresencial: true, TimeFrom: &started}, now),
 		"la presencial de hoy sigue abierta hasta medianoche argentina")
-	assert.False(t, isCalendarDayClosed(dbs.GroupCalendarDay{Date: today, IsPresencial: true, PresencialTimeFrom: &notStarted}, now),
+	assert.False(t, isCalendarDayClosed(dbs.GroupAssignment{Date: today, IsPresencial: true, TimeFrom: &notStarted}, now),
 		"la presencial de hoy que todavía no empieza sigue abierta")
-	assert.False(t, isCalendarDayClosed(dbs.GroupCalendarDay{Date: today}, now), "el async de hoy es escribible a discreción del entrenador")
+	assert.False(t, isCalendarDayClosed(dbs.GroupAssignment{Date: today}, now), "el async de hoy es escribible a discreción del entrenador")
 }
 
 // `seeding_enabled` en el body se ignora: la decisión es del servidor, no del
@@ -77,7 +77,7 @@ func TestSeeding_BodyConSeedingEnabledSeIgnora(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(`{"kind":"other","seeding_enabled":true}`), &day))
 
 	now := time.Date(2026, 3, 15, 12, 0, 0, 0, time.Local)
-	assert.True(t, isCalendarDayClosed(dbs.GroupCalendarDay{Date: past}, now),
+	assert.True(t, isCalendarDayClosed(dbs.GroupAssignment{Date: past}, now),
 		"con la bandera apagada el pasado sigue cerrado aunque el body la pida")
 }
 

@@ -96,7 +96,7 @@ func TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts(t *testing.T
 	assertCalendarKindOnOffset(t, days, s.now, 14, string(constants.GroupCalendarDayKindRest))
 
 	var pastCount int64
-	require.NoError(t, db.Model(&dbs.GroupCalendarDay{}).
+	require.NoError(t, db.Model(&dbs.GroupAssignment{}).
 		Where("group_id = ? AND date BETWEEN ? AND ? AND source_plan_id = ?", s.ids.groups["group_a_main"], rangeStart, fullCalendarDate(s.now.AddDate(0, 0, -1)), s.ids.trainingPlans["full_21_days"]).
 		Count(&pastCount).Error)
 	assert.Equal(t, int64(21), pastCount)
@@ -104,7 +104,7 @@ func TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts(t *testing.T
 	mainID := s.ids.sessionInstances["today_a_main"]
 	secondaryID := s.ids.sessionInstances["today_a_secondary"]
 	closedID := s.ids.sessionInstances["today_f_closed"]
-	var closedDay dbs.GroupCalendarDay
+	var closedDay dbs.GroupAssignment
 	require.NoError(t, db.Where("id = ?", s.ids.calendarDays["today_f_closed"]).Take(&closedDay).Error)
 	require.NotNil(t, closedDay.PresencialOpenedAt)
 	require.NotNil(t, closedDay.PresencialClosedAt)
@@ -261,17 +261,17 @@ func TestFullSeederSeedCatalogCalendar_ClampsTodayWindowAtLocalDayBoundaries(t *
 			require.NoError(t, s.seedTeams())
 			require.NoError(t, s.seedCatalogCalendar())
 
-			var day dbs.GroupCalendarDay
+			var day dbs.GroupAssignment
 			require.NoError(t, db.Where("group_id = ? AND date = ?", s.ids.groups["group_a_main"], fullCalendarDate(s.now)).Take(&day).Error)
-			require.NotNil(t, day.PresencialTimeFrom)
-			require.NotNil(t, day.PresencialTimeTo)
+			require.NotNil(t, day.TimeFrom)
+			require.NotNil(t, day.TimeTo)
 			require.NotNil(t, day.PresencialOpenedAt)
 			assert.Nil(t, day.PresencialClosedAt)
-			assert.Equal(t, tc.wantFrom, day.PresencialTimeFrom.UTC().Format("15:04"))
-			assert.Equal(t, tc.wantTo, day.PresencialTimeTo.UTC().Format("15:04"))
+			assert.Equal(t, tc.wantFrom, day.TimeFrom.UTC().Format("15:04"))
+			assert.Equal(t, tc.wantTo, day.TimeTo.UTC().Format("15:04"))
 			assert.Equal(t, tc.wantOpened, day.PresencialOpenedAt.In(gametime.Location).Format("15:04"))
 
-			var closedDay dbs.GroupCalendarDay
+			var closedDay dbs.GroupAssignment
 			require.NoError(t, db.Where("group_id = ? AND date = ?", s.ids.groups["group_f"], fullCalendarDate(s.now)).Take(&closedDay).Error)
 			require.NotNil(t, closedDay.PresencialOpenedAt)
 			require.NotNil(t, closedDay.PresencialClosedAt)
@@ -347,7 +347,7 @@ func assertFullCatalogContents(t *testing.T, db *gorm.DB, s *fullSeeder) {
 	}
 
 	for _, spec := range fullTrainingPlanSpecs() {
-		var days []dbs.PlanDay
+		var days []dbs.PlanActivity
 		require.NoError(t, db.Where("plan_id = ?", s.ids.trainingPlans[spec.key]).Order("sequence_no").Find(&days).Error)
 		require.Len(t, days, spec.days, spec.key)
 		for index, day := range days {
@@ -361,7 +361,7 @@ func fullCalendarTableCounts(t *testing.T, db *gorm.DB) map[string]int64 {
 	counts := make(map[string]int64)
 	groupIDs := []int64{fullGroupAMainID, fullGroupASecondaryID, fullGroupBID, fullGroupCID, fullGroupDID, fullGroupEID, fullGroupFID}
 	models := map[string]any{
-		"calendar": &dbs.GroupCalendarDay{}, "session_instances": &dbs.SessionInstance{},
+		"calendar": &dbs.GroupAssignment{}, "session_instances": &dbs.SessionInstance{},
 		"exercise_instances": &dbs.ExerciseInstance{}, "session_exercise_instances": &dbs.SessionExerciseInstance{},
 	}
 	for key, model := range models {
@@ -383,7 +383,7 @@ func assertRunnerSessionStatus(t *testing.T, db *gorm.DB, instanceID, userID int
 	oldMode := gin.Mode()
 	gin.SetMode(gin.TestMode)
 	t.Cleanup(func() { gin.SetMode(oldMode) })
-	presencial := services.NewPresencialSessionService(daos.NewGroupCalendarDayDao(db))
+	presencial := services.NewPresencialSessionService(daos.NewGroupAssignmentDao(db))
 	runnerService := services.NewRunnerSessionServiceWithAccess(daos.NewRunnerSessionDao(db), daos.NewSessionInstanceDao(db), presencial)
 	controller := controllers.NewRunnerSessionController(runnerService, presencial, nil, nil, nil)
 	body, err := json.Marshal(runnersession.CreateRunnerSessionRequest{StartDate: now})

@@ -30,7 +30,7 @@ func TestReferencia_UpsertDayPersisteOrigenesYRespondeIDs(t *testing.T) {
 	owner, group := task3OwnerGroup(t, db, "refor1")
 	session, exercise := referenciaCatalogSession(t, db, owner.ID, "refor1")
 	date := time.Now().AddDate(0, 0, 3)
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
 	resp, err := svc.UpsertDay(nil, group.ID, owner.ID, date, calendar.CalendarDayRequest{Kind: "training", SessionID: &session.ID})
 	require.NoError(t, err)
@@ -58,7 +58,7 @@ func TestReferencia_PutSinSessionIDConservaInstancia(t *testing.T) {
 	owner, group := task3OwnerGroup(t, db, "refcon1")
 	session, _ := referenciaCatalogSession(t, db, owner.ID, "refcon1")
 	date := time.Now().AddDate(0, 0, 3)
-	calendarDao := daos.NewGroupCalendarDayDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
 	svc := NewCalendarService(calendarDao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
 	first, err := svc.UpsertDay(nil, group.ID, owner.ID, date, calendar.CalendarDayRequest{Kind: "training", SessionID: &session.ID})
@@ -100,7 +100,7 @@ func TestReferencia_PutSinSessionIDSinInstanciaRechaza(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "refneg1")
 	date := time.Now().AddDate(0, 0, 3)
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
 	_, err := svc.UpsertDay(nil, group.ID, owner.ID, date, calendar.CalendarDayRequest{Kind: "training"})
 	assert.ErrorIs(t, err, ErrCalendarFieldMismatch)
@@ -118,7 +118,7 @@ func TestReferencia_BulkSinSessionIDConservaPorFecha(t *testing.T) {
 	session, _ := referenciaCatalogSession(t, db, owner.ID, "refbk1")
 	d1 := time.Now().AddDate(0, 0, 4)
 	d2 := d1.AddDate(0, 0, 1)
-	calendarDao := daos.NewGroupCalendarDayDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
 	svc := NewCalendarService(calendarDao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
 	first, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{
@@ -167,7 +167,7 @@ func TestReferencia_BulkFechaSinInstanciaRechazaLote(t *testing.T) {
 	session, _ := referenciaCatalogSession(t, db, owner.ID, "refbk2")
 	d1 := time.Now().AddDate(0, 0, 4)
 	d2 := d1.AddDate(0, 0, 1)
-	calendarDao := daos.NewGroupCalendarDayDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
 	svc := NewCalendarService(calendarDao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
 	_, err := svc.UpsertDay(nil, group.ID, owner.ID, d1, calendar.CalendarDayRequest{Kind: "training", SessionID: &session.ID})
@@ -190,7 +190,7 @@ func TestReferencia_BulkFechaSinInstanciaRechazaLote(t *testing.T) {
 	require.NotNil(t, day1After.SessionInstanceID)
 	assert.Equal(t, *day1.SessionInstanceID, *day1After.SessionInstanceID, "all-or-nothing: la fecha valida no se modifico")
 	var day2Count int64
-	require.NoError(t, db.Model(&dbs.GroupCalendarDay{}).Where("group_id = ? AND date = ?", group.ID, d2.Format("2006-01-02")).Count(&day2Count).Error)
+	require.NoError(t, db.Model(&dbs.GroupAssignment{}).Where("group_id = ? AND date = ?", group.ID, d2.Format("2006-01-02")).Count(&day2Count).Error)
 	assert.Zero(t, day2Count, "la fecha rechazada no se escribe")
 }
 
@@ -205,8 +205,8 @@ func TestReferencia_InstanciaSinOrigenRespondeNulls(t *testing.T) {
 	require.NoError(t, db.Create(&dbs.SessionExerciseInstance{SessionInstanceID: legacySession.ID, ExerciseInstanceID: legacyExercise.ID, Role: "main"}).Error)
 	date := time.Now().AddDate(0, 0, 2)
 	legacyID := legacySession.ID
-	require.NoError(t, daos.NewGroupCalendarDayDao(db).Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: date, Kind: "training", SessionInstanceID: &legacyID}))
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
+	require.NoError(t, daos.NewGroupAssignmentDao(db).Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: date, Kind: "training", SessionInstanceID: &legacyID}))
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
 	days, err := svc.GetRange(nil, group.ID, owner.ID, date, date)
 	require.NoError(t, err)

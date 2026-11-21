@@ -328,7 +328,7 @@ func sessionSchedule(day daos.ComparisonSessionDay, rs *dbs.RunnerSession) (*str
 		}
 		return &start, end
 	}
-	return formatOptionalTime(day.PresencialTimeFrom), formatOptionalTime(day.PresencialTimeTo)
+	return formatOptionalTime(day.TimeFrom), formatOptionalTime(day.TimeTo)
 }
 
 func formatOptionalTime(t *time.Time) *string {

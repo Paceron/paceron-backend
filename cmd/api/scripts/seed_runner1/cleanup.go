@@ -63,7 +63,7 @@ func runCleanup(db *gorm.DB, opts options) error {
 		if err := deleteIDs(tx, &dbs.RunnerSession{}, m.RunnerSessionIDs); err != nil {
 			return fmt.Errorf("borrar runner_session: %w", err)
 		}
-		if err := deleteIDs(tx, &dbs.GroupCalendarDay{}, m.CalendarDayIDs); err != nil {
+		if err := deleteIDs(tx, &dbs.GroupAssignment{}, m.CalendarDayIDs); err != nil {
 			return fmt.Errorf("borrar días de calendario: %w", err)
 		}
 		if err := deleteIDs(tx, &dbs.SessionExerciseInstance{}, m.SessionExerciseInstanceIDs); err != nil {
@@ -105,7 +105,7 @@ func validateCleanupReferences(tx *gorm.DB, m *manifest) error {
 	var checks []check
 	if instances := m.SessionInstanceIDs; len(instances) > 0 {
 		checks = append(checks,
-			check{"días de calendario", &dbs.GroupCalendarDay{}, "session_instance_id IN ? AND id NOT IN ?", []any{instances, nonEmptyOrZero(m.CalendarDayIDs)}},
+			check{"días de calendario", &dbs.GroupAssignment{}, "session_instance_id IN ? AND id NOT IN ?", []any{instances, nonEmptyOrZero(m.CalendarDayIDs)}},
 			check{"asistencias", &dbs.Attendance{}, "training_session_id IN ? AND id NOT IN ?", []any{instances, nonEmptyOrZero(m.AttendanceIDs)}},
 			check{"feedback", &dbs.WorkoutFeedback{}, "assigned_session_id IN ? AND id NOT IN ?", []any{instances, nonEmptyOrZero(m.WorkoutFeedbackIDs)}},
 			check{"vínculos de ejercicios", &dbs.SessionExerciseInstance{}, "session_instance_id IN ? AND id NOT IN ?", []any{instances, nonEmptyOrZero(m.SessionExerciseInstanceIDs)}},

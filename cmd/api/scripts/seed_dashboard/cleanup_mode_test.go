@@ -67,14 +67,14 @@ func TestRunCleanupMode_ConResiduosDryRunYConfirmado(t *testing.T) {
 	}
 
 	require.NotPanics(t, func() { runCleanupMode(fixture.db, opts) })
-	assert.Equal(t, int64(1), countRows(t, fixture.db, "group_calendar_days", "id = ?", fixture.seedDay))
+	assert.Equal(t, int64(1), countRows(t, fixture.db, "group_assignments", "id = ?", fixture.seedDay))
 
 	opts.dryRun = false
 	opts.yes = true
 	require.NotPanics(t, func() { runCleanupMode(fixture.db, opts) })
 
-	assert.Zero(t, countRows(t, fixture.db, "group_calendar_days", "id = ?", fixture.seedDay))
-	assert.Equal(t, int64(1), countRows(t, fixture.db, "group_calendar_days", "id = ?", fixture.foreignDay))
+	assert.Zero(t, countRows(t, fixture.db, "group_assignments", "id = ?", fixture.seedDay))
+	assert.Equal(t, int64(1), countRows(t, fixture.db, "group_assignments", "id = ?", fixture.foreignDay))
 }
 
 func TestResolveWindow_UsaRelojParaDefault(t *testing.T) {

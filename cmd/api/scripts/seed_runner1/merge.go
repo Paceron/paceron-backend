@@ -203,7 +203,7 @@ func loadMergeExisting(db *gorm.DB, s *scope, anchor time.Time) (map[string][]me
 		teamByGroup[membership.Group.ID] = membership.Team.ID
 		groupIDs = append(groupIDs, membership.Group.ID)
 	}
-	var days []dbs.GroupCalendarDay
+	var days []dbs.GroupAssignment
 	if err := db.Where("group_id IN ? AND date >= ? AND date <= ?", groupIDs, first, anchor).Find(&days).Error; err != nil {
 		return nil, fmt.Errorf("leer días existentes de los grupos activos: %w", err)
 	}

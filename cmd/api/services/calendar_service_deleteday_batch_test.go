@@ -14,24 +14,24 @@ import (
 	"simple-arq-golang/cmd/api/testutils"
 )
 
-func createDayWithInstance(t *testing.T, db *gorm.DB, groupID int64, date time.Time, exerciseNames ...string) (*dbs.GroupCalendarDay, *supersededFixture) {
+func createDayWithInstance(t *testing.T, db *gorm.DB, groupID int64, date time.Time, exerciseNames ...string) (*dbs.GroupAssignment, *supersededFixture) {
 	t.Helper()
 	inst := createSupersededInstance(t, db, "day inst "+date.Format("2006-01-02"), exerciseNames...)
-	day := &dbs.GroupCalendarDay{GroupID: groupID, Date: date, Kind: "training", SessionInstanceID: &inst.instance.ID}
+	day := &dbs.GroupAssignment{GroupID: groupID, Date: date, Kind: "training", SessionInstanceID: &inst.instance.ID}
 	require.NoError(t, db.Create(day).Error)
 	return day, inst
 }
 
 func deleteDayService(db *gorm.DB) *calendarService {
 	return NewCalendarService(
-		daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db),
+		daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db),
 		daos.NewGroupUserDao(db), nil, nil, nil, nil, db,
 	).(*calendarService)
 }
 
 func assertDayDeleted(t *testing.T, db *gorm.DB, groupID int64, date time.Time) {
 	t.Helper()
-	day, err := daos.NewGroupCalendarDayDao(db).FindByGroupAndDate(nil, groupID, date)
+	day, err := daos.NewGroupAssignmentDao(db).FindByGroupAndDate(nil, groupID, date)
 	require.NoError(t, err)
 	assert.Nil(t, day, "el día debe borrarse")
 }
@@ -107,7 +107,7 @@ func TestDeleteDayBatch_DiaCerradoNoCambiaNada(t *testing.T) {
 
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrCalendarDayClosed)
-	kept, findErr := daos.NewGroupCalendarDayDao(db).FindByGroupAndDate(nil, group.ID, date)
+	kept, findErr := daos.NewGroupAssignmentDao(db).FindByGroupAndDate(nil, group.ID, date)
 	require.NoError(t, findErr)
 	require.NotNil(t, kept)
 	assert.Equal(t, day.ID, kept.ID)
@@ -130,7 +130,7 @@ func TestDeleteDayBatch_RollbackSiBatchDeleteFalla(t *testing.T) {
 			err := svc.DeleteDay(nil, group.ID, owner.ID, date)
 
 			require.EqualError(t, err, "error al borrar día de calendario")
-			kept, findErr := daos.NewGroupCalendarDayDao(db).FindByGroupAndDate(nil, group.ID, date)
+			kept, findErr := daos.NewGroupAssignmentDao(db).FindByGroupAndDate(nil, group.ID, date)
 			require.NoError(t, findErr)
 			require.NotNil(t, kept, "el rollback conserva el día")
 			assert.Equal(t, day.ID, kept.ID)
@@ -158,7 +158,7 @@ func TestDeleteDayBatch_QueriesFijasPorEjercicio(t *testing.T) {
 	counter := 0
 	counting := txCountingDB(t, db, &counter)
 	svc := NewCalendarService(
-		daos.NewGroupCalendarDayDao(counting), daos.NewGroupDao(counting), daos.NewTeamDao(counting),
+		daos.NewGroupAssignmentDao(counting), daos.NewGroupDao(counting), daos.NewTeamDao(counting),
 		daos.NewGroupUserDao(counting), nil, nil, nil, nil, counting,
 	).(*calendarService)
 
