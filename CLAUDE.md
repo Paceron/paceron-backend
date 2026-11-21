@@ -1,6 +1,8 @@
 # Paceron Backend — Guía de trabajo
 
 > **Nota (2026-09-19):** el desarrollo de este repo se mudó a OpenCode — ver [`AGENTS.md`](AGENTS.md) (mismo contenido, adaptado). Claude Code queda reservado para `paceron-frontend`. Si una sesión de Claude Code resume trabajo acá, tratarla como secundaria/ocasional — revisar `git log` antes de asumir el estado descripto en este archivo sigue vigente.
+>
+> **Excepción puntual (2026-11-21):** el change `openspec/changes/asignaciones-multiples-por-dia/` se escribió e implementó desde Claude Code, por indicación explícita del usuario. Es la contraparte de un cambio de modelo (múltiples asignaciones por día de calendario/plan) diseñado en `paceron-frontend`, y la coherencia entre las dos puntas era el requisito — partirlo en dos conversaciones/agentes lo ponía en riesgo. No cambia el default de arriba: el próximo cambio de backend que no dependa de coordinación con el frontend sigue yendo por OpenCode.
 
 Convenciones de workflow, git y decisiones para trabajar en este repo — humanos y agentes de IA por igual. **Si tomás una decisión relevante para el equipo (workflow, arquitectura, configuración de proyecto), reflejala acá** para que aplique a todos, no solo a la sesión donde se decidió.
 

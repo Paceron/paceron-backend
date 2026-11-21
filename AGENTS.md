@@ -2,6 +2,8 @@
 
 Equivalente de [`CLAUDE.md`](CLAUDE.md) para sesiones de OpenCode — mismo contenido de fondo, reorganizado para no depender de herramientas específicas de Claude Code (skills, memoria automática entre sesiones, subagentes). Si algo cambia acá, reflejarlo también en `CLAUDE.md` y viceversa — son el mismo conjunto de convenciones para dos agentes distintos trabajando el mismo repo. **Este repo es ahora el que se desarrolla desde OpenCode** — Claude Code quedó reservado para `paceron-frontend` (otro repo), ver §8.
 
+> **Excepción puntual (2026-11-21):** el change `openspec/changes/asignaciones-multiples-por-dia/` se escribió e implementó desde Claude Code, por indicación explícita del usuario. Es la contraparte de un cambio de modelo (múltiples asignaciones por día de calendario/plan) diseñado en `paceron-frontend`, y la coherencia entre las dos puntas era el requisito — partirlo en dos conversaciones/agentes lo ponía en riesgo. No cambia el default de §8: el próximo cambio de backend que no dependa de coordinación con el frontend sigue yendo por OpenCode.
+
 **Si tomás una decisión relevante para el equipo (workflow, arquitectura, configuración de proyecto), reflejala en ambos archivos** (`AGENTS.md` y `CLAUDE.md`) para que aplique a todos, no solo a la sesión donde se decidió.
 
 ## 0. Cómo interpretar un comentario — discusión vs. orden de implementar

@@ -1,0 +1,232 @@
+# Tasks
+
+Cada tarea es una unidad atómica, verificable por separado, y un commit lógico. No avanzar a la
+siguiente hasta que la anterior está completa y verificada. Fuente: las tareas de backend del plan
+de implementación de `paceron-frontend`
+(`docs/superpowers/plans/2026-11-21-multi-assignment-per-day.md`), que numera 2 a 19 e intercala
+frontend — acá solo van los ítems de este repo, con la numeración de ese plan entre paréntesis
+para trazabilidad.
+
+**Regla de verde, distinta de la convención general del repo:** este change rompe contrato a
+propósito (§5 de la spec de diseño del frontend prohíbe código muerto de compatibilidad), así que
+`go test ./...` en verde **no es gate de cada tarea individual** — lo es por **rebanada**. Las
+tareas 1, 2, 4 y 6 de abajo (2, 3, 9, 13 y 16 del plan original) pueden cerrar con la suite
+completa en rojo, siempre que **compilen** y sus propios tests nuevos pasen. Los gates de verde
+total son las tareas 3, 5, 7 y 8 de abajo (equivalentes a 4, 10, 14 y 17 del plan original —
+rebanadas A+B, C, D+E y F+G respectivamente).
+
+## 1. Migración SQL y modelos (Tarea 2 del plan)
+
+- [ ] 1.1 Escribir en `cmd/api/daos/daos_indexes_test.go` dos casos nuevos: uno que afirma que
+  **no** existe un índice único sobre `group_assignments (group_id, date)`, y uno que afirma que
+  existe `idx_group_assignments_group_date` conteniendo `(group_id, date)`. Actualizar el caso
+  existente `idx_group_calendar_days_source_plan_id` al nombre de tabla nuevo.
+- [ ] 1.2 Correr `go test ./cmd/api/daos/ -run TestIndexes -v` y confirmar que falla (la tabla
+  `group_assignments` no existe todavía).
+- [ ] 1.3 Escribir `scripts/migrate_multi_assignment.sql`, en este orden exacto (`AutoMigrate` no
+  hace ninguno de estos pasos): `DELETE ... WHERE kind = 'rest'` en `group_calendar_days` y
+  `plan_days`; `ALTER TABLE ... RENAME COLUMN` de `presencial_time_from`/`presencial_time_to`/
+  `presencial_location` a `time_from`/`time_to`/`location` (solo renombre, el tipo sigue siendo
+  `timestamptz`); `ALTER TABLE ... RENAME TO` de `group_calendar_days`→`group_assignments` y
+  `plan_days`→`plan_activities`; `DROP INDEX IF EXISTS idx_group_calendar_day_group_date`;
+  confirmar con `\d group_assignments` si `kind` es un enum de Postgres o un `text` con validación
+  en Go antes de decidir si hace falta un `ALTER TYPE` para sacar `rest`. Los campos
+  `default_time_from`/`default_time_to`/`default_location` de `plan_activities` conservan su
+  nombre.
+- [ ] 1.4 Renombrar `cmd/api/domains/dbs/group_calendar_day.go`→`group_assignment.go` y
+  `plan_day.go`→`plan_activity.go`. Sacar el `uniqueIndex` compuesto de `GroupID`/`Date`, agregar
+  `index:idx_group_assignments_group_date` no único, agregar `Position int`
+  (`gorm:"column:position;not null;default:1"`). Renombrar los tres campos de horario
+  conservando el comentario del caveat de UTC (llamar `.UTC()` antes de leer `Hour()`/`Minute()`),
+  que sigue aplicando palabra por palabra. Agregar `DayCount int`
+  (`gorm:"column:day_count;not null;default:7"`) a `cmd/api/domains/dbs/training_plan.go`.
+  También renombrar las referencias a la tabla/modelo viejo en los 10 DAOs no-calendario que la
+  mencionan (dashboard, leaderboard, achievements, KPIs del home del entrenador, asistencia,
+  comparación de actividades) — es cambio de nombre, no de lógica, pero sin él el repo no
+  compila.
+- [ ] 1.5 Correr la migración (`psql $DATABASE_URL -f scripts/migrate_multi_assignment.sql`),
+  levantar el backend para que `AutoMigrate` agregue `position`/`day_count`, y aplicar el
+  backfill: `position` por `(group_id, date)` ordenando por `time_from NULLS FIRST, id`;
+  `position` en `plan_activities` todo en 1; `day_count` por `max(sequence_no)` de cada plan
+  (mínimo 2).
+- [ ] 1.6 Correr `go test ./cmd/api/daos/ -run TestIndexes -v` (debe pasar) y `go test ./... 2>&1
+  | tail -30`. **Esperado: la mayoría de la suite falla** — nadie compila todavía contra los
+  nombres nuevos (eso lo resuelven las tareas 2 y 3 de abajo). No intentar arreglarlo acá. El gate
+  de esta tarea es que el test de índices pase y el binario compile.
+- [ ] 1.7 Commit: `refactor(calendar): drop one-per-day uniqueness and rename models`.
+
+## 2. Servicio de asignaciones por id (Tarea 3 del plan)
+
+- [ ] 2.1 Renombrar `cmd/api/daos/group_calendar_day_dao.go`→`group_assignment_dao.go` (y sus
+  `_test.go`). Implementar `GetByID`, `MaxPosition`, `DeleteByID`; `GetRange` suma `ORDER BY date,
+  time_from NULLS FIRST, position`.
+- [ ] 2.2 En `cmd/api/services/calendar_service.go`: `CreateAssignment`, `UpdateAssignment`,
+  `DeleteAssignment`, `ClearDay` (hereda el cuerpo de `DeleteDay`, que se elimina junto con
+  `UpsertDay`/`upsertDayMock`). `CreateAssignment` resuelve `Position` con `MaxPosition + 1` y
+  reusa `buildRow`/`instantiateSession` tal cual. `UpdateAssignment` carga la fila con `GetByID`,
+  saca el `groupID` de ahí para el guard de autorización (la ruta nueva no lo lleva), y conserva
+  el guard de día cerrado con la firma actual de `isCalendarDayClosed`.
+- [ ] 2.3 Escribir en `cmd/api/services/calendar_service_multi_test.go`:
+  `TestCreateAssignment_TresEnElMismoDia`, `TestCreateAssignment_NoPisaLasExistentes`,
+  `TestUpdateAssignment_SoloLaSuya`, `TestUpdateAssignment_OtroGrupo_403`,
+  `TestUpdateAssignment_IDInexistente_404`, `TestDeleteAssignment_DejaLasOtras`,
+  `TestClearDay_BorraTodas`, `TestGetRange_OrdenaSinHorarioPrimero`.
+- [ ] 2.4 Correr `go test ./cmd/api/services/ -v 2>&1 | tail -20`. Los tests nuevos de 2.3 deben
+  pasar. Portar al nombre nuevo (mecánico, no de aserciones) los ~20 archivos
+  `calendar_service_*_test.go` que llamaban a `UpsertDay`/`DeleteDay`. **Gate de esta tarea: los
+  tests nuevos pasan y el paquete `services` compila** — el resto de `go test ./...` puede seguir
+  en rojo hasta la Tarea 3 de abajo (ver regla de verde del encabezado).
+- [ ] 2.5 Commit: `feat(calendar): address assignments by id instead of by date`.
+
+## 3. Rutas, DTOs y controller — gate de verde A+B (Tarea 4 del plan)
+
+- [ ] 3.1 En `cmd/api/domains/calendar/calendar_day_request.go`: `Date *string`
+  (`json:"date"`, `"YYYY-MM-DD"`, obligatorio en el `POST`, ignorado en el `PUT`); renombrar
+  `PresencialTimeFrom`/`PresencialTimeTo`/`PresencialLocation` a `TimeFrom`/`TimeTo`/`Location`
+  con tags `time_from`/`time_to`/`location`. Mismo renombre en `calendar_day_response.go`, que
+  además suma `Position int` (`json:"position"`).
+- [ ] 3.2 En `cmd/api/controllers/calendar_controller.go`: handlers `PostAssignment`,
+  `PutAssignment`, `DeleteAssignment`, `ClearDay`, todos con errores vía `respondCatalogError`
+  (`{"message": ...}`, nunca el `apierror.APIError` del resto del backend). En
+  `cmd/api/app/url_mappings.go:168-182`: `POST /api/v1/groups/:id/calendar`,
+  `PUT`/`DELETE /api/v1/groups/:id/calendar/assignments/:assignmentId`,
+  `DELETE /api/v1/groups/:id/calendar/:date` (se conserva). El `PUT /groups/:id/calendar/:date`
+  viejo se elimina. **Orden de registro importa**: `calendar/assignments/:assignmentId` antes de
+  `calendar/:date`, si no Gin matchea `assignments` como fecha.
+- [ ] 3.3 Escribir en `cmd/api/controllers/calendar_controller_multi_test.go`:
+  `TestPostAssignment_201`, `TestPostAssignment_SinDate_400`, `TestPutAssignment_IDNoNumerico_400`,
+  `TestDeleteAssignment_204`, `TestDeleteDay_204`, `TestRutaViejaPutPorFecha_404`.
+- [ ] 3.4 Correr `go test ./... 2>&1 | tail -10` — **gate de verde total de la rebanada A+B**: toda
+  la suite tiene que pasar, no solo los paquetes tocados. Regenerar Swagger
+  (`swag init -g cmd/api/main.go -o cmd/api/docs`).
+- [ ] 3.5 Verificar a mano contra el backend local: tres `POST` sobre la misma fecha conviven y el
+  `GET` del rango las devuelve ordenadas con `position` 1..3.
+- [ ] 3.6 Commit: `feat(calendar): add id-addressed assignment routes`.
+
+## 4. Sin `rest`, `plan_activities` y `day_count` (Tarea 9 del plan)
+
+- [ ] 4.1 Sacar `rest` de `GroupAssignmentKind` y `PlanActivityKind` (`cmd/api/domains/
+  constants/`) y de `validateDayFields` — la tabla de combinación de campos por `kind` pierde su
+  fila `rest`. Reemplazar `calendarRequestFromPlanDay` por `calendarRequestFromPlanActivity`
+  (`calendar_service.go:522`). El DAO de `plan_activities` ordena por `sequence_no, position`.
+  También correr de nuevo el `DELETE ... WHERE kind = 'rest'` de la Tarea 1 como red de
+  seguridad, antes de sacar el valor del enum — por si quedó alguna fila sembrada entre tareas.
+- [ ] 4.2 Escribir en `cmd/api/services/training_plan_service_test.go`:
+  `TestValidateKind_RestRechazado`, `TestPlanActivity_DosEnElMismoSequenceNo`,
+  `TestPlanActivity_SequenceNoConHuecos`, `TestDayCount_NoSeDerivaDeLasFilas` (plan con
+  `day_count: 7` y actividades solo hasta `sequence_no: 5` debe leerse con `day_count: 7`, no 5 —
+  es el bug que la columna existe para evitar), `TestDayCount_FueraDeRango_422`,
+  `TestSequenceNoMayorQueDayCount_422`.
+- [ ] 4.3 Correr `go test ./cmd/api/services/ -run "TestValidateKind_Rest|TestPlanActivity|
+  TestDayCount|TestSequenceNo" -v`. Los tests nuevos deben pasar. Portar los tests que sembraban
+  `kind: "rest"` a "sin fila" en este paso. **Gate: tests nuevos en verde, paquete compila** —
+  `go test ./...` completo puede seguir en rojo (ver regla de verde).
+- [ ] 4.4 Commit: `feat(catalog): remove rest kind and allow several activities per plan day`.
+
+## 5. `days` anidado en el contrato de planes — gate de verde C (Tarea 10 del plan)
+
+- [ ] 5.1 En `cmd/api/domains/trainingplan/` (request y response): `day_count int`
+  (`json:"day_count" binding:"required"`) y `days []PlanDaySlot`, donde `PlanDaySlot` es
+  `{SequenceNo int json:"sequence_no"; Activities []PlanActivityPayload json:"activities"}`.
+  `PlanActivityPayload` lleva `position`, `kind`, `other_name`, `session_id`,
+  `default_presencial`, `default_time_from`, `default_time_to`, `default_location`.
+- [ ] 5.2 Escribir en `cmd/api/controllers/training_plan_controller_test.go`:
+  `TestPostPlan_DaysAnidado_201` (body textual de D12 de `design.md`), `TestGetPlan_
+  DevuelveSlotsVacios` (un día vacío devuelve `{"sequence_no": N, "activities": []}` o se omite —
+  el test acepta ambas formas, pero `day_count` tiene que seguir siendo el mandado), `TestPutPlan_
+  ReemplazaTodo`.
+- [ ] 5.3 Implementar en `cmd/api/services/training_plan_service.go` y
+  `cmd/api/controllers/training_plan_controller.go`. Correr `go test ./cmd/api/controllers/ -run
+  TestPostPlan -v` hasta verde.
+- [ ] 5.4 Verificar que el stamp sigue funcionando: `go test ./cmd/api/services/ -run TestStamp
+  -v`. El stamp recorre `(sequence_no, position)` y genera N asignaciones por fecha; un
+  `sequence_no` sin actividades genera cero y no cuenta como conflicto.
+- [ ] 5.5 Correr `go test ./... 2>&1 | tail -20` — **gate de verde total de la rebanada C**.
+  Regenerar Swagger.
+- [ ] 5.6 Commit: `feat(catalog): nest plan activities under day slots`.
+
+## 6. Horario y presencialidad desacoplados (Tarea 13 del plan)
+
+- [ ] 6.1 En `calendar_service.go` (`validateDayFields:452`, `buildRow:493`): aceptar
+  `time_from`/`time_to` con cualquier `kind` y cualquier `is_presencial`, y aceptar
+  `is_presencial` con `kind: 'other'`. Al escribir y leer `TimeFrom`/`TimeTo` sigue valiendo el
+  caveat de UTC del modelo.
+- [ ] 6.2 Escribir en `calendar_service_multi_test.go`: `TestHorario_AsincronaConVentana_OK`,
+  `TestHorario_OtraActividadPresencial_OK`, **`TestHorario_SoloDesde_422`** y
+  **`TestHorario_SoloHasta_422`** (Review Focus 3 del plan), `TestHorario_HastaIgualADesde_422`,
+  `TestHorario_PresencialSinHorario_422`, `TestHorario_PresencialSinUbicacion_422`,
+  `TestHorario_AsincronaSinVentana_OK`.
+- [ ] 6.3 Correr `go test ./cmd/api/services/ -run TestHorario -v`. **Gate: estos tests en verde,
+  paquete compila** — `go test ./...` completo puede seguir en rojo hasta la Tarea 7 de abajo.
+- [ ] 6.4 Commit: `feat(calendar): decouple time window from presencial flag`.
+
+## 7. Colisión presencial intra-grupo — gate de verde D+E (Tarea 14 del plan)
+
+- [ ] 7.1 En `calendar_service.go` (`findPresencialCollisions:181`,
+  `detectPresencialCollisions:315`): sumar las colisiones del **mismo** grupo y mismo día al
+  resultado, excluyendo la propia fila por `id`. Reusar `presencialRangesOverlap` y
+  `classifyPresencialConflicts` tal cual — no duplicar el predicado. El `409` sale con
+  `newCalendarPresencialCollisionError(conflicts)`, que ya mapea al shape `{message, conflicts}`
+  por `respondCatalogError`.
+- [ ] 7.2 Escribir en `cmd/api/services/calendar_service_intragroup_test.go`:
+  `TestIntraGrupo_Solapan_409`, `TestIntraGrupo_BordesSeTocan_OK`, **`TestIntraGrupo_
+  Contenida_409`** (08:00–12:00 y 09:00–10:00, Review Focus 2 del plan), **`TestIntraGrupo_
+  PutDeSiMisma_OK`** (editar la ubicación de una presencial sin tocar el horario no debe devolver
+  `409` — Review Focus 1, el más caro: si falla, toda edición de una presencial queda
+  bloqueada), `TestIntraGrupo_UnaAsincrona_OK`, `TestIntraGrupo_Cancelada_OK`,
+  `TestIntraGrupo_OtraActividadPresencial_409` (el chequeo mira `is_presencial`, no `kind`),
+  `TestIntraGrupo_Bulk_TodoONada`.
+- [ ] 7.3 Correr `go test ./cmd/api/services/ -run TestIntraGrupo -v` hasta verde.
+- [ ] 7.4 Correr `go test ./... 2>&1 | tail -10` — **gate de verde total de la rebanada D+E**
+  (D13 de arriba también entra en este gate, por eso el chunk 6 podía quedar en rojo).
+- [ ] 7.5 Commit: `feat(calendar): reject overlapping presencial assignments in a group`.
+
+## 8. `presencial_collision` del corredor, orden de banners, `bulk`/`stamp` — gate de verde F+G (Tareas 16 y 17 del plan)
+
+- [ ] 8.1 En `calendar_service.go` (`MemberCalendar:2194`): poblar
+  `AggregateCalendarDayResponse.PresencialCollision` también ahí, reusando
+  `detectPresencialCollisions` tal cual — lo único que cambia es el conjunto de grupos de entrada
+  (los que el usuario es miembro, no los que administra).
+- [ ] 8.2 En `NextSession:1946` y `NextPresencialSession:2029`: ordenar por `date, time_from NULLS
+  FIRST, position`. El `ORDER BY` va en el DAO, no ordenando en memoria después del fetch — si no,
+  el `LIMIT 1` del banner trae la fila equivocada antes de llegar al sort.
+- [ ] 8.3 Escribir en `cmd/api/services/calendar_service_member_collision_test.go`:
+  `TestMemberCalendar_ColisionCrossTeam` (`type: "cross_team"`), `TestMemberCalendar_
+  SinColision_Ausente`, `TestMemberCalendar_NoBloquea` (responde `200`, nunca `409` — es aviso de
+  lectura, no guard de escritura), `TestMemberCalendar_MismoGrupo_NoCuenta` (la Tarea 7 ya lo
+  impide al escribir, así que no se reporta), `TestNextSession_SinHorarioPrimero`,
+  `TestNextPresencialSession_PrimeraDelDia`.
+- [ ] 8.4 En `calendar_service.go` (`Bulk:1526`): agregar una asignación por fecha sin borrar
+  nada. En `Stamp:1312`: `force: true` vacía el día y escribe el del plan; un `sequence_no` sin
+  actividades no genera filas, no cuenta como conflicto y no vacía ese día.
+- [ ] 8.5 Escribir en `cmd/api/services/calendar_service_bulk_additive_test.go`:
+  `TestBulk_Agrega_NoPisa`, `TestBulk_NoVaciaNada`, `TestStampForce_VaciaYReemplaza`,
+  `TestStampSinForce_Conflicto_409`, `TestStamp_SequenceNoVacio_NoLimpia` (un plan con el día 3
+  vacío, estampado con `force`, deja intacto lo que el grupo tenía ese día), `TestStamp_
+  SequenceNoVacio_NoEsConflicto`.
+- [ ] 8.6 Actualizar `cmd/api/scripts/seed_dashboard.go`, `seed_runner1.go` y
+  `delete_training_data.go`: renombre de tabla (si quedó algo pendiente de la Tarea 1) y, en los
+  dos primeros, **generar** un día con 3 asignaciones y uno con una cancelada — si solo compilan,
+  nadie ve el caso nuevo en el demo.
+- [ ] 8.7 Correr `go test ./cmd/api/services/ -run "TestMemberCalendar|TestNextSession|
+  TestNextPresencial|TestBulk_|TestStamp" -v` hasta verde, después `make demo-reset` y confirmar
+  el día de 3 asignaciones en `GET /groups/{id}/calendar`.
+- [ ] 8.8 Correr `go test ./... 2>&1 | tail -10` — **gate de verde total de la rebanada F+G**, la
+  última del backend.
+- [ ] 8.9 Commit: `feat(calendar): flag member collisions and order banners by time` y
+  `feat(calendar): make bulk additive and clarify stamp force` (dos commits lógicos, como en el
+  plan original).
+
+## 9. Documentación de cierre (parte de backend de la Tarea 19 del plan)
+
+- [ ] 9.1 Enmendar `docs/CATALOGO_Y_CALENDARIO.md`: §3.3 (`plan_days`→`plan_activities`,
+  `sequence_no` sin unicidad, `position`), §3.4 (`group_calendar_days`→`group_assignments`, sin
+  `UNIQUE(group_id, date)`, sin `idx_group_calendar_day_group_date`, con `position`, horario
+  renombrado), §3.6 (tabla de enums, los dos sin `rest`), §6.4 (la fila `rest` se va), §7 y §8
+  (stamp e instanciación con N por fecha).
+- [ ] 9.2 Confirmar en `AGENTS.md` que la excepción de herramienta (§3 de este mismo change, ya
+  aplicada) sigue vigente y agregar cualquier quirk operativo que haya salido de la migración
+  (ej. el tipo real de la columna `kind`, si era enum de Postgres o `text`).
+- [ ] 9.3 Avisar explícitamente al frontend (no asumido automático) que las rebanadas quedaron
+  verdes y que el contrato nuevo está disponible en el backend local, siguiendo el criterio de
+  `AGENTS.md` §8 ("si algo del rework afecta al frontend, avisar explícitamente").
