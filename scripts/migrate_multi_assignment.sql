@@ -45,13 +45,15 @@
 --
 -- Lo que este script NO hace (a propósito, queda para AutoMigrate o para
 -- Tareas posteriores):
---   - Agregar la columna `position` (smallint, default 1) a
+--   - Agregar la columna `position` (bigint, default 1) a
 --     group_assignments/plan_activities, ni `day_count` a training_plans:
 --     son aditivos, AutoMigrate los crea solos al arrancar el binario nuevo
---     con los structs ya renombrados.
---   - El backfill de `position`/`day_count` — va en un paso aparte, DESPUÉS
---     de que AutoMigrate agregó esas columnas (si se corriera acá, la
---     columna todavía no existiría).
+--     con los structs ya renombrados. (GORM mapea el Go `int` del struct a
+--     `bigint`, no a `smallint`.)
+--   - El backfill de `position`/`day_count` — va en
+--     scripts/backfill_multi_assignment.sql, un paso aparte que corre
+--     DESPUÉS de que AutoMigrate agregó esas columnas (si se corriera acá,
+--     la columna todavía no existiría).
 --   - Sacar 'rest' del enum de valores válidos en Go — eso es código
 --     (cmd/api/domains/constants/), no esquema; lo hace la Tarea 4.
 --
@@ -61,8 +63,14 @@
 -- no hay forma nativa de un "RENAME ... IF EXISTS" ni para columna ni para
 -- tabla. Por eso van envueltos en bloques DO que chequean el catálogo antes
 -- de intentar el rename, así el archivo se puede correr más de una vez sin
--- rotura. El paso 1 (DELETE) y el 4 (DROP INDEX IF EXISTS) ya son idempotentes
--- de por sí.
+-- rotura. El paso 4 (DROP INDEX IF EXISTS) ya es idempotente de por sí.
+-- El paso 1 (DELETE) también necesita su propio guard: sobre una base YA
+-- migrada, `DELETE FROM group_calendar_days` falla con 42P10/42P01
+-- (relation does not exist) porque esa tabla ya no existe — invisible bajo
+-- un `psql -f` default (sigue con el resto del archivo, el error solo se ve
+-- en el output), pero aborta el archivo entero bajo `-v ON_ERROR_STOP=1`,
+-- justamente el modo que este header dice soportar. Mismo guard de
+-- `pg_tables` que ya usan los RENAME TABLE del paso 3.
 --
 -- Cuándo: una vez por base, antes de deployar el binario que usa los nombres
 -- nuevos (group_assignments/plan_activities/time_from/time_to/location).
@@ -72,8 +80,19 @@
 --    cuenta filas 'rest' como asignaciones reales (ej. day_count por
 --    max(sequence_no) incluiría días que van a desaparecer del enum).
 -- ---------------------------------------------------------------------------
-DELETE FROM group_calendar_days WHERE kind = 'rest';
-DELETE FROM plan_days WHERE kind = 'rest';
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'group_calendar_days') THEN
+    DELETE FROM group_calendar_days WHERE kind = 'rest';
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'plan_days') THEN
+    DELETE FROM plan_days WHERE kind = 'rest';
+  END IF;
+END $$;
 
 -- ---------------------------------------------------------------------------
 -- 2. Renombrar presencial_time_from/presencial_time_to/presencial_location
@@ -141,8 +160,24 @@ END $$;
 --    el struct nuevo). plan_activities nunca tuvo un UNIQUE(plan_id,
 --    sequence_no) a nivel de Postgres (confirmado: dbs.PlanDay no declaraba
 --    ningún uniqueIndex), así que no hay índice que bajar ahí.
+--
+--    Además, dos índices quedan STALE (no redundantes-por-nombre-viejo-
+--    deliberado como idx_group_calendar_days_source_plan_id, que postgres.go
+--    sigue creando con ese nombre literal a propósito): AutoMigrate no
+--    renombra el índice auto-generado por un tag `index` sin nombre cuando
+--    renombra la tabla, así que al arrancar el binario nuevo quedan DOS
+--    btrees idénticos por columna — idx_group_calendar_days_session_instance_id
+--    (del tag `index` en SessionInstanceID) convive con
+--    idx_group_assignments_session_instance_id, e idx_plan_days_plan_id (del
+--    tag `index` en PlanID) convive con idx_plan_activities_plan_id.
+--    group_assignments es write-hot (stamp/bulk de N filas por request), así
+--    que mantener el duplicado es mantenimiento de índice doble sin ningún
+--    beneficio de lectura. Van después del RENAME TABLE del paso 3 porque
+--    recién ahí existen con el nombre viejo sobre la tabla nueva.
 -- ---------------------------------------------------------------------------
 DROP INDEX IF EXISTS idx_group_calendar_day_group_date;
+DROP INDEX IF EXISTS idx_group_calendar_days_session_instance_id;
+DROP INDEX IF EXISTS idx_plan_days_plan_id;
 
 -- ---------------------------------------------------------------------------
 -- 5. kind: confirmado `text`, no un tipo enum de Postgres (`\d
@@ -157,6 +192,10 @@ DROP INDEX IF EXISTS idx_group_calendar_day_group_date;
 -- ---------------------------------------------------------------------------
 -- Verificación: correr después de este script y ANTES de levantar el
 -- binario nuevo. Todo en 0 menos la última fila.
+--
+-- Siguiente paso, en orden: 1) levantar el binario nuevo una vez (AutoMigrate
+-- agrega `position`/`day_count`), 2) correr
+-- scripts/backfill_multi_assignment.sql.
 -- ---------------------------------------------------------------------------
 SELECT
   (SELECT count(*) FROM group_assignments WHERE kind = 'rest')               AS rest_en_group_assignments, -- 0

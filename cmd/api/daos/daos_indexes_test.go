@@ -52,7 +52,7 @@ func TestDaos_HotTablesIndexes(t *testing.T) {
 		{name: "idx_installments_subscription_id", table: "installments"},
 		{name: "idx_payments_installment_id", table: "payments"},
 		{name: "idx_session_exercises_session_id", table: "session_exercises"},
-		{name: "idx_plan_days_plan_id", table: "plan_activities"},
+		{name: "idx_plan_activities_plan_id", table: "plan_activities"},
 		{name: "idx_join_requests_team_id_status", table: "join_requests"},
 		{name: "idx_join_requests_runner_id", table: "join_requests"},
 		{name: "idx_user_role_tier_subscriptions_user_id_role_id", table: "user_role_tier_subscriptions"},
@@ -86,6 +86,13 @@ func TestDaos_HotTablesIndexes(t *testing.T) {
 		"idx_runner_session_athlete_user_id",
 		"idx_group_users_group_id",
 		"idx_team_users_team_id",
+		// asignaciones-multiples-por-dia: AutoMigrate no renombra los índices
+		// auto-generados por un tag `index` sin nombre al renombrar la tabla —
+		// idx_group_calendar_days_session_instance_id/idx_plan_days_plan_id
+		// quedaban como duplicados stale de idx_group_assignments_session_instance_id/
+		// idx_plan_activities_plan_id. La migración los dropea.
+		"idx_group_calendar_days_session_instance_id",
+		"idx_plan_days_plan_id",
 	} {
 		var count int64
 		err := db.Raw(`SELECT count(*) FROM pg_indexes WHERE indexname = ?`, name).Scan(&count).Error

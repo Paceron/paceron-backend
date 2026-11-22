@@ -96,7 +96,7 @@ func blockDuration(block instanceBlock, repeat int) time.Duration {
 }
 
 // dayStart es la hora de arranque de la sesión presencial del día. Sale del propio
-// calendario (presencial_time_from), que es timestamptz con fecha 0000-01-01 y se
+// calendario (time_from en group_assignments), que es timestamptz con fecha 0000-01-01 y se
 // escribe y lee en UTC por convención del repo: por eso el .UTC() antes de leer la
 // hora.
 func dayStart(day seededDay) time.Time {

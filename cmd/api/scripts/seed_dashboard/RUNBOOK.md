@@ -182,7 +182,7 @@ todo, o no se borra nada):
 ```
 runner_session → workout_feedback_points → workout_feedback
 → session_exercise_instances → exercise_instances → session_instances
-→ group_calendar_days → plan_days → training_plans
+→ group_assignments → plan_activities → training_plans
 → session_exercises → sessions → exercises
 ```
 
