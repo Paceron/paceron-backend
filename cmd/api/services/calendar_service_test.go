@@ -417,14 +417,21 @@ func TestCalendarService_Bulk_Success(t *testing.T) {
 	assert.Len(t, rows, 2, "las 2 fechas del bulk deben haber quedado commiteadas por la transacción")
 }
 
-// TestCalendarService_Bulk_FechasDuplicadasEscribenDos: la misma fecha dos
-// veces en Dates no rompe el write path. El viejo UpsertMany tenía que
-// deduplicar por (group_id, date) porque Postgres no deja que un ON CONFLICT
-// DO UPDATE toque la misma fila dos veces; sin ese ON CONFLICT no hay nada que
-// deduplicar y las dos ocurrencias son dos asignaciones de la misma fecha, que
-// es un estado legítimo. (La semántica definitiva del bulk —aditivo— se define
-// aparte; acá solo se fija que no explota ni pierde contenido.)
-func TestCalendarService_Bulk_FechasDuplicadasEscribenDos(t *testing.T) {
+// TestCalendarService_Bulk_FechasDuplicadasEscribenUna: la misma fecha dos
+// veces en Dates escribe UNA sola asignación, última ocurrencia gana — misma
+// semántica observable que tenía el viejo ON CONFLICT (group_id, date) DO
+// UPDATE antes de que ese unique se dropeara. Sin dedupe explícito, el write
+// path nuevo (DeleteByDates + InsertMany plano, sin ON CONFLICT) escribiría
+// dos filas silenciosamente para lo que el caller casi seguro quiso como una
+// sola (doble click, bug de un date-picker multi-select). Se prueba contra
+// una fecha que YA tenía una asignación (kind "rest"): si el bulk no
+// dedupeara, la semántica de reemplazo explícito (DeleteByID/DeleteByDates +
+// InsertMany) dejaría viva la fila vieja más dos nuevas en vez de una sola
+// fila "other" — por eso el seed inicial hace que "una sola fila, con el
+// contenido del bulk" sea una aserción real y no solo un conteo.
+// (La semántica definitiva del bulk —aditivo— se define aparte en la Tarea
+// 17; acá solo se restaura el comportamiento de antes para fecha duplicada.)
+func TestCalendarService_Bulk_FechasDuplicadasEscribenUna(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	groupDao := daos.NewGroupDao(db)
 	teamDao := daos.NewTeamDao(db)
@@ -438,31 +445,25 @@ func TestCalendarService_Bulk_FechasDuplicadasEscribenDos(t *testing.T) {
 	require.NoError(t, db.Create(team).Error)
 	group := &dbs.Group{Name: "Grupo bulk dup", TeamID: team.ID, IsMain: true}
 	require.NoError(t, db.Create(group).Error)
-	exercise := &dbs.Exercise{OwnerID: owner.ID, Name: "Ejercicio bulk dup", Kind: "running"}
-	require.NoError(t, db.Create(exercise).Error)
-	session := &dbs.Session{OwnerID: owner.ID, Name: "Sesión bulk dup"}
-	require.NoError(t, db.Create(session).Error)
-	require.NoError(t, db.Create(&dbs.SessionExercise{SessionID: session.ID, ExerciseID: exercise.ID, Role: "main"}).Error)
 
-	sessionID := session.ID
-	resp, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{"2099-11-01", "2099-11-01"}, Kind: "training", SessionID: &sessionID})
+	dupDate := time.Date(2099, 11, 1, 0, 0, 0, 0, time.UTC)
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: dupDate, Kind: "rest"}))
+
+	otherName := "Carrera duplicada"
+	resp, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{
+		Dates: []string{"2099-11-01", "2099-11-01"}, Kind: "other", OtherName: &otherName,
+	})
 
 	require.NoError(t, err)
-	require.Len(t, resp.Days, 2)
-	require.NotNil(t, resp.Days[0].SessionInstance)
-	require.NotNil(t, resp.Days[1].SessionInstance)
-	assert.NotEqual(t, resp.Days[0].SessionInstance.ID, resp.Days[1].SessionInstance.ID, "cada ocurrencia instanció su propia sesión")
-	assert.Equal(t, "training", resp.Days[0].Kind)
-	assert.Equal(t, "training", resp.Days[1].Kind)
+	require.Len(t, resp.Days, 1, "una sola fecha deduplicada en la respuesta, no dos")
+	assert.Equal(t, "other", resp.Days[0].Kind)
 
-	rows, err := calendarDao.FindByGroupAndRange(nil, group.ID, time.Date(2099, 11, 1, 0, 0, 0, 0, time.UTC), time.Date(2099, 11, 1, 0, 0, 0, 0, time.UTC))
+	rows, err := calendarDao.FindByGroupAndRange(nil, group.ID, dupDate, dupDate)
 	require.NoError(t, err)
-	require.Len(t, rows, 2, "dos asignaciones en la fecha, sin dedupe y sin error de Postgres")
-	require.NotNil(t, rows[0].SessionInstanceID)
-	require.NotNil(t, rows[1].SessionInstanceID)
-	instancias := []int64{*rows[0].SessionInstanceID, *rows[1].SessionInstanceID}
-	assert.Contains(t, instancias, resp.Days[0].SessionInstance.ID)
-	assert.Contains(t, instancias, resp.Days[1].SessionInstance.ID, "ninguna de las dos instancias quedó huérfana")
+	require.Len(t, rows, 1, "la fecha duplicada escribe una sola fila, no dos")
+	assert.Equal(t, "other", rows[0].Kind, "la última ocurrencia (contenido del bulk) ganó, no quedó la fila 'rest' preexistente")
+	require.NotNil(t, rows[0].OtherName)
+	assert.Equal(t, otherName, *rows[0].OtherName)
 }
 
 func TestCalendarService_BulkClear_Success(t *testing.T) {

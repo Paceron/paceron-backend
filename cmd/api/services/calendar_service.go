@@ -1688,13 +1688,32 @@ func (s *calendarService) Bulk(ctx *gin.Context, groupID, callerID int64, req ca
 		Kind: req.Kind, SessionID: req.SessionID, OtherName: req.OtherName,
 		IsPresencial: req.IsPresencial, PresencialTimeFrom: req.PresencialTimeFrom, PresencialTimeTo: req.PresencialTimeTo, PresencialLocation: req.PresencialLocation,
 	}
-	dates := make([]time.Time, len(req.Dates))
+	parsedDates := make([]time.Time, len(req.Dates))
 	for i, dateStr := range req.Dates {
 		date, err := time.Parse("2006-01-02", dateStr)
 		if err != nil {
 			return calendar.CalendarMutationResponse{}, fmt.Errorf("fecha inválida en dates: %s", dateStr)
 		}
-		dates[i] = date
+		parsedDates[i] = date
+	}
+	// Dedupe por fecha, última ocurrencia gana: es la misma semántica que tenía
+	// el viejo ON CONFLICT (group_id, date) DO UPDATE antes de que ese unique se
+	// dropeara. Sin esto, mandar la misma fecha dos veces en `dates` (doble
+	// click, bug de un date-picker multi-select) escribiría dos asignaciones
+	// silenciosamente en vez de la única fila que el caller casi seguro quiso.
+	// El contenido del body (dayReq) es el mismo para todas las fechas del
+	// lote, así que "última ocurrencia gana" solo importa para decidir
+	// cuántas filas salen, no qué contenido llevan.
+	seen := make(map[string]int, len(parsedDates))
+	dates := make([]time.Time, 0, len(parsedDates))
+	for _, date := range parsedDates {
+		key := date.Format("2006-01-02")
+		if idx, ok := seen[key]; ok {
+			dates[idx] = date
+			continue
+		}
+		seen[key] = len(dates)
+		dates = append(dates, date)
 	}
 	if s.db == nil {
 		existing := make([]*dbs.GroupAssignment, len(dates))
@@ -2002,8 +2021,6 @@ func (s *calendarService) Shift(ctx *gin.Context, groupID, callerID int64, req c
 	}
 	var affected []dbs.GroupAssignment
 	var sameWarnings []calendar.PresencialConflict
-	// Updating from the latest date backwards avoids transient unique-key
-	// collisions while shifting several rows forward by the same amount.
 	err = s.db.Transaction(func(tx *gorm.DB) error {
 		txCalendarDao := daos.NewGroupAssignmentDao(tx)
 		var err error
@@ -2043,18 +2060,19 @@ func (s *calendarService) Shift(ctx *gin.Context, groupID, callerID int64, req c
 			return newCalendarPresencialCollisionError(cross)
 		}
 		sameWarnings = same
-		ordered := append([]dbs.GroupAssignment(nil), affected...)
-		sort.Slice(ordered, func(i, j int) bool { return ordered[i].Date.After(ordered[j].Date) })
 		// Ya no hay guard de "fecha destino ocupada" ni mapeo del "duplicate
 		// key" a ErrCalendarShiftCollision: las dos piezas existían solo por el
 		// unique (group_id, date), que se dropeó al permitir N asignaciones por
 		// fecha. Dos asignaciones en la misma fecha son ahora un estado
 		// legítimo, así que un destino ocupado no es un conflicto que haya que
 		// rechazar — y el error de Postgres que se interceptaba no puede
-		// ocurrir. El corrimiento va en un único UPDATE (el DAO ya no necesita
-		// las dos pasadas de estacionamiento).
-		shifts := make([]daos.GroupAssignmentShift, len(ordered))
-		for i, a := range ordered {
+		// ocurrir. El corrimiento va en un único UPDATE ... FROM (VALUES ...)
+		// que matchea por old_date contra la imagen previa de la tabla, así que
+		// el orden en que se arman los shifts no afecta el resultado (el DAO ya
+		// no necesita las dos pasadas de estacionamiento ni, por lo tanto,
+		// ningún orden particular de filas).
+		shifts := make([]daos.GroupAssignmentShift, len(affected))
+		for i, a := range affected {
 			shifts[i] = daos.GroupAssignmentShift{OldDate: a.Date, NewDate: a.Date.AddDate(0, 0, req.Days)}
 		}
 		if err := txCalendarDao.UpdateDatesForShiftBatch(ctx, groupID, shifts); err != nil {
