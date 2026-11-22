@@ -16,8 +16,10 @@ import (
 
 type CalendarController interface {
 	GetRange(c *gin.Context)
-	PutDay(c *gin.Context)
-	DeleteDay(c *gin.Context)
+	PostAssignment(c *gin.Context)
+	PutAssignment(c *gin.Context)
+	DeleteAssignment(c *gin.Context)
+	ClearDay(c *gin.Context)
 	Stamp(c *gin.Context)
 	Bulk(c *gin.Context)
 	BulkClear(c *gin.Context)
@@ -46,6 +48,8 @@ func mapCalendarError(err error) (int, string) {
 		return http.StatusNotFound, "sesión instancia no encontrada"
 	case errors.Is(err, services.ErrCalendarPlanNotFound):
 		return http.StatusNotFound, "plan no encontrado"
+	case errors.Is(err, services.ErrCalendarAssignmentNotFound):
+		return http.StatusNotFound, "asignación no encontrada"
 	case errors.Is(err, services.ErrCalendarForbidden):
 		return http.StatusForbidden, "no autorizado"
 	case errors.Is(err, services.ErrCalendarPlanForbidden):
@@ -146,29 +150,23 @@ func (cc *calendarController) GetRange(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
-// PutDay godoc
-// @Summary      Crear o actualizar un día en el calendario
+// PostAssignment godoc
+// @Summary      Crear una asignación en el calendario del grupo
 // @Tags         calendar
 // @Accept       json
 // @Produce      json
-// @Param        id    path   int                       true   "Group ID"
-// @Param        date  path   string                    true   "Fecha (YYYY-MM-DD)"
-// @Param        body  body   calendar.CalendarDayRequest  true   "Datos del día. En kind=training, session_id es opcional: si se omite y el día ya tiene instancia, se conserva sin reinstanciar"
-// @Success      200  {object}  calendar.CalendarDayResponse  "Incluye same_team_warnings (opcional) si queda presencial y se superpone con grupos del mismo equipo"
+// @Param        id    path   int                          true   "Group ID"
+// @Param        body  body   calendar.CalendarDayRequest  true   "Datos de la asignación. date es obligatorio. En kind=training, session_id es opcional: si se omite y el día ya tiene instancia, se conserva sin reinstanciar"
+// @Success      201  {object}  calendar.CalendarDayResponse  "Incluye same_team_warnings (opcional) si queda presencial y se superpone con grupos del mismo equipo"
 // @Failure      400
 // @Failure      403
 // @Failure      409  {object}  controllers.presencialCollisionResponse  "Colisión presencial con un grupo de otro equipo (sin forma de forzar)"
 // @Failure      422  {string}  string  "Día cerrado, o kind=training sin session_id y sin instancia previa que conservar"
-// @Router       /api/v1/groups/{id}/calendar/{date} [put]
-func (cc *calendarController) PutDay(c *gin.Context) {
+// @Router       /api/v1/groups/{id}/calendar [post]
+func (cc *calendarController) PostAssignment(c *gin.Context) {
 	groupID, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
 		respondCatalogError(c, http.StatusBadRequest, "id debe ser un número válido")
-		return
-	}
-	date, err := time.Parse("2006-01-02", c.Param("date"))
-	if err != nil {
-		respondCatalogError(c, http.StatusBadRequest, "date debe tener formato YYYY-MM-DD")
 		return
 	}
 	var req calendar.CalendarDayRequest
@@ -176,12 +174,54 @@ func (cc *calendarController) PutDay(c *gin.Context) {
 		respondCatalogError(c, http.StatusBadRequest, "payload inválido")
 		return
 	}
+	// date es obligatorio en el POST de creación (§8.2): es un campo de la
+	// asignación, no la clave del recurso, pero sin él no hay dónde crearla.
+	if req.Date == nil || *req.Date == "" {
+		respondCatalogError(c, http.StatusBadRequest, "date es obligatorio")
+		return
+	}
 	callerID, _ := utils.GetAuthUserID(c)
-	// La fecha viaja en el request: es un campo de la asignación, no la clave
-	// del recurso (§8.2). Las rutas definitivas (POST de creación y PUT por
-	// assignmentId) son de la Tarea 4; acá solo se cablea el servicio nuevo.
-	req.Date = date.Format("2006-01-02")
 	resp, err := cc.calendarService.CreateAssignment(c, groupID, callerID, req)
+	if err != nil {
+		respondCalendarError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, resp)
+}
+
+// PutAssignment godoc
+// @Summary      Editar una asignación del calendario por id
+// @Tags         calendar
+// @Accept       json
+// @Produce      json
+// @Param        id            path   int                          true   "Group ID"
+// @Param        assignmentId  path   int                          true   "Assignment ID"
+// @Param        body          body   calendar.CalendarDayRequest  true   "Datos de la asignación. date se ignora: el PUT no mueve una asignación de fecha, para eso se borra y se crea de nuevo"
+// @Success      200  {object}  calendar.CalendarDayResponse  "Incluye same_team_warnings (opcional) si queda presencial y se superpone con grupos del mismo equipo"
+// @Failure      400
+// @Failure      403
+// @Failure      404
+// @Failure      409  {object}  controllers.presencialCollisionResponse  "Colisión presencial con un grupo de otro equipo (sin forma de forzar)"
+// @Failure      422  {string}  string  "Día cerrado, o kind=training sin session_id y sin instancia previa que conservar"
+// @Router       /api/v1/groups/{id}/calendar/assignments/{assignmentId} [put]
+func (cc *calendarController) PutAssignment(c *gin.Context) {
+	assignmentID, err := strconv.ParseInt(c.Param("assignmentId"), 10, 64)
+	if err != nil {
+		respondCatalogError(c, http.StatusBadRequest, "assignmentId debe ser un número válido")
+		return
+	}
+	var req calendar.CalendarDayRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondCatalogError(c, http.StatusBadRequest, "payload inválido")
+		return
+	}
+	// El PUT no mueve una asignación de fecha (§8.2): un date en el body se
+	// ignora explícitamente en vez de leerse. UpdateAssignment no lee
+	// req.Date, pero se limpia acá también para que el contrato sea el mismo
+	// sin importar qué haga el servicio.
+	req.Date = nil
+	callerID, _ := utils.GetAuthUserID(c)
+	resp, err := cc.calendarService.UpdateAssignment(c, assignmentID, callerID, req)
 	if err != nil {
 		respondCalendarError(c, err)
 		return
@@ -189,8 +229,32 @@ func (cc *calendarController) PutDay(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
-// DeleteDay godoc
-// @Summary      Eliminar un día del calendario
+// DeleteAssignment godoc
+// @Summary      Eliminar una asignación del calendario por id
+// @Tags         calendar
+// @Param        id            path  int  true  "Group ID"
+// @Param        assignmentId  path  int  true  "Assignment ID"
+// @Success      204
+// @Failure      400
+// @Failure      403
+// @Failure      404
+// @Router       /api/v1/groups/{id}/calendar/assignments/{assignmentId} [delete]
+func (cc *calendarController) DeleteAssignment(c *gin.Context) {
+	assignmentID, err := strconv.ParseInt(c.Param("assignmentId"), 10, 64)
+	if err != nil {
+		respondCatalogError(c, http.StatusBadRequest, "assignmentId debe ser un número válido")
+		return
+	}
+	callerID, _ := utils.GetAuthUserID(c)
+	if err := cc.calendarService.DeleteAssignment(c, assignmentID, callerID); err != nil {
+		respondCalendarError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+// ClearDay godoc
+// @Summary      Vaciar un día del calendario (borra todas sus asignaciones)
 // @Tags         calendar
 // @Param        id    path  int     true  "Group ID"
 // @Param        date  path  string  true  "Fecha (YYYY-MM-DD)"
@@ -199,7 +263,7 @@ func (cc *calendarController) PutDay(c *gin.Context) {
 // @Failure      403
 // @Failure      422
 // @Router       /api/v1/groups/{id}/calendar/{date} [delete]
-func (cc *calendarController) DeleteDay(c *gin.Context) {
+func (cc *calendarController) ClearDay(c *gin.Context) {
 	groupID, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
 		respondCatalogError(c, http.StatusBadRequest, "id debe ser un número válido")

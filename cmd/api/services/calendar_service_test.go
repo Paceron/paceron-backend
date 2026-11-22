@@ -1142,8 +1142,8 @@ func TestCalendarService_CreateAssignment_PresencialSuccessRoundTrip(t *testing.
 	timeFrom := "18:30"
 	timeTo := "19:30"
 	req := calendar.CalendarDayRequest{
-		Kind: "rest", IsPresencial: &isPresencial, PresencialTimeFrom: &timeFrom, PresencialTimeTo: &timeTo,
-		PresencialLocation: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
+		Kind: "rest", IsPresencial: &isPresencial, TimeFrom: &timeFrom, TimeTo: &timeTo,
+		Location: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
 	}
 
 	resp, err := svc.CreateAssignment(nil, 1, 7, withDate(time.Now().AddDate(0, 0, 1), req))
@@ -1151,12 +1151,12 @@ func TestCalendarService_CreateAssignment_PresencialSuccessRoundTrip(t *testing.
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	assert.True(t, resp.IsPresencial)
-	require.NotNil(t, resp.PresencialTimeFrom)
-	assert.Equal(t, "18:30", *resp.PresencialTimeFrom)
-	require.NotNil(t, resp.PresencialTimeTo)
-	assert.Equal(t, "19:30", *resp.PresencialTimeTo)
-	require.NotNil(t, resp.PresencialLocation)
-	assert.Equal(t, -34.6, resp.PresencialLocation.Lat)
+	require.NotNil(t, resp.TimeFrom)
+	assert.Equal(t, "18:30", *resp.TimeFrom)
+	require.NotNil(t, resp.TimeTo)
+	assert.Equal(t, "19:30", *resp.TimeTo)
+	require.NotNil(t, resp.Location)
+	assert.Equal(t, -34.6, resp.Location.Lat)
 }
 
 func TestCalendarService_CreateAssignment_PresencialInvalidTimeFormat(t *testing.T) {
@@ -1172,8 +1172,8 @@ func TestCalendarService_CreateAssignment_PresencialInvalidTimeFormat(t *testing
 	timeFrom := "not-a-time"
 	timeTo := "19:30"
 	req := calendar.CalendarDayRequest{
-		Kind: "rest", IsPresencial: &isPresencial, PresencialTimeFrom: &timeFrom, PresencialTimeTo: &timeTo,
-		PresencialLocation: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
+		Kind: "rest", IsPresencial: &isPresencial, TimeFrom: &timeFrom, TimeTo: &timeTo,
+		Location: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
 	}
 
 	_, err := svc.CreateAssignment(nil, 1, 7, withDate(time.Now(), req))
@@ -1194,8 +1194,8 @@ func TestCalendarService_CreateAssignment_PresencialTimeToBeforeFrom(t *testing.
 	timeFrom := "19:30"
 	timeTo := "18:30"
 	req := calendar.CalendarDayRequest{
-		Kind: "rest", IsPresencial: &isPresencial, PresencialTimeFrom: &timeFrom, PresencialTimeTo: &timeTo,
-		PresencialLocation: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
+		Kind: "rest", IsPresencial: &isPresencial, TimeFrom: &timeFrom, TimeTo: &timeTo,
+		Location: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
 	}
 
 	_, err := svc.CreateAssignment(nil, 1, 7, withDate(time.Now(), req))

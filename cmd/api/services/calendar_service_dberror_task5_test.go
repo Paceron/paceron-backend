@@ -218,8 +218,8 @@ func TestDBError_CreateAssignment_Mock_LocationNoSerializable(t *testing.T) {
 	to := "10:00"
 
 	_, err := svc.CreateAssignment(nil, 1, 7, withDate(time.Now().AddDate(0, 0, 5), calendar.CalendarDayRequest{
-		Kind: "rest", IsPresencial: &isPresencial, PresencialTimeFrom: &from, PresencialTimeTo: &to,
-		PresencialLocation: &trainingplan.Location{Lat: math.NaN(), Lng: -34.6},
+		Kind: "rest", IsPresencial: &isPresencial, TimeFrom: &from, TimeTo: &to,
+		Location: &trainingplan.Location{Lat: math.NaN(), Lng: -34.6},
 	}))
 
 	require.Error(t, err)

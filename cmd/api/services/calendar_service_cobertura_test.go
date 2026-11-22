@@ -64,19 +64,19 @@ func TestCobertura_ValidateDayFieldsRangoHorario(t *testing.T) {
 	to := "09:00"
 	tooEarly := calendar.CalendarDayRequest{
 		Kind: "rest", IsPresencial: &isPresencial,
-		PresencialTimeFrom: &from, PresencialTimeTo: &to, PresencialLocation: loc,
+		TimeFrom: &from, TimeTo: &to, Location: loc,
 	}
 	assert.ErrorIs(t, svc.validateDayFields(tooEarly, "", false), ErrCalendarInvalidTimeRange)
 
 	equal := "10:00"
 	req := calendar.CalendarDayRequest{
 		Kind: "rest", IsPresencial: &isPresencial,
-		PresencialTimeFrom: &equal, PresencialTimeTo: &equal, PresencialLocation: loc,
+		TimeFrom: &equal, TimeTo: &equal, Location: loc,
 	}
 	assert.ErrorIs(t, svc.validateDayFields(req, "", false), ErrCalendarInvalidTimeRange, "from == to también es inválido")
 
 	validTo := "11:00"
-	req.PresencialTimeTo = &validTo
+	req.TimeTo = &validTo
 	require.NoError(t, svc.validateDayFields(req, "", false))
 }
 

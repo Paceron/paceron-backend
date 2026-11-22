@@ -482,15 +482,15 @@ func (s *calendarService) validateDayFields(req calendar.CalendarDayRequest, cur
 		}
 	}
 	isPresencial := req.IsPresencial != nil && *req.IsPresencial
-	if isPresencial && (req.PresencialTimeFrom == nil || req.PresencialTimeTo == nil || req.PresencialLocation == nil) {
+	if isPresencial && (req.TimeFrom == nil || req.TimeTo == nil || req.Location == nil) {
 		return ErrCalendarFieldMismatch
 	}
 	if isPresencial {
-		from, err := time.Parse("15:04", *req.PresencialTimeFrom)
+		from, err := time.Parse("15:04", *req.TimeFrom)
 		if err != nil {
 			return ErrCalendarInvalidTimeFormat
 		}
-		to, err := time.Parse("15:04", *req.PresencialTimeTo)
+		to, err := time.Parse("15:04", *req.TimeTo)
 		if err != nil {
 			return ErrCalendarInvalidTimeFormat
 		}
@@ -511,17 +511,17 @@ func (s *calendarService) buildRow(ctx *gin.Context, groupID int64, date time.Ti
 	}
 	if req.IsPresencial != nil && *req.IsPresencial {
 		row.IsPresencial = true
-		parsedFrom, err := time.Parse("15:04", *req.PresencialTimeFrom)
+		parsedFrom, err := time.Parse("15:04", *req.TimeFrom)
 		if err != nil {
-			return nil, fmt.Errorf("presencial_time_from debe tener formato HH:MM")
+			return nil, fmt.Errorf("time_from debe tener formato HH:MM")
 		}
-		parsedTo, err := time.Parse("15:04", *req.PresencialTimeTo)
+		parsedTo, err := time.Parse("15:04", *req.TimeTo)
 		if err != nil {
-			return nil, fmt.Errorf("presencial_time_to debe tener formato HH:MM")
+			return nil, fmt.Errorf("time_to debe tener formato HH:MM")
 		}
 		row.TimeFrom = &parsedFrom
 		row.TimeTo = &parsedTo
-		locationJSON, err := jsonMarshalLocation(req.PresencialLocation)
+		locationJSON, err := jsonMarshalLocation(req.Location)
 		if err != nil {
 			return nil, err
 		}
@@ -537,18 +537,18 @@ func calendarRequestFromPlanDay(day dbs.PlanActivity) (calendar.CalendarDayReque
 		req.IsPresencial = &isPresencial
 		if day.DefaultTimeFrom != nil {
 			from := day.DefaultTimeFrom.UTC().Format("15:04")
-			req.PresencialTimeFrom = &from
+			req.TimeFrom = &from
 		}
 		if day.DefaultTimeTo != nil {
 			to := day.DefaultTimeTo.UTC().Format("15:04")
-			req.PresencialTimeTo = &to
+			req.TimeTo = &to
 		}
 		if day.DefaultLocation != nil {
 			location, err := jsonUnmarshalLocation(*day.DefaultLocation)
 			if err != nil {
 				return calendar.CalendarDayRequest{}, ErrCalendarFieldMismatch
 			}
-			req.PresencialLocation = location
+			req.Location = location
 		}
 	}
 	return req, nil
@@ -986,7 +986,10 @@ func (s *calendarService) CreateAssignment(ctx *gin.Context, groupID, callerID i
 	if err := s.isGroupOwner(ctx, groupID, callerID); err != nil {
 		return nil, err
 	}
-	date, err := time.Parse("2006-01-02", req.Date)
+	if req.Date == nil || *req.Date == "" {
+		return nil, ErrCalendarInvalidDate
+	}
+	date, err := time.Parse("2006-01-02", *req.Date)
 	if err != nil {
 		return nil, ErrCalendarInvalidDate
 	}
@@ -1336,16 +1339,16 @@ func buildDayResponse(d dbs.GroupAssignment, inst *instance.SessionInstanceRespo
 	}
 	if d.TimeFrom != nil {
 		formatted := d.TimeFrom.UTC().Format("15:04")
-		resp.PresencialTimeFrom = &formatted
+		resp.TimeFrom = &formatted
 	}
 	if d.TimeTo != nil {
 		formatted := d.TimeTo.UTC().Format("15:04")
-		resp.PresencialTimeTo = &formatted
+		resp.TimeTo = &formatted
 	}
 	if d.Location != nil {
 		loc, err := jsonUnmarshalLocation(*d.Location)
 		if err == nil {
-			resp.PresencialLocation = loc
+			resp.Location = loc
 		}
 	}
 	resp.SessionInstance = inst
@@ -1686,7 +1689,7 @@ func (s *calendarService) Bulk(ctx *gin.Context, groupID, callerID int64, req ca
 	}
 	dayReq := calendar.CalendarDayRequest{
 		Kind: req.Kind, SessionID: req.SessionID, OtherName: req.OtherName,
-		IsPresencial: req.IsPresencial, PresencialTimeFrom: req.PresencialTimeFrom, PresencialTimeTo: req.PresencialTimeTo, PresencialLocation: req.PresencialLocation,
+		IsPresencial: req.IsPresencial, TimeFrom: req.PresencialTimeFrom, TimeTo: req.PresencialTimeTo, Location: req.PresencialLocation,
 	}
 	parsedDates := make([]time.Time, len(req.Dates))
 	for i, dateStr := range req.Dates {

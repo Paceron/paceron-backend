@@ -90,12 +90,12 @@ rebanadas A+B, C, D+E y F+G respectivamente).
 
 ## 3. Rutas, DTOs y controller — gate de verde A+B (Tarea 4 del plan)
 
-- [ ] 3.1 En `cmd/api/domains/calendar/calendar_day_request.go`: `Date *string`
+- [x] 3.1 En `cmd/api/domains/calendar/calendar_day_request.go`: `Date *string`
   (`json:"date"`, `"YYYY-MM-DD"`, obligatorio en el `POST`, ignorado en el `PUT`); renombrar
   `PresencialTimeFrom`/`PresencialTimeTo`/`PresencialLocation` a `TimeFrom`/`TimeTo`/`Location`
   con tags `time_from`/`time_to`/`location`. Mismo renombre en `calendar_day_response.go`, que
   además suma `Position int` (`json:"position"`).
-- [ ] 3.2 En `cmd/api/controllers/calendar_controller.go`: handlers `PostAssignment`,
+- [x] 3.2 En `cmd/api/controllers/calendar_controller.go`: handlers `PostAssignment`,
   `PutAssignment`, `DeleteAssignment`, `ClearDay`, todos con errores vía `respondCatalogError`
   (`{"message": ...}`, nunca el `apierror.APIError` del resto del backend). En
   `cmd/api/app/url_mappings.go:168-182`: `POST /api/v1/groups/:id/calendar`,
@@ -103,15 +103,15 @@ rebanadas A+B, C, D+E y F+G respectivamente).
   `DELETE /api/v1/groups/:id/calendar/:date` (se conserva). El `PUT /groups/:id/calendar/:date`
   viejo se elimina. **Orden de registro importa**: `calendar/assignments/:assignmentId` antes de
   `calendar/:date`, si no Gin matchea `assignments` como fecha.
-- [ ] 3.3 Escribir en `cmd/api/controllers/calendar_controller_multi_test.go`:
+- [x] 3.3 Escribir en `cmd/api/controllers/calendar_controller_multi_test.go`:
   `TestPostAssignment_201`, `TestPostAssignment_SinDate_400`, `TestPutAssignment_IDNoNumerico_400`,
   `TestDeleteAssignment_204`, `TestDeleteDay_204`, `TestRutaViejaPutPorFecha_404`.
-- [ ] 3.4 Correr `go test ./... 2>&1 | tail -10` — **gate de verde total de la rebanada A+B**: toda
+- [x] 3.4 Correr `go test ./... 2>&1 | tail -10` — **gate de verde total de la rebanada A+B**: toda
   la suite tiene que pasar, no solo los paquetes tocados. Regenerar Swagger
   (`swag init -g cmd/api/main.go -o cmd/api/docs`).
-- [ ] 3.5 Verificar a mano contra el backend local: tres `POST` sobre la misma fecha conviven y el
+- [x] 3.5 Verificar a mano contra el backend local: tres `POST` sobre la misma fecha conviven y el
   `GET` del rango las devuelve ordenadas con `position` 1..3.
-- [ ] 3.6 Commit: `feat(calendar): add id-addressed assignment routes`.
+- [x] 3.6 Commit: `feat(calendar): add id-addressed assignment routes`.
 
 ## 4. Sin `rest`, `plan_activities` y `day_count` (Tarea 9 del plan)
 

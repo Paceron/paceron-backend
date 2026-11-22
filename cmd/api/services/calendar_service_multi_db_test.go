@@ -70,10 +70,10 @@ func TestGetRange_OrdenaSinHorarioPrimero(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, listado, 2)
 	assert.Equal(t, "other", listado[0].Kind, "la sin horario va primero")
-	assert.Nil(t, listado[0].PresencialTimeFrom)
+	assert.Nil(t, listado[0].TimeFrom)
 	assert.Equal(t, "training", listado[1].Kind)
-	require.NotNil(t, listado[1].PresencialTimeFrom)
-	assert.Equal(t, "18:00", *listado[1].PresencialTimeFrom)
+	require.NotNil(t, listado[1].TimeFrom)
+	assert.Equal(t, "18:00", *listado[1].TimeFrom)
 }
 
 func TestStamp_NoTira42P10(t *testing.T) {

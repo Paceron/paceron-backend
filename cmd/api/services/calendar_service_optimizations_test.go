@@ -231,7 +231,7 @@ func TestCalendarService_CreateAssignment_DBPathPresencialValidationBeforeBuildR
 
 	t.Run("missing time", func(t *testing.T) {
 		_, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(time.Now().AddDate(0, 0, 43), calendar.CalendarDayRequest{
-			Kind: "rest", IsPresencial: &isPresencial, PresencialTimeTo: &to, PresencialLocation: location,
+			Kind: "rest", IsPresencial: &isPresencial, TimeTo: &to, Location: location,
 		}))
 		assert.ErrorIs(t, err, ErrCalendarFieldMismatch)
 	})
@@ -239,7 +239,7 @@ func TestCalendarService_CreateAssignment_DBPathPresencialValidationBeforeBuildR
 	t.Run("malformed time", func(t *testing.T) {
 		bad := "not-a-time"
 		_, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(time.Now().AddDate(0, 0, 44), calendar.CalendarDayRequest{
-			Kind: "rest", IsPresencial: &isPresencial, PresencialTimeFrom: &bad, PresencialTimeTo: &to, PresencialLocation: location,
+			Kind: "rest", IsPresencial: &isPresencial, TimeFrom: &bad, TimeTo: &to, Location: location,
 		}))
 		assert.ErrorIs(t, err, ErrCalendarInvalidTimeFormat)
 	})

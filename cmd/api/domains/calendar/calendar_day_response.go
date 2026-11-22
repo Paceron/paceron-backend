@@ -14,17 +14,17 @@ type CalendarDayResponse struct {
 	Kind    string `json:"kind"`
 	// Position ordena las asignaciones de un mismo día entre sí (§7.4): se
 	// asigna como max(position)+1 del día al crear y no se reordena.
-	Position           int                               `json:"position"`
-	OtherName          *string                           `json:"other_name"`
-	SessionInstance    *instance.SessionInstanceResponse `json:"session_instance"`
-	CancelledReason    *string                           `json:"cancelled_reason"`
-	IsPresencial       bool                              `json:"is_presencial"`
-	PresencialTimeFrom *string                           `json:"presencial_time_from"`
-	PresencialTimeTo   *string                           `json:"presencial_time_to"`
-	PresencialLocation *trainingplan.Location            `json:"presencial_location"`
-	SourcePlanID       *int64                            `json:"source_plan_id"`
-	CreatedAt          time.Time                         `json:"created_at"`
-	UpdatedAt          time.Time                         `json:"updated_at"`
+	Position        int                               `json:"position"`
+	OtherName       *string                           `json:"other_name"`
+	SessionInstance *instance.SessionInstanceResponse `json:"session_instance"`
+	CancelledReason *string                           `json:"cancelled_reason"`
+	IsPresencial    bool                              `json:"is_presencial"`
+	TimeFrom        *string                           `json:"time_from"`
+	TimeTo          *string                           `json:"time_to"`
+	Location        *trainingplan.Location            `json:"location"`
+	SourcePlanID    *int64                            `json:"source_plan_id"`
+	CreatedAt       time.Time                         `json:"created_at"`
+	UpdatedAt       time.Time                         `json:"updated_at"`
 	// SameTeamWarnings solo se completa en la escritura individual (PUT): días
 	// presenciales de grupos del MISMO equipo que se superponen con lo
 	// guardado. En lecturas y en el wrapper de stamp/bulk/shift queda vacío

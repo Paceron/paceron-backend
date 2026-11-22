@@ -490,8 +490,8 @@ func TestCalendarService_Task3_PlanDayRequestMapsPresencialDefaults(t *testing.T
 	require.NoError(t, err)
 	require.NotNil(t, req.IsPresencial)
 	assert.True(t, *req.IsPresencial)
-	assert.Equal(t, "18:30", *req.PresencialTimeFrom)
-	assert.Equal(t, "19:30", *req.PresencialTimeTo)
-	require.NotNil(t, req.PresencialLocation)
-	assert.Equal(t, -34.6, req.PresencialLocation.Lat)
+	assert.Equal(t, "18:30", *req.TimeFrom)
+	assert.Equal(t, "19:30", *req.TimeTo)
+	require.NotNil(t, req.Location)
+	assert.Equal(t, -34.6, req.Location.Lat)
 }

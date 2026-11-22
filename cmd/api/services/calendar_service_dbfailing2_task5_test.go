@@ -168,8 +168,8 @@ func TestDBError_CreateAssignment_ExistingPresencialExcludeSelf(t *testing.T) {
 
 	resp, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(d1, calendar.CalendarDayRequest{
 		Kind: "training", SessionID: &sessionID, IsPresencial: boolPtr(true),
-		PresencialTimeFrom: &from, PresencialTimeTo: &to,
-		PresencialLocation: &trainingplan.Location{Lat: -31.4, Lng: -64.2, Label: calStrPtr("pista")},
+		TimeFrom: &from, TimeTo: &to,
+		Location: &trainingplan.Location{Lat: -31.4, Lng: -64.2, Label: calStrPtr("pista")},
 	}))
 
 	require.NoError(t, err)
@@ -193,8 +193,8 @@ func TestDBError_CreateAssignment_DetectaColisionesFailingSelect(t *testing.T) {
 	sessionID := session.ID
 	_, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(d1, calendar.CalendarDayRequest{
 		Kind: "training", SessionID: &sessionID, IsPresencial: boolPtr(true),
-		PresencialTimeFrom: &from, PresencialTimeTo: &to,
-		PresencialLocation: &trainingplan.Location{Lat: -31.4, Lng: -64.2, Label: calStrPtr("pista")},
+		TimeFrom: &from, TimeTo: &to,
+		Location: &trainingplan.Location{Lat: -31.4, Lng: -64.2, Label: calStrPtr("pista")},
 	}))
 
 	require.EqualError(t, err, "error al guardar día de calendario")

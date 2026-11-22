@@ -27,8 +27,8 @@ func presencialRequest(fromH, toH int, sessionID *int64) calendar.CalendarDayReq
 	isPresencial := true
 	return calendar.CalendarDayRequest{
 		Kind: "training", SessionID: sessionID,
-		IsPresencial: &isPresencial, PresencialTimeFrom: strPtr(hhmm(fromH)),
-		PresencialTimeTo: strPtr(hhmm(toH)), PresencialLocation: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
+		IsPresencial: &isPresencial, TimeFrom: strPtr(hhmm(fromH)),
+		TimeTo: strPtr(hhmm(toH)), Location: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
 	}
 }
 

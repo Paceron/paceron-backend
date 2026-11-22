@@ -311,7 +311,7 @@ func TestCalendarService_Task5_ValidateDayFields_Direct(t *testing.T) {
 
 	timeFrom := "19:00"
 	timeTo := "not-a-time"
-	badTo := calendar.CalendarDayRequest{Kind: "rest", IsPresencial: &isPresencial, PresencialTimeFrom: &timeFrom, PresencialTimeTo: &timeTo, PresencialLocation: &trainingplan.Location{Lat: -34.6, Lng: -58.4}}
+	badTo := calendar.CalendarDayRequest{Kind: "rest", IsPresencial: &isPresencial, TimeFrom: &timeFrom, TimeTo: &timeTo, Location: &trainingplan.Location{Lat: -34.6, Lng: -58.4}}
 	assert.ErrorIs(t, svc.validateDayFields(badTo, "", false), ErrCalendarInvalidTimeFormat)
 }
 
@@ -333,7 +333,7 @@ func TestCalendarService_Task5_PlanDayLocationMapping(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, req.IsPresencial)
 	assert.True(t, *req.IsPresencial)
-	assert.Nil(t, req.PresencialLocation)
+	assert.Nil(t, req.Location)
 }
 
 func TestCalendarService_Task5_JsonUnmarshalLocation_Error(t *testing.T) {

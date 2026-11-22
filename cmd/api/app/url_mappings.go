@@ -167,8 +167,14 @@ func mapUrls(r *gin.Engine, app *Application) {
 
 	// Group calendar
 	r.GET("/api/v1/groups/:id/calendar", app.calendarController.GetRange)
-	r.PUT("/api/v1/groups/:id/calendar/:date", app.calendarController.PutDay)
-	r.DELETE("/api/v1/groups/:id/calendar/:date", app.calendarController.DeleteDay)
+	r.POST("/api/v1/groups/:id/calendar", app.calendarController.PostAssignment)
+	// Orden de registro importa: Gin matchea por orden de registro, así que
+	// "assignments/:assignmentId" tiene que ir antes que ":date" — si no, un
+	// PUT/DELETE a .../calendar/assignments/7 intentaría parsear el literal
+	// "assignments" como fecha.
+	r.PUT("/api/v1/groups/:id/calendar/assignments/:assignmentId", app.calendarController.PutAssignment)
+	r.DELETE("/api/v1/groups/:id/calendar/assignments/:assignmentId", app.calendarController.DeleteAssignment)
+	r.DELETE("/api/v1/groups/:id/calendar/:date", app.calendarController.ClearDay)
 	r.POST("/api/v1/groups/:id/calendar/stamp", app.calendarController.Stamp)
 	r.POST("/api/v1/groups/:id/calendar/bulk", app.calendarController.Bulk)
 	r.POST("/api/v1/groups/:id/calendar/bulk-clear", app.calendarController.BulkClear)

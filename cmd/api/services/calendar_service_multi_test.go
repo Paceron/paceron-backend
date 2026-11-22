@@ -29,7 +29,8 @@ import (
 // withDate completa la fecha del request de creación (el POST la lleva en el
 // body, §8.2 del diseño). Helper de tests: el servicio la parsea de req.Date.
 func withDate(date time.Time, req calendar.CalendarDayRequest) calendar.CalendarDayRequest {
-	req.Date = date.Format("2006-01-02")
+	dateStr := date.Format("2006-01-02")
+	req.Date = &dateStr
 	return req
 }
 
@@ -175,8 +176,8 @@ func multiFixtureRequests() []calendar.CalendarDayRequest {
 		{Kind: "training", SessionID: &sessionAsync},
 		{
 			Kind: "training", SessionID: &sessionPresencial, IsPresencial: &presencial,
-			PresencialTimeFrom: &from, PresencialTimeTo: &to,
-			PresencialLocation: &trainingplan.Location{Lat: -31.42, Lng: -64.19, Label: calStrPtr("Pista municipal")},
+			TimeFrom: &from, TimeTo: &to,
+			Location: &trainingplan.Location{Lat: -31.42, Lng: -64.19, Label: calStrPtr("Pista municipal")},
 		},
 	}
 }

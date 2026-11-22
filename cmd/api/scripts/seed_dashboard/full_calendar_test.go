@@ -61,8 +61,8 @@ func TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts(t *testing.T
 	require.True(t, today.IsPresencial)
 	require.NotNil(t, today.SessionInstance)
 	nowClock := fullClock(s.now)
-	assert.LessOrEqual(t, *today.PresencialTimeFrom, nowClock.Format("15:04"))
-	assert.GreaterOrEqual(t, *today.PresencialTimeTo, nowClock.Format("15:04"))
+	assert.LessOrEqual(t, *today.TimeFrom, nowClock.Format("15:04"))
+	assert.GreaterOrEqual(t, *today.TimeTo, nowClock.Format("15:04"))
 	roles := make(map[string]int, len(today.SessionInstance.Exercises))
 	for _, exercise := range today.SessionInstance.Exercises {
 		roles[exercise.Role]++
@@ -124,24 +124,26 @@ func TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts(t *testing.T
 	assert.NotEmpty(t, nextPresencial.SessionName)
 
 	secondaryDay := fullCalendarDate(s.now.AddDate(0, 0, 1))
+	secondaryDayStr := secondaryDay.Format("2006-01-02")
 	from, to := "18:00", "20:00"
 	isPresencial := true
 	sessionID := s.ids.sessions["full_interval"]
 	location := trainingplan.Location{Lat: -31.4201, Lng: -64.1888, Label: strPtr("Parque del equipo")}
 	updated, err := calendarService.CreateAssignment(nil, s.ids.groups["group_a_secondary"], s.ids.users["trainer_1"], calendar.CalendarDayRequest{
-		Date: secondaryDay.Format("2006-01-02"),
+		Date: &secondaryDayStr,
 		Kind: string(constants.GroupCalendarDayKindTraining), SessionID: &sessionID, IsPresencial: &isPresencial,
-		PresencialTimeFrom: &from, PresencialTimeTo: &to, PresencialLocation: &location,
+		TimeFrom: &from, TimeTo: &to, Location: &location,
 	})
 	require.NoError(t, err)
 	require.NotEmpty(t, updated.SameTeamWarnings)
 	assert.Equal(t, s.ids.groups["group_a_main"], updated.SameTeamWarnings[0].GroupID)
 
 	crossDay := fullCalendarDate(s.now.AddDate(0, 0, 1))
+	crossDayStr := crossDay.Format("2006-01-02")
 	_, err = calendarService.CreateAssignment(nil, s.ids.groups["group_f"], s.ids.users["trainer_1"], calendar.CalendarDayRequest{
-		Date: crossDay.Format("2006-01-02"),
+		Date: &crossDayStr,
 		Kind: string(constants.GroupCalendarDayKindTraining), SessionID: &sessionID, IsPresencial: &isPresencial,
-		PresencialTimeFrom: &from, PresencialTimeTo: &to, PresencialLocation: &location,
+		TimeFrom: &from, TimeTo: &to, Location: &location,
 	})
 	assert.ErrorIs(t, err, services.ErrCalendarPresencialCollision)
 

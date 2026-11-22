@@ -289,10 +289,11 @@ func (s *fullSeeder) ensureFullSameTeamTraining(service services.CalendarService
 	from, to := timeFrom.Format("15:04"), timeTo.Format("15:04")
 	isPresencial := true
 	sessionID := s.ids.sessions["full_interval"]
+	dateStr := date.Format("2006-01-02")
 	result, err := service.CreateAssignment(nil, groupID, s.ids.users["trainer_1"], calendar.CalendarDayRequest{
-		Date: date.Format("2006-01-02"),
+		Date: &dateStr,
 		Kind: string(constants.GroupCalendarDayKindTraining), SessionID: &sessionID, IsPresencial: &isPresencial,
-		PresencialTimeFrom: &from, PresencialTimeTo: &to, PresencialLocation: location,
+		TimeFrom: &from, TimeTo: &to, Location: location,
 	})
 	if err != nil {
 		return fmt.Errorf("crear presencial del grupo A secundario: %w", err)
