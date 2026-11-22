@@ -6435,7 +6435,8 @@ paths:
   /api/v1/groups/{id}/calendar/assignments/{assignmentId}:
     delete:
       parameters:
-      - description: Group ID
+      - description: Group ID (solo para consistencia de la URL anidada; no se valida
+          contra el group_id real de la asignación, ver DeleteAssignment)
         in: path
         name: id
         required: true
@@ -6461,7 +6462,8 @@ paths:
       consumes:
       - application/json
       parameters:
-      - description: Group ID
+      - description: Group ID (solo para consistencia de la URL anidada; no se valida
+          contra el group_id real de la asignación, ver UpdateAssignment)
         in: path
         name: id
         required: true

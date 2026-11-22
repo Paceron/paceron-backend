@@ -3039,7 +3039,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "Group ID",
+                        "description": "Group ID (solo para consistencia de la URL anidada; no se valida contra el group_id real de la asignación, ver UpdateAssignment)",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -3099,7 +3099,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "Group ID",
+                        "description": "Group ID (solo para consistencia de la URL anidada; no se valida contra el group_id real de la asignación, ver DeleteAssignment)",
                         "name": "id",
                         "in": "path",
                         "required": true

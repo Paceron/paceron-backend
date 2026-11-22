@@ -194,7 +194,7 @@ func (cc *calendarController) PostAssignment(c *gin.Context) {
 // @Tags         calendar
 // @Accept       json
 // @Produce      json
-// @Param        id            path   int                          true   "Group ID"
+// @Param        id            path   int                          true   "Group ID (solo para consistencia de la URL anidada; no se valida contra el group_id real de la asignación, ver UpdateAssignment)"
 // @Param        assignmentId  path   int                          true   "Assignment ID"
 // @Param        body          body   calendar.CalendarDayRequest  true   "Datos de la asignación. date se ignora: el PUT no mueve una asignación de fecha, para eso se borra y se crea de nuevo"
 // @Success      200  {object}  calendar.CalendarDayResponse  "Incluye same_team_warnings (opcional) si queda presencial y se superpone con grupos del mismo equipo"
@@ -205,6 +205,13 @@ func (cc *calendarController) PostAssignment(c *gin.Context) {
 // @Failure      422  {string}  string  "Día cerrado, o kind=training sin session_id y sin instancia previa que conservar"
 // @Router       /api/v1/groups/{id}/calendar/assignments/{assignmentId} [put]
 func (cc *calendarController) PutAssignment(c *gin.Context) {
+	// Nota: el segmento :id (group id) de esta ruta se acepta solo por
+	// consistencia de anidamiento en la URL — no se lee ni se valida acá.
+	// UpdateAssignment ya re-deriva el group_id real a partir de la fila de
+	// la asignación encontrada por assignmentId y chequea ownership contra
+	// ESE valor, que es más seguro que confiar en lo que venga en la URL.
+	// Esto es deliberado, no un hueco: no agregar una validación cruzada
+	// contra c.Param("id") sin releer el finding correspondiente.
 	assignmentID, err := strconv.ParseInt(c.Param("assignmentId"), 10, 64)
 	if err != nil {
 		respondCatalogError(c, http.StatusBadRequest, "assignmentId debe ser un número válido")
@@ -232,7 +239,7 @@ func (cc *calendarController) PutAssignment(c *gin.Context) {
 // DeleteAssignment godoc
 // @Summary      Eliminar una asignación del calendario por id
 // @Tags         calendar
-// @Param        id            path  int  true  "Group ID"
+// @Param        id            path  int  true  "Group ID (solo para consistencia de la URL anidada; no se valida contra el group_id real de la asignación, ver DeleteAssignment)"
 // @Param        assignmentId  path  int  true  "Assignment ID"
 // @Success      204
 // @Failure      400
@@ -240,6 +247,13 @@ func (cc *calendarController) PutAssignment(c *gin.Context) {
 // @Failure      404
 // @Router       /api/v1/groups/{id}/calendar/assignments/{assignmentId} [delete]
 func (cc *calendarController) DeleteAssignment(c *gin.Context) {
+	// Nota: el segmento :id (group id) de esta ruta se acepta solo por
+	// consistencia de anidamiento en la URL — no se lee ni se valida acá.
+	// El servicio re-deriva el group_id real a partir de la fila encontrada
+	// por assignmentID y chequea ownership contra ESE valor, que es más
+	// seguro que confiar en lo que venga en la URL. Deliberado, no un hueco
+	// — no agregar validación cruzada contra c.Param("id") sin releer el
+	// finding correspondiente.
 	assignmentID, err := strconv.ParseInt(c.Param("assignmentId"), 10, 64)
 	if err != nil {
 		respondCatalogError(c, http.StatusBadRequest, "assignmentId debe ser un número válido")
