@@ -23,7 +23,7 @@ func seedPresencialServiceDay(t *testing.T, db *gorm.DB, groupID int64, date tim
 	t.Helper()
 	from, to := presencialServiceTimes(fromH, toH)
 	day := &dbs.GroupAssignment{GroupID: groupID, Date: date, Kind: "training", IsPresencial: true, TimeFrom: from, TimeTo: to}
-	require.NoError(t, daos.NewGroupAssignmentDao(db).Upsert(nil, day))
+	require.NoError(t, insertAssignment(daos.NewGroupAssignmentDao(db), day))
 	return day.ID
 }
 
@@ -80,7 +80,10 @@ func TestFindPresencialCollisions_ExcludesSelfGroupAndMovedDayIDs(t *testing.T) 
 	teamB := extraOwnerTeam(t, db, owner.ID, "prescls2-b")
 	groupB := extraOwnerTeamGroup(t, db, teamB.ID, "prescls2-b")
 	date := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
-	seedPresencialServiceDay(t, db, groupB.ID, date, 9, 10)
+	// Una sola asignación presencial en groupB, la que se está moviendo. Antes
+	// este test sembraba dos sobre la misma (group_id, date) confiando en que
+	// el upsert dejara solo la última; hoy quedarían las dos y la que no se
+	// mueve sí colisionaría — lo que probaría otra cosa.
 	movedID := seedPresencialServiceDay(t, db, groupB.ID, date, 15, 16)
 	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db).(*calendarService)
 

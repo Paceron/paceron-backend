@@ -46,15 +46,15 @@ func TestCalendarService_AdministeredCalendar_BatchCollisionQueries(t *testing.T
 		dates[i] = time.Date(2026, 10, 6+i, 0, 0, 0, 0, time.UTC)
 	}
 	// Fecha 1: same (gA vs gB) + cross (gC choca con gA) — cross gana en type.
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gA.ID, dates[0], 9, 0, 10, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gB.ID, dates[0], 9, 30, 11, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gC.ID, dates[0], 9, 15, 10, 30)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gA.ID, dates[0], 9, 0, 10, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gB.ID, dates[0], 9, 30, 11, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gC.ID, dates[0], 9, 15, 10, 30)))
 	// Fecha 2: solo same (gA vs gB).
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gA.ID, dates[1], 8, 0, 9, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gB.ID, dates[1], 8, 15, 9, 30)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gA.ID, dates[1], 8, 0, 9, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gB.ID, dates[1], 8, 15, 9, 30)))
 	// Fecha 3: solo cross (gA vs gC).
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gA.ID, dates[2], 15, 0, 16, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gC.ID, dates[2], 15, 30, 17, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gA.ID, dates[2], 15, 0, 16, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gC.ID, dates[2], 15, 30, 17, 0)))
 
 	counter := 0
 	cdb := countingDB(t, db, &counter)

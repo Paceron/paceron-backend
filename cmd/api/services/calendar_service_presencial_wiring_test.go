@@ -62,7 +62,7 @@ func presencialWiringSvc(db *gorm.DB, withPlanDaos bool) CalendarServiceInterfac
 }
 
 // 2.1 — PUT con colisión cross-team → 409 (error tipado) sin escribir el día.
-func TestPresencialWiring_UpsertDay_CrossTeamRechazaSinEscribir(t *testing.T) {
+func TestPresencialWiring_CreateAssignment_CrossTeamRechazaSinEscribir(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, groupA := task3OwnerGroup(t, db, "pwup1")
 	teamB := extraOwnerTeam(t, db, owner.ID, "pwup1-b")
@@ -72,7 +72,7 @@ func TestPresencialWiring_UpsertDay_CrossTeamRechazaSinEscribir(t *testing.T) {
 	seedPresencialServiceDay(t, db, groupB.ID, date, 9, 10)
 	svc := presencialWiringSvc(db, false)
 
-	resp, err := svc.UpsertDay(nil, groupA.ID, owner.ID, date, presencialRequest(9, 11, &session.ID))
+	resp, err := svc.CreateAssignment(nil, groupA.ID, owner.ID, withDate(date, presencialRequest(9, 11, &session.ID)))
 
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrCalendarPresencialCollision)
@@ -88,7 +88,7 @@ func TestPresencialWiring_UpsertDay_CrossTeamRechazaSinEscribir(t *testing.T) {
 }
 
 // 2.1 — PUT con superposición same-team → guarda y devuelve same_team_warnings.
-func TestPresencialWiring_UpsertDay_SameTeamGuardaConWarnings(t *testing.T) {
+func TestPresencialWiring_CreateAssignment_SameTeamGuardaConWarnings(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, groupA := task3OwnerGroup(t, db, "pwup2")
 	groupA2 := extraOwnerTeamGroup(t, db, groupA.TeamID, "pwup2-a2")
@@ -97,7 +97,7 @@ func TestPresencialWiring_UpsertDay_SameTeamGuardaConWarnings(t *testing.T) {
 	seedPresencialServiceDay(t, db, groupA2.ID, date, 9, 10)
 	svc := presencialWiringSvc(db, false)
 
-	resp, err := svc.UpsertDay(nil, groupA.ID, owner.ID, date, presencialRequest(9, 11, &session.ID))
+	resp, err := svc.CreateAssignment(nil, groupA.ID, owner.ID, withDate(date, presencialRequest(9, 11, &session.ID)))
 
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -110,7 +110,7 @@ func TestPresencialWiring_UpsertDay_SameTeamGuardaConWarnings(t *testing.T) {
 }
 
 // 2.1 — bordes que se tocan (termina 10:00, arranca 10:00) no son colisión (D1).
-func TestPresencialWiring_UpsertDay_BordesQueSeTocanNoColisionan(t *testing.T) {
+func TestPresencialWiring_CreateAssignment_BordesQueSeTocanNoColisionan(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, groupA := task3OwnerGroup(t, db, "pwup3")
 	teamB := extraOwnerTeam(t, db, owner.ID, "pwup3-b")
@@ -120,7 +120,7 @@ func TestPresencialWiring_UpsertDay_BordesQueSeTocanNoColisionan(t *testing.T) {
 	seedPresencialServiceDay(t, db, groupB.ID, date, 9, 10)
 	svc := presencialWiringSvc(db, false)
 
-	resp, err := svc.UpsertDay(nil, groupA.ID, owner.ID, date, presencialRequest(10, 11, &session.ID))
+	resp, err := svc.CreateAssignment(nil, groupA.ID, owner.ID, withDate(date, presencialRequest(10, 11, &session.ID)))
 
 	require.NoError(t, err)
 	require.NotNil(t, resp)

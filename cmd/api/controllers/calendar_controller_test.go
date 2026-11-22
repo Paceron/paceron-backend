@@ -22,8 +22,10 @@ import (
 
 type mockCalendarService struct {
 	getRangeFn              func(ctx *gin.Context, groupID, callerID int64, from, to time.Time) ([]calendar.CalendarDayResponse, error)
-	upsertDayFn             func(ctx *gin.Context, groupID, callerID int64, date time.Time, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error)
-	deleteDayFn             func(ctx *gin.Context, groupID, callerID int64, date time.Time) error
+	createAssignmentFn      func(ctx *gin.Context, groupID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error)
+	updateAssignmentFn      func(ctx *gin.Context, assignmentID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error)
+	deleteAssignmentFn      func(ctx *gin.Context, assignmentID, callerID int64) error
+	clearDayFn              func(ctx *gin.Context, groupID, callerID int64, date time.Time) error
 	stampFn                 func(ctx *gin.Context, groupID, callerID int64, req calendar.StampRequest) (calendar.CalendarMutationResponse, error)
 	bulkFn                  func(ctx *gin.Context, groupID, callerID int64, req calendar.BulkRequest) (calendar.CalendarMutationResponse, error)
 	bulkClearFn             func(ctx *gin.Context, groupID, callerID int64, req calendar.BulkClearRequest) error
@@ -39,11 +41,17 @@ type mockCalendarService struct {
 func (m *mockCalendarService) GetRange(ctx *gin.Context, groupID, callerID int64, from, to time.Time) ([]calendar.CalendarDayResponse, error) {
 	return m.getRangeFn(ctx, groupID, callerID, from, to)
 }
-func (m *mockCalendarService) UpsertDay(ctx *gin.Context, groupID, callerID int64, date time.Time, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
-	return m.upsertDayFn(ctx, groupID, callerID, date, req)
+func (m *mockCalendarService) CreateAssignment(ctx *gin.Context, groupID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
+	return m.createAssignmentFn(ctx, groupID, callerID, req)
 }
-func (m *mockCalendarService) DeleteDay(ctx *gin.Context, groupID, callerID int64, date time.Time) error {
-	return m.deleteDayFn(ctx, groupID, callerID, date)
+func (m *mockCalendarService) UpdateAssignment(ctx *gin.Context, assignmentID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
+	return m.updateAssignmentFn(ctx, assignmentID, callerID, req)
+}
+func (m *mockCalendarService) DeleteAssignment(ctx *gin.Context, assignmentID, callerID int64) error {
+	return m.deleteAssignmentFn(ctx, assignmentID, callerID)
+}
+func (m *mockCalendarService) ClearDay(ctx *gin.Context, groupID, callerID int64, date time.Time) error {
+	return m.clearDayFn(ctx, groupID, callerID, date)
 }
 func (m *mockCalendarService) Stamp(ctx *gin.Context, groupID, callerID int64, req calendar.StampRequest) (calendar.CalendarMutationResponse, error) {
 	return m.stampFn(ctx, groupID, callerID, req)
@@ -137,7 +145,7 @@ func TestCalendarController_GetRange_Forbidden(t *testing.T) {
 }
 
 func TestCalendarController_PutDay_Success(t *testing.T) {
-	svc := &mockCalendarService{upsertDayFn: func(ctx *gin.Context, groupID, callerID int64, date time.Time, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
+	svc := &mockCalendarService{createAssignmentFn: func(ctx *gin.Context, groupID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
 		return &calendar.CalendarDayResponse{ID: 1, GroupID: groupID, Kind: req.Kind}, nil
 	}}
 	router := setupCalendarRouter(svc, 7)
@@ -152,7 +160,7 @@ func TestCalendarController_PutDay_Success(t *testing.T) {
 }
 
 func TestCalendarController_DeleteDay_Success(t *testing.T) {
-	svc := &mockCalendarService{deleteDayFn: func(ctx *gin.Context, groupID, callerID int64, date time.Time) error { return nil }}
+	svc := &mockCalendarService{clearDayFn: func(ctx *gin.Context, groupID, callerID int64, date time.Time) error { return nil }}
 	router := setupCalendarRouter(svc, 7)
 	req := httptest.NewRequest(http.MethodDelete, "/groups/1/calendar/2026-10-01", nil)
 	rec := httptest.NewRecorder()
@@ -699,7 +707,7 @@ func TestCalendarController_PutDay_InvalidPayload(t *testing.T) {
 }
 
 func TestCalendarController_PutDay_FieldMismatch(t *testing.T) {
-	svc := &mockCalendarService{upsertDayFn: func(ctx *gin.Context, groupID, callerID int64, date time.Time, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
+	svc := &mockCalendarService{createAssignmentFn: func(ctx *gin.Context, groupID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
 		return nil, services.ErrCalendarFieldMismatch
 	}}
 	router := setupCalendarRouter(svc, 7)
@@ -736,7 +744,7 @@ func TestCalendarController_DeleteDay_InvalidDate(t *testing.T) {
 }
 
 func TestCalendarController_DeleteDay_ServiceError(t *testing.T) {
-	svc := &mockCalendarService{deleteDayFn: func(ctx *gin.Context, groupID, callerID int64, date time.Time) error {
+	svc := &mockCalendarService{clearDayFn: func(ctx *gin.Context, groupID, callerID int64, date time.Time) error {
 		return services.ErrCalendarPlanNotFound
 	}}
 	router := setupCalendarRouter(svc, 7)
@@ -921,7 +929,7 @@ func TestCalendarController_Shift_WrapperOmiteWarningsVacios(t *testing.T) {
 
 // D4: colisión presencial → 409 con body {message, conflicts}.
 func TestCalendarController_PutDay_PresencialCollision409(t *testing.T) {
-	svc := &mockCalendarService{upsertDayFn: func(ctx *gin.Context, groupID, callerID int64, date time.Time, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
+	svc := &mockCalendarService{createAssignmentFn: func(ctx *gin.Context, groupID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
 		return nil, services.ErrCalendarPresencialCollision
 	}}
 	router := setupCalendarRouter(svc, 7)

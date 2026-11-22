@@ -13,7 +13,23 @@ import (
 )
 
 type GroupAssignmentDaoInterface interface {
-	Upsert(ctx *gin.Context, day *dbs.GroupAssignment) error
+	// GetByID devuelve la asignación por su id — la forma en que el servicio
+	// direcciona UNA de las N que puede tener un (group_id, date). nil, nil
+	// cuando el id no existe (el 404 lo decide el servicio, no un error de DB).
+	GetByID(ctx *gin.Context, id int64) (*dbs.GroupAssignment, error)
+	// MaxPosition devuelve la position más alta usada en ese (group_id, date),
+	// o 0 si el día está vacío: el POST escribe MaxPosition+1.
+	MaxPosition(ctx *gin.Context, groupID int64, date time.Time) (int, error)
+	// UpdateByID reescribe el contenido de UNA asignación ya existente
+	// (row.ID) con la misma limpieza presencial Gap-26 que hacía el viejo
+	// Upsert en su rama de UPDATE.
+	UpdateByID(ctx *gin.Context, row *dbs.GroupAssignment) error
+	// DeleteByID borra UNA asignación (sin soft-delete, igual que Delete).
+	DeleteByID(ctx *gin.Context, id int64) error
+	// FindByGroupAndDate devuelve la PRIMERA asignación de ese día. Con N por
+	// fecha ya no identifica "el día": sirve para preguntar si el día tiene
+	// contenido (conflicto del stamp, guard de día cerrado), no para
+	// direccionar una asignación — eso es GetByID.
 	FindByGroupAndDate(ctx *gin.Context, groupID int64, date time.Time) (*dbs.GroupAssignment, error)
 	// FindByGroupAndDates trae los días existentes para las fechas indicadas
 	// en UN solo query (design.md D7, bulk-clear). Espejo en lote de
@@ -50,9 +66,7 @@ type GroupAssignmentDaoInterface interface {
 	FindNextPresencialForGroups(ctx *gin.Context, groupIDs []int64, today time.Time, nowHHMM string) (*dbs.GroupAssignment, error)
 	ClearSourcePlan(ctx *gin.Context, planID int64) error
 	UpdateDatesForShift(ctx *gin.Context, groupID int64, oldDate, newDate time.Time) error
-	// UpdateDatesForShiftBatch mueve todas las fechas con un batch constante
-	// (dos UPDATEs internos) sin colisiones transitorias del unique
-	// (group_id, date).
+	// UpdateDatesForShiftBatch mueve todas las fechas en un único UPDATE.
 	UpdateDatesForShiftBatch(ctx *gin.Context, groupID int64, shifts []GroupAssignmentShift) error
 	// FindBySessionInstanceID devuelve el día de calendario que referencia
 	// esa session instance (design.md Gap 26 D6, relación 1:1 por diseño):
@@ -72,24 +86,17 @@ type GroupAssignmentDaoInterface interface {
 	// presencial_closed_at está NULL (final, sin reopen). Mismo contrato de
 	// RETURNING que la apertura.
 	SetPresencialClosedAt(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupAssignment, bool, error)
-	// UpsertMany aplica el mismo upsert (group_id, date) de Upsert sobre un
-	// lote en un solo round trip (design.md D5, write path de stamp/bulk):
-	// misma fila de SETs, misma limpieza presencial Gap-26 (opened/closed a
-	// NULL si la escritura cambia la instancia o apaga is_presencial).
-	// RETURNING no garantiza orden: los resultados vuelven igualados a la
-	// posición del input por (group_id, date); los callers conservan el
-	// resto de sus filas tal cual la construyeron (shape de respuestas
-	// idéntico al de hoy).
-	UpsertMany(ctx *gin.Context, days []*dbs.GroupAssignment) ([]GroupAssignmentUpsertResult, error)
-}
-
-// GroupAssignmentUpsertResult es la porción de fila que el caller necesita
-// del RETURNING de UpsertMany (TO_CHAR del date evita el TZ-shift al
-// reconstruir la clave).
-type GroupAssignmentUpsertResult struct {
-	ID        int64
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	// InsertMany escribe un lote de asignaciones en un solo round trip y
+	// devuelve las mismas filas con id/created_at/updated_at completados.
+	//
+	// Reemplaza al viejo UpsertMany: ese hacía INSERT ... ON CONFLICT
+	// (group_id, date) DO UPDATE, y ese conflict target ya no existe — el
+	// unique (group_id, date) se dropeó al permitir N asignaciones por fecha,
+	// así que Postgres rechazaba la query entera con SQLSTATE 42P10. "Upsert
+	// por (group_id, date)" además dejó de significar algo: la clave ya no
+	// identifica una fila. Los callers que necesitan reemplazar borran primero
+	// (DeleteByID) y después insertan.
+	InsertMany(ctx *gin.Context, rows []*dbs.GroupAssignment) ([]*dbs.GroupAssignment, error)
 }
 
 // GroupAssignmentShift es un par fecha vieja → fecha nueva para el UPDATE
@@ -107,18 +114,46 @@ func NewGroupAssignmentDao(database *gorm.DB) GroupAssignmentDaoInterface {
 	return &groupAssignmentDao{DB: database}
 }
 
-// Upsert crea o reemplaza el contenido del día (group_id, date) — no hay
-// soft-delete acá, DELETE vacía el día físicamente (spec §4).
-func (d *groupAssignmentDao) Upsert(ctx *gin.Context, day *dbs.GroupAssignment) error {
+// GetByID resuelve UNA asignación por su id (el 404 lo decide el servicio).
+func (d *groupAssignmentDao) GetByID(ctx *gin.Context, id int64) (*dbs.GroupAssignment, error) {
+	var row dbs.GroupAssignment
+	err := d.DB.Where("id = ?", id).First(&row).Error
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("error finding assignment: %w", err)
+	}
+	return &row, nil
+}
+
+// MaxPosition devuelve max(position) del día, 0 si no hay filas (COALESCE
+// cubre el día vacío, donde el agregado devuelve NULL).
+func (d *groupAssignmentDao) MaxPosition(ctx *gin.Context, groupID int64, date time.Time) (int, error) {
+	var max int
+	err := d.DB.Model(&dbs.GroupAssignment{}).
+		Where("group_id = ? AND date = ?", groupID, date).
+		Select("COALESCE(MAX(position), 0)").
+		Scan(&max).Error
+	if err != nil {
+		return 0, fmt.Errorf("error finding max assignment position: %w", err)
+	}
+	return max, nil
+}
+
+// DeleteByID borra UNA asignación.
+func (d *groupAssignmentDao) DeleteByID(ctx *gin.Context, id int64) error {
+	return d.DB.Where("id = ?", id).Delete(&dbs.GroupAssignment{}).Error
+}
+
+// UpdateByID reescribe el contenido de una asignación existente. Es la rama de
+// UPDATE del viejo Upsert, ahora direccionada por id en vez de por
+// (group_id, date): la fila a reescribir la elige el caller con GetByID.
+func (d *groupAssignmentDao) UpdateByID(ctx *gin.Context, day *dbs.GroupAssignment) error {
 	var existing dbs.GroupAssignment
-	err := d.DB.Where("group_id = ? AND date = ?", day.GroupID, day.Date).First(&existing).Error
-	if err != nil && err != gorm.ErrRecordNotFound {
-		return fmt.Errorf("error finding calendar day: %w", err)
+	if err := d.DB.Where("id = ?", day.ID).First(&existing).Error; err != nil {
+		return fmt.Errorf("error finding assignment: %w", err)
 	}
-	if err == gorm.ErrRecordNotFound {
-		return d.DB.Create(day).Error
-	}
-	day.ID = existing.ID
 	updates := map[string]interface{}{
 		"kind":                day.Kind,
 		"other_name":          day.OtherName,
@@ -145,105 +180,23 @@ func sameNullableInt(a, b *int64) bool {
 	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
 }
 
-// UpsertMany (design.md D5): 1 INSERT multi-fila con ON CONFLICT y RETURNING.
-// La limpieza presencial Gap-26 va en el DO UPDATE; `t` es la fila actual
-// (heap tuple) y `EXCLUDED` la propuesta de inserción — el CASE conserva
-// opened/closed salvo que la escritura cambie la instancia o apague
-// is_presencial.
-func (d *groupAssignmentDao) UpsertMany(ctx *gin.Context, days []*dbs.GroupAssignment) ([]GroupAssignmentUpsertResult, error) {
-	if len(days) == 0 {
+// InsertMany escribe el lote con un único INSERT multi-fila (gorm batch) y
+// devuelve las mismas filas ya con id y timestamps.
+//
+// Sin ON CONFLICT: el unique (group_id, date) se dropeó al habilitar N
+// asignaciones por fecha, así que ese conflict target no existe más y Postgres
+// rechazaba la query completa con SQLSTATE 42P10. Tampoco hay dedupe por
+// (group_id, date) — dos filas de la misma fecha ahora son dos filas legítimas,
+// no un conflicto. Reemplazar una fila existente es responsabilidad del caller
+// (DeleteByID y después insertar).
+func (d *groupAssignmentDao) InsertMany(ctx *gin.Context, rows []*dbs.GroupAssignment) ([]*dbs.GroupAssignment, error) {
+	if len(rows) == 0 {
 		return nil, nil
 	}
-	// Dedupe por (group_id, date): filas duplicadas en el input romperían
-	// Postgres con "ON CONFLICT DO UPDATE command cannot affect row a second
-	// time". Se escribe una sola fila por clave, ganando la ÚLTIMA ocurrencia
-	// (last-write-wins, como toleraba el loop secuencial). El slice de
-	// resultado conserva len(days): cada posición de input (incluyendo
-	// duplicados) se mapea a la fila física de su clave.
-	dayKey := func(day *dbs.GroupAssignment) string {
-		return fmt.Sprintf("%d|%s", day.GroupID, day.Date.Format("2006-01-02"))
+	if err := d.DB.Create(rows).Error; err != nil {
+		return nil, fmt.Errorf("error inserting assignments batch: %w", err)
 	}
-	lastForKey := make(map[string]*dbs.GroupAssignment, len(days))
-	orderedKeys := make([]string, 0, len(days))
-	for _, day := range days {
-		key := dayKey(day)
-		if _, ok := lastForKey[key]; !ok {
-			orderedKeys = append(orderedKeys, key)
-		}
-		lastForKey[key] = day
-	}
-	values := make([]string, 0, len(orderedKeys))
-	args := make([]interface{}, 0, len(days)*13)
-	// El insert físico no tiene defaults de DB: created_at/updated_at vienen
-	// de la app (igual que hace gorm en el Create de fila única).
-	now := time.Now()
-	for _, key := range orderedKeys {
-		day := lastForKey[key]
-		values = append(values, "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-		args = append(args,
-			day.GroupID, day.Date, day.Kind, day.OtherName, day.SessionInstanceID, day.CancelledReason,
-			day.IsPresencial, day.TimeFrom, day.TimeTo, day.Location, day.SourcePlanID,
-			now, now,
-		)
-	}
-	// El SQL tiene que empezar exactamente con "INSERT": testutils.opOfSQL
-	// clasifica la operación por prefijo del texto de la query.
-	insertPrefix := "INSERT INTO group_assignments (" +
-		"group_id, date, kind, other_name, session_instance_id, " +
-		"cancelled_reason, is_presencial, time_from, " +
-		"time_to, location, source_plan_id, " +
-		"created_at, updated_at" +
-		") VALUES "
-	query := insertPrefix + strings.Join(values, ", ") + `
-		ON CONFLICT (group_id, date) DO UPDATE SET
-			kind = EXCLUDED.kind,
-			other_name = EXCLUDED.other_name,
-			session_instance_id = EXCLUDED.session_instance_id,
-			cancelled_reason = EXCLUDED.cancelled_reason,
-			is_presencial = EXCLUDED.is_presencial,
-			time_from = EXCLUDED.time_from,
-			time_to = EXCLUDED.time_to,
-			location = EXCLUDED.location,
-			source_plan_id = EXCLUDED.source_plan_id,
-			updated_at = NOW(),
-			presencial_opened_at = CASE
-				WHEN (EXCLUDED.session_instance_id IS DISTINCT FROM group_assignments.session_instance_id)
-					OR (NOT EXCLUDED.is_presencial)
-				THEN NULL
-				ELSE group_assignments.presencial_opened_at
-			END,
-			presencial_closed_at = CASE
-				WHEN (EXCLUDED.session_instance_id IS DISTINCT FROM group_assignments.session_instance_id)
-					OR (NOT EXCLUDED.is_presencial)
-				THEN NULL
-				ELSE group_assignments.presencial_closed_at
-			END
-	RETURNING id, group_id, TO_CHAR(date, 'YYYY-MM-DD') AS date_key, created_at, updated_at
-	`
-	var returned []struct {
-		ID      int64     `gorm:"column:id"`
-		GroupID int64     `gorm:"column:group_id"`
-		DateKey string    `gorm:"column:date_key"`
-		Created time.Time `gorm:"column:created_at"`
-		Updated time.Time `gorm:"column:updated_at"`
-	}
-	if err := d.DB.Raw(query, args...).Scan(&returned).Error; err != nil {
-		return nil, fmt.Errorf("error upserting calendar days batch: %w", err)
-	}
-	resultsByKey := make(map[string]GroupAssignmentUpsertResult, len(returned))
-	for i := range returned {
-		row := &returned[i]
-		key := fmt.Sprintf("%d|%s", row.GroupID, row.DateKey)
-		if _, ok := lastForKey[key]; !ok {
-			return nil, fmt.Errorf("error upserting calendar days batch: RETURNING %d|%s fuera del lote", row.GroupID, row.DateKey)
-		}
-		resultsByKey[key] = GroupAssignmentUpsertResult{ID: row.ID, CreatedAt: row.Created, UpdatedAt: row.Updated}
-	}
-	results := make([]GroupAssignmentUpsertResult, len(days))
-	for i, day := range days {
-		results[i] = resultsByKey[dayKey(day)]
-	}
-	return results, nil
+	return rows, nil
 }
 
 func (d *groupAssignmentDao) FindByGroupAndDate(ctx *gin.Context, groupID int64, date time.Time) (*dbs.GroupAssignment, error) {
@@ -258,9 +211,14 @@ func (d *groupAssignmentDao) FindByGroupAndDate(ctx *gin.Context, groupID int64,
 	return &day, nil
 }
 
+// FindByGroupAndRange lista las asignaciones del rango, con N por fecha.
+// El orden es el del contrato de lectura (§8.5): por fecha, y dentro de una
+// fecha la que NO tiene horario primero ("en cualquier momento del día"),
+// después por horario y, a igualdad, por position.
 func (d *groupAssignmentDao) FindByGroupAndRange(ctx *gin.Context, groupID int64, from, to time.Time) ([]dbs.GroupAssignment, error) {
 	var days []dbs.GroupAssignment
-	err := d.DB.Where("group_id = ? AND date >= ? AND date <= ?", groupID, from, to).Order("date").Find(&days).Error
+	err := d.DB.Where("group_id = ? AND date >= ? AND date <= ?", groupID, from, to).
+		Order("date, time_from ASC NULLS FIRST, position").Find(&days).Error
 	if err != nil {
 		return nil, fmt.Errorf("error listing calendar days: %w", err)
 	}
@@ -401,46 +359,24 @@ func (d *groupAssignmentDao) UpdateDatesForShift(ctx *gin.Context, groupID int64
 	return d.DB.Model(&dbs.GroupAssignment{}).Where("group_id = ? AND date = ?", groupID, oldDate).Update("date", newDate).Error
 }
 
-// UpdateDatesForShiftBatch mueve N filas con dos UPDATEs constantes. Un solo
-// UPDATE no puede garantizar el orden en que Postgres procesa las filas (el
-// plan puede recorrer la tabla destino en cualquier orden y chocar el unique
-// transitoriamente), así que primero se estacionan todas las filas por debajo
-// de cualquier fecha actual o final y después se las lleva a su destino. Con
-// las fechas viejas ya liberadas, la segunda pasada no puede colisionar.
+// UpdateDatesForShiftBatch mueve N filas en UN solo UPDATE.
+//
+// Antes hacía dos pasadas (estacionar todas las filas en fechas libres y
+// después llevarlas a destino) exclusivamente para esquivar el unique
+// (group_id, date), que podía chocar transitoriamente según el orden en que
+// Postgres recorriera las filas. Ese índice ya no existe: dos filas con la
+// misma fecha son legítimas, así que no hay colisión transitoria que evitar y
+// una sola pasada alcanza. UPDATE ... FROM (VALUES ...) toca cada fila como
+// máximo una vez (Postgres hace el join contra la imagen previa de la tabla),
+// así que una fila movida no se vuelve a mover por el old_date de otra.
 func (d *groupAssignmentDao) UpdateDatesForShiftBatch(ctx *gin.Context, groupID int64, shifts []GroupAssignmentShift) error {
 	if len(shifts) == 0 {
 		return nil
 	}
-	var minDate time.Time
-	if err := d.DB.Model(&dbs.GroupAssignment{}).
-		Where("group_id = ?", groupID).
-		Select("MIN(date)").
-		Scan(&minDate).Error; err != nil {
-		return fmt.Errorf("error finding min calendar day date for shift: %w", err)
-	}
-	parkingBase := minDate
-	for _, shift := range shifts {
-		if shift.NewDate.Before(parkingBase) {
-			parkingBase = shift.NewDate
-		}
-	}
-	parkingBase = parkingBase.AddDate(0, 0, -len(shifts)-1)
-	parked := make([]GroupAssignmentShift, len(shifts))
-	for i, shift := range shifts {
-		parked[i] = GroupAssignmentShift{OldDate: shift.OldDate, NewDate: parkingBase.AddDate(0, 0, i)}
-	}
-	if err := d.applyShiftValues(ctx, groupID, parked); err != nil {
-		return err
-	}
-	final := make([]GroupAssignmentShift, len(shifts))
-	for i, shift := range shifts {
-		final[i] = GroupAssignmentShift{OldDate: parked[i].NewDate, NewDate: shift.NewDate}
-	}
-	return d.applyShiftValues(ctx, groupID, final)
+	return d.applyShiftValues(ctx, groupID, shifts)
 }
 
-// applyShiftValues aplica un mapa old_date → new_date en un único UPDATE. El
-// orden no importa: el caller garantiza que ningún new_date está ocupado.
+// applyShiftValues aplica un mapa old_date → new_date en un único UPDATE.
 func (d *groupAssignmentDao) applyShiftValues(ctx *gin.Context, groupID int64, shifts []GroupAssignmentShift) error {
 	values := make([]string, 0, len(shifts))
 	args := make([]interface{}, 0, len(shifts)*2+1)

@@ -256,7 +256,7 @@ func (s *fullSeeder) cancelFullFutureTraining(service services.CalendarServiceIn
 	}
 	if existing.Kind != string(constants.GroupCalendarDayKindCancelled) {
 		reason := "Reprogramado por el entrenador."
-		if _, err := service.UpsertDay(nil, existing.GroupID, s.ids.users["trainer_1"], date, calendar.CalendarDayRequest{
+		if _, err := service.UpdateAssignment(nil, existing.ID, s.ids.users["trainer_1"], calendar.CalendarDayRequest{
 			Kind: string(constants.GroupCalendarDayKindCancelled), CancelledReason: &reason,
 		}); err != nil {
 			return fmt.Errorf("cancelar día futuro full: %w", err)
@@ -289,7 +289,8 @@ func (s *fullSeeder) ensureFullSameTeamTraining(service services.CalendarService
 	from, to := timeFrom.Format("15:04"), timeTo.Format("15:04")
 	isPresencial := true
 	sessionID := s.ids.sessions["full_interval"]
-	result, err := service.UpsertDay(nil, groupID, s.ids.users["trainer_1"], date, calendar.CalendarDayRequest{
+	result, err := service.CreateAssignment(nil, groupID, s.ids.users["trainer_1"], calendar.CalendarDayRequest{
+		Date: date.Format("2006-01-02"),
 		Kind: string(constants.GroupCalendarDayKindTraining), SessionID: &sessionID, IsPresencial: &isPresencial,
 		PresencialTimeFrom: &from, PresencialTimeTo: &to, PresencialLocation: location,
 	})

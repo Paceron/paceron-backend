@@ -36,7 +36,7 @@ func TestCalendarService_Task1_GetRangeParityWithSingleRowDetail(t *testing.T) {
 	session := seedBatchInstance(t, db, "sesion task1", "primero", "segundo")
 	date := time.Now().AddDate(0, 0, 3)
 	instanceID := session.ID
-	require.NoError(t, daos.NewGroupAssignmentDao(db).Upsert(nil, &dbs.GroupAssignment{
+	require.NoError(t, insertAssignment(daos.NewGroupAssignmentDao(db), &dbs.GroupAssignment{
 		GroupID: group.ID, Date: date, Kind: "training", SessionInstanceID: &instanceID,
 	}))
 	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
@@ -62,7 +62,7 @@ func TestCalendarService_Task1_MemberAndAdministeredCalendarDetailBatch(t *testi
 	for i := 0; i < 3; i++ {
 		session := seedBatchInstance(t, db, fmt.Sprintf("sesion agg %d", i), fmt.Sprintf("ejercicio agg %d", i))
 		instanceID := session.ID
-		require.NoError(t, daos.NewGroupAssignmentDao(db).Upsert(nil, &dbs.GroupAssignment{
+		require.NoError(t, insertAssignment(daos.NewGroupAssignmentDao(db), &dbs.GroupAssignment{
 			GroupID: group.ID, Date: base.AddDate(0, 0, i), Kind: "training", SessionInstanceID: &instanceID,
 		}))
 	}
@@ -102,10 +102,10 @@ func TestCalendarService_Task1_NextSessionBatchNamesAndQueries(t *testing.T) {
 	future := time.Now().AddDate(0, 0, 5)
 	cancelledSession := seedBatchInstance(t, db, "sesion cancelada task1")
 	trainingSession := seedBatchInstance(t, db, "sesion training task1")
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupAssignment{
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{
 		GroupID: group.ID, Date: future, Kind: "cancelled", SessionInstanceID: &cancelledSession.ID,
 	}))
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupAssignment{
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{
 		GroupID: group.ID, Date: future.AddDate(0, 0, 1), Kind: "training", SessionInstanceID: &trainingSession.ID,
 	}))
 

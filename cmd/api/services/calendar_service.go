@@ -41,14 +41,25 @@ var (
 	ErrCalendarInvalidDate             = errors.New("exclude_dates debe tener formato YYYY-MM-DD")
 	ErrCalendarPresencialCollision     = errors.New("colisión presencial con otro equipo")
 	ErrCalendarInstanceNotFound        = errors.New("sesión instancia no encontrada")
+	ErrCalendarAssignmentNotFound      = errors.New("asignación no encontrada")
 )
 
 // CalendarServiceInterface reúne las operaciones de lectura y escritura del
 // calendario; las escrituras comparten las transacciones del service.
 type CalendarServiceInterface interface {
 	GetRange(ctx *gin.Context, groupID, callerID int64, from, to time.Time) ([]calendar.CalendarDayResponse, error)
-	UpsertDay(ctx *gin.Context, groupID, callerID int64, date time.Time, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error)
-	DeleteDay(ctx *gin.Context, groupID, callerID int64, date time.Time) error
+	// CreateAssignment agrega UNA asignación al día que viene en req.Date: no
+	// pisa nada de lo que ya haya en esa fecha (§8.1).
+	CreateAssignment(ctx *gin.Context, groupID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error)
+	// UpdateAssignment edita UNA asignación por su id. No mueve la fecha
+	// (§8.2) y el grupo sale de la fila, no de la ruta — las rutas nuevas no
+	// lo llevan.
+	UpdateAssignment(ctx *gin.Context, assignmentID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error)
+	// DeleteAssignment borra UNA asignación por su id, dejando el resto del
+	// día intacto.
+	DeleteAssignment(ctx *gin.Context, assignmentID, callerID int64) error
+	// ClearDay vacía la fecha completa (todas sus asignaciones).
+	ClearDay(ctx *gin.Context, groupID, callerID int64, date time.Time) error
 	Stamp(ctx *gin.Context, groupID, callerID int64, req calendar.StampRequest) (calendar.CalendarMutationResponse, error)
 	Bulk(ctx *gin.Context, groupID, callerID int64, req calendar.BulkRequest) (calendar.CalendarMutationResponse, error)
 	BulkClear(ctx *gin.Context, groupID, callerID int64, req calendar.BulkClearRequest) error
@@ -968,49 +979,43 @@ func (s *calendarService) GetRange(ctx *gin.Context, groupID, callerID int64, fr
 	return s.toCalendarDayResponses(ctx, days)
 }
 
-func (s *calendarService) UpsertDay(ctx *gin.Context, groupID, callerID int64, date time.Time, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
+// CreateAssignment agrega UNA asignación a la fecha de req.Date. No lee ni
+// pisa lo que el día ya tenga: con N asignaciones por fecha, crear es siempre
+// agregar (§8.1). Position sale de max(position)+1 del día (§7.4).
+func (s *calendarService) CreateAssignment(ctx *gin.Context, groupID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
 	if err := s.isGroupOwner(ctx, groupID, callerID); err != nil {
 		return nil, err
 	}
+	date, err := time.Parse("2006-01-02", req.Date)
+	if err != nil {
+		return nil, ErrCalendarInvalidDate
+	}
+	// Una asignación nueva no tiene kind previo ni instancia previa: cancelled
+	// sigue siendo alcanzable solo editando una training (§8.2).
+	if err := s.validateDayFields(req, "", false); err != nil {
+		return nil, err
+	}
+	row, err := s.buildRow(ctx, groupID, date, req)
+	if err != nil {
+		return nil, err
+	}
+	if isCalendarDayClosed(*row, time.Now()) {
+		return nil, newCalendarClosedDaysError([]string{date.Format("2006-01-02")})
+	}
+	logSeededPastWrite(ctx, callerID, groupID, []time.Time{date}, nil, time.Now())
 	if s.db == nil {
-		return s.upsertDayMock(ctx, groupID, callerID, date, req)
+		return s.createAssignmentMock(ctx, groupID, row)
 	}
 	var saved dbs.GroupAssignment
 	var sameWarnings []calendar.PresencialConflict
-	err := s.db.Transaction(func(tx *gorm.DB) error {
+	err = s.db.Transaction(func(tx *gorm.DB) error {
 		txCalendarDao := daos.NewGroupAssignmentDao(tx)
-		txExisting, err := txCalendarDao.FindByGroupAndDate(ctx, groupID, date)
-		if err != nil {
-			return err
-		}
-		txHasExistingInstance := txExisting != nil && txExisting.SessionInstanceID != nil
-		if err := s.validateDayFields(req, func() string {
-			if txExisting == nil {
-				return ""
-			}
-			return txExisting.Kind
-		}(), txHasExistingInstance); err != nil {
-			return err
-		}
-		row, err := s.buildRow(ctx, groupID, date, req)
-		if err != nil {
-			return err
-		}
-		if req.Kind != string(constants.GroupCalendarDayKindCancelled) && closedDayForRequest(txExisting, row, time.Now()) {
-			return newCalendarClosedDaysError([]string{date.Format("2006-01-02")})
-		}
-		logSeededPastWrite(ctx, callerID, groupID, []time.Time{date}, existingPlanID(txExisting), time.Now())
-		// D5 (PUT): si la fila resultante queda training+presencial, detectar
-		// colisiones antes de escribir (el rollback hace all-or-nothing). El
-		// grupo escrito se excluye a sí mismo; si actualiza una fila existente
-		// también se excluye por ID. force NO bypassa la colisión cross
-		// (design.md Non-Goals; spec: "sin forma de forzar").
+		// D5: si la fila queda training+presencial, detectar colisiones antes
+		// de escribir (el rollback hace all-or-nothing). El grupo escrito se
+		// excluye a sí mismo; force NO bypassa la colisión cross (design.md
+		// Non-Goals; spec: "sin forma de forzar").
 		if row.IsPresencial && row.Kind == string(constants.GroupCalendarDayKindTraining) {
-			excludeIDs := []int64(nil)
-			if txExisting != nil {
-				excludeIDs = []int64{txExisting.ID}
-			}
-			cross, same, derr := s.detectPresencialCollisions(ctx, tx, callerID, &groupID, excludeIDs, []dbs.GroupAssignment{*row})
+			cross, same, derr := s.detectPresencialCollisions(ctx, tx, callerID, &groupID, nil, []dbs.GroupAssignment{*row})
 			if derr != nil {
 				return derr
 			}
@@ -1019,17 +1024,9 @@ func (s *calendarService) UpsertDay(ctx *gin.Context, groupID, callerID int64, d
 			}
 			sameWarnings = same
 		}
-		preservada := false
 		sessionIDs := make([]*int64, 1)
 		if req.Kind == string(constants.GroupCalendarDayKindTraining) {
-			if req.SessionID == nil {
-				row.SessionInstanceID = txExisting.SessionInstanceID
-				preservada = true
-			} else {
-				sessionIDs[0] = req.SessionID
-			}
-		} else if req.Kind == string(constants.GroupCalendarDayKindCancelled) && txExisting != nil {
-			row.SessionInstanceID = txExisting.SessionInstanceID
+			sessionIDs[0] = req.SessionID
 		}
 		newInstanceIDs, err := s.instantiateSessionsBatch(ctx, tx, sessionIDs)
 		if err != nil {
@@ -1038,14 +1035,12 @@ func (s *calendarService) UpsertDay(ctx *gin.Context, groupID, callerID int64, d
 		if newInstanceIDs[0] != nil {
 			row.SessionInstanceID = newInstanceIDs[0]
 		}
-		if err := txCalendarDao.Upsert(ctx, row); err != nil {
+		maxPosition, err := txCalendarDao.MaxPosition(ctx, groupID, date)
+		if err != nil {
 			return err
 		}
-		superseded := make([]int64, 0, 1)
-		if txExisting != nil && txExisting.SessionInstanceID != nil && !preservada && req.Kind != string(constants.GroupCalendarDayKindCancelled) {
-			superseded = append(superseded, *txExisting.SessionInstanceID)
-		}
-		if err := s.deleteSupersededInstances(ctx, tx, superseded); err != nil {
+		row.Position = maxPosition + 1
+		if _, err := txCalendarDao.InsertMany(ctx, []*dbs.GroupAssignment{row}); err != nil {
 			return err
 		}
 		saved = *row
@@ -1055,7 +1050,7 @@ func (s *calendarService) UpsertDay(ctx *gin.Context, groupID, callerID int64, d
 		if errors.Is(err, ErrCalendarDayClosed) || errors.Is(err, ErrCalendarSessionNotFound) || errors.Is(err, ErrSessionExerciseNotFound) || errors.Is(err, ErrCalendarPresencialCollision) || isCalendarValidationError(err) {
 			return nil, err
 		}
-		customlogger.Error(ctx, "error upserting calendar day", err, customlogger.TagMethod("UpsertDay"))
+		customlogger.Error(ctx, "error creating calendar assignment", err, customlogger.TagMethod("CreateAssignment"))
 		return nil, fmt.Errorf("error al guardar día de calendario")
 	}
 	response, err := s.toCalendarDayResponse(ctx, saved)
@@ -1068,35 +1063,16 @@ func (s *calendarService) UpsertDay(ctx *gin.Context, groupID, callerID int64, d
 	return &response, nil
 }
 
-// upsertDayMock conserva el camino sin DB real (tests con mocks): una única
-// lectura del día existente, sin transacción.
-func (s *calendarService) upsertDayMock(ctx *gin.Context, groupID, callerID int64, date time.Time, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
-	existing, err := s.calendarDao.FindByGroupAndDate(ctx, groupID, date)
+// createAssignmentMock es el camino sin DB real (tests con mocks): sin
+// transacción y sin instanciar la sesión del catálogo, igual que hacía el
+// camino de mocks del viejo UpsertDay.
+func (s *calendarService) createAssignmentMock(ctx *gin.Context, groupID int64, row *dbs.GroupAssignment) (*calendar.CalendarDayResponse, error) {
+	maxPosition, err := s.calendarDao.MaxPosition(ctx, groupID, row.Date)
 	if err != nil {
-		return nil, fmt.Errorf("error al buscar día de calendario")
+		return nil, fmt.Errorf("error al guardar día de calendario")
 	}
-	currentKind := ""
-	hasExistingInstance := false
-	if existing != nil {
-		currentKind = existing.Kind
-		hasExistingInstance = existing.SessionInstanceID != nil
-	}
-	if err := s.validateDayFields(req, currentKind, hasExistingInstance); err != nil {
-		return nil, err
-	}
-	row, err := s.buildRow(ctx, groupID, date, req)
-	if err != nil {
-		return nil, err
-	}
-	if req.Kind != string(constants.GroupCalendarDayKindCancelled) && closedDayForRequest(existing, row, time.Now()) {
-		return nil, newCalendarClosedDaysError([]string{date.Format("2006-01-02")})
-	}
-	logSeededPastWrite(ctx, callerID, groupID, []time.Time{date}, existingPlanID(existing), time.Now())
-	if existing != nil && (req.Kind == string(constants.GroupCalendarDayKindCancelled) ||
-		(req.Kind == string(constants.GroupCalendarDayKindTraining) && req.SessionID == nil)) {
-		row.SessionInstanceID = existing.SessionInstanceID
-	}
-	if err := s.calendarDao.Upsert(ctx, row); err != nil {
+	row.Position = maxPosition + 1
+	if _, err := s.calendarDao.InsertMany(ctx, []*dbs.GroupAssignment{row}); err != nil {
 		return nil, fmt.Errorf("error al guardar día de calendario")
 	}
 	response, err := s.toCalendarDayResponse(ctx, *row)
@@ -1106,7 +1082,182 @@ func (s *calendarService) upsertDayMock(ctx *gin.Context, groupID, callerID int6
 	return &response, nil
 }
 
-func (s *calendarService) DeleteDay(ctx *gin.Context, groupID, callerID int64, date time.Time) error {
+// UpdateAssignment edita UNA asignación por su id. La fila se carga primero
+// porque de ella salen las tres cosas que la ruta nueva ya no lleva: el grupo
+// (para el guard de autorización), la fecha (el PUT no la mueve, §8.2) y el
+// kind actual (de él depende si cancelled es una transición válida).
+//
+// 404 y 403 son distintos y no se filtran uno como el otro: un id que no
+// existe nunca responde "no autorizado", y una asignación de otro dueño nunca
+// responde "no encontrada".
+func (s *calendarService) UpdateAssignment(ctx *gin.Context, assignmentID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
+	existing, err := s.calendarDao.GetByID(ctx, assignmentID)
+	if err != nil {
+		customlogger.Error(ctx, "error finding calendar assignment", err, customlogger.TagMethod("UpdateAssignment"))
+		return nil, fmt.Errorf("error al buscar asignación")
+	}
+	if existing == nil {
+		return nil, ErrCalendarAssignmentNotFound
+	}
+	groupID := existing.GroupID
+	if err := s.isGroupOwner(ctx, groupID, callerID); err != nil {
+		return nil, err
+	}
+	date := existing.Date
+	hasExistingInstance := existing.SessionInstanceID != nil
+	if err := s.validateDayFields(req, existing.Kind, hasExistingInstance); err != nil {
+		return nil, err
+	}
+	row, err := s.buildRow(ctx, groupID, date, req)
+	if err != nil {
+		return nil, err
+	}
+	row.ID = existing.ID
+	row.Position = existing.Position
+	row.SourcePlanID = existing.SourcePlanID
+	// La respuesta se arma con la fila en memoria (no se relee): los
+	// timestamps se copian/estampan a mano para no devolver un created_at en
+	// cero, como pasaba con la rama de UPDATE del viejo Upsert.
+	row.CreatedAt = existing.CreatedAt
+	row.UpdatedAt = time.Now()
+	// Cancelar un día cerrado sigue permitido (es la única escritura que el
+	// guard deja pasar sobre una fecha pasada).
+	if req.Kind != string(constants.GroupCalendarDayKindCancelled) && isCalendarDayClosed(*existing, time.Now()) {
+		return nil, newCalendarClosedDaysError([]string{date.Format("2006-01-02")})
+	}
+	logSeededPastWrite(ctx, callerID, groupID, []time.Time{date}, existingPlanID(existing), time.Now())
+	if s.db == nil {
+		return s.updateAssignmentMock(ctx, existing, row, req)
+	}
+	var saved dbs.GroupAssignment
+	var sameWarnings []calendar.PresencialConflict
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		txCalendarDao := daos.NewGroupAssignmentDao(tx)
+		// D5 (PUT): la fila se excluye a sí misma de la detección por su ID.
+		if row.IsPresencial && row.Kind == string(constants.GroupCalendarDayKindTraining) {
+			cross, same, derr := s.detectPresencialCollisions(ctx, tx, callerID, &groupID, []int64{existing.ID}, []dbs.GroupAssignment{*row})
+			if derr != nil {
+				return derr
+			}
+			if len(cross) > 0 {
+				return newCalendarPresencialCollisionError(cross)
+			}
+			sameWarnings = same
+		}
+		preservada := false
+		sessionIDs := make([]*int64, 1)
+		if req.Kind == string(constants.GroupCalendarDayKindTraining) {
+			if req.SessionID == nil {
+				// KEEP_CURRENT_SESSION (Gap 7): sin session_id la instancia
+				// actual se conserva sin reinstanciar.
+				row.SessionInstanceID = existing.SessionInstanceID
+				preservada = true
+			} else {
+				sessionIDs[0] = req.SessionID
+			}
+		} else if req.Kind == string(constants.GroupCalendarDayKindCancelled) {
+			row.SessionInstanceID = existing.SessionInstanceID
+		}
+		newInstanceIDs, err := s.instantiateSessionsBatch(ctx, tx, sessionIDs)
+		if err != nil {
+			return err
+		}
+		if newInstanceIDs[0] != nil {
+			row.SessionInstanceID = newInstanceIDs[0]
+		}
+		if err := txCalendarDao.UpdateByID(ctx, row); err != nil {
+			return err
+		}
+		superseded := make([]int64, 0, 1)
+		if existing.SessionInstanceID != nil && !preservada && req.Kind != string(constants.GroupCalendarDayKindCancelled) {
+			superseded = append(superseded, *existing.SessionInstanceID)
+		}
+		if err := s.deleteSupersededInstances(ctx, tx, superseded); err != nil {
+			return err
+		}
+		saved = *row
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, ErrCalendarDayClosed) || errors.Is(err, ErrCalendarSessionNotFound) || errors.Is(err, ErrSessionExerciseNotFound) || errors.Is(err, ErrCalendarPresencialCollision) || isCalendarValidationError(err) {
+			return nil, err
+		}
+		customlogger.Error(ctx, "error updating calendar assignment", err, customlogger.TagMethod("UpdateAssignment"))
+		return nil, fmt.Errorf("error al guardar día de calendario")
+	}
+	response, err := s.toCalendarDayResponse(ctx, saved)
+	if err != nil {
+		return nil, err
+	}
+	if len(sameWarnings) > 0 {
+		response.SameTeamWarnings = sameWarnings
+	}
+	return &response, nil
+}
+
+// updateAssignmentMock es el camino sin DB real: conserva la instancia
+// existente cuando corresponde y escribe sin transacción.
+func (s *calendarService) updateAssignmentMock(ctx *gin.Context, existing, row *dbs.GroupAssignment, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
+	if req.Kind == string(constants.GroupCalendarDayKindCancelled) ||
+		(req.Kind == string(constants.GroupCalendarDayKindTraining) && req.SessionID == nil) {
+		row.SessionInstanceID = existing.SessionInstanceID
+	}
+	if err := s.calendarDao.UpdateByID(ctx, row); err != nil {
+		return nil, fmt.Errorf("error al guardar día de calendario")
+	}
+	response, err := s.toCalendarDayResponse(ctx, *row)
+	if err != nil {
+		return nil, err
+	}
+	return &response, nil
+}
+
+// DeleteAssignment borra UNA asignación por su id: las otras del mismo día
+// quedan intactas. Mismo criterio de 404 vs 403 que UpdateAssignment.
+func (s *calendarService) DeleteAssignment(ctx *gin.Context, assignmentID, callerID int64) error {
+	existing, err := s.calendarDao.GetByID(ctx, assignmentID)
+	if err != nil {
+		customlogger.Error(ctx, "error finding calendar assignment", err, customlogger.TagMethod("DeleteAssignment"))
+		return fmt.Errorf("error al buscar asignación")
+	}
+	if existing == nil {
+		return ErrCalendarAssignmentNotFound
+	}
+	if err := s.isGroupOwner(ctx, existing.GroupID, callerID); err != nil {
+		return err
+	}
+	if isCalendarDayClosed(*existing, time.Now()) {
+		return newCalendarClosedDaysError([]string{existing.Date.Format("2006-01-02")})
+	}
+	if s.db == nil {
+		if err := s.calendarDao.DeleteByID(ctx, existing.ID); err != nil {
+			return fmt.Errorf("error al borrar día de calendario")
+		}
+		return nil
+	}
+	err = s.db.Transaction(func(tx *gorm.DB) error {
+		txCalendarDao := daos.NewGroupAssignmentDao(tx)
+		if err := txCalendarDao.DeleteByID(ctx, existing.ID); err != nil {
+			return err
+		}
+		superseded := make([]int64, 0, 1)
+		if existing.SessionInstanceID != nil {
+			superseded = append(superseded, *existing.SessionInstanceID)
+		}
+		return s.deleteSupersededInstances(ctx, tx, superseded)
+	})
+	if err != nil {
+		customlogger.Error(ctx, "error deleting calendar assignment", err, customlogger.TagMethod("DeleteAssignment"))
+		return fmt.Errorf("error al borrar día de calendario")
+	}
+	return nil
+}
+
+// ClearDay vacía la fecha completa: hereda el cuerpo del viejo DeleteDay (que
+// ya borraba por (group_id, date), o sea todas las filas de la fecha), con una
+// diferencia — las instancias superadas se juntan de TODAS las asignaciones
+// del día, no solo de la primera, porque ahora puede haber N.
+func (s *calendarService) ClearDay(ctx *gin.Context, groupID, callerID int64, date time.Time) error {
 	if err := s.isGroupOwner(ctx, groupID, callerID); err != nil {
 		return err
 	}
@@ -1133,22 +1284,24 @@ func (s *calendarService) DeleteDay(ctx *gin.Context, groupID, callerID int64, d
 	}
 	err = s.db.Transaction(func(tx *gorm.DB) error {
 		txCalendarDao := daos.NewGroupAssignmentDao(tx)
-		txExisting, err := txCalendarDao.FindByGroupAndDate(ctx, groupID, date)
+		txExisting, err := txCalendarDao.FindByGroupAndRange(ctx, groupID, date, date)
 		if err != nil {
 			return err
 		}
-		if txExisting == nil {
+		if len(txExisting) == 0 {
 			return nil
 		}
-		if isCalendarDayClosed(*txExisting, time.Now()) {
+		if isCalendarDayClosed(txExisting[0], time.Now()) {
 			return newCalendarClosedDaysError([]string{date.Format("2006-01-02")})
 		}
 		if err := txCalendarDao.Delete(ctx, groupID, date); err != nil {
 			return err
 		}
-		superseded := make([]int64, 0, 1)
-		if txExisting.SessionInstanceID != nil {
-			superseded = append(superseded, *txExisting.SessionInstanceID)
+		superseded := make([]int64, 0, len(txExisting))
+		for _, row := range txExisting {
+			if row.SessionInstanceID != nil {
+				superseded = append(superseded, *row.SessionInstanceID)
+			}
 		}
 		return s.deleteSupersededInstances(ctx, tx, superseded)
 	})
@@ -1156,7 +1309,7 @@ func (s *calendarService) DeleteDay(ctx *gin.Context, groupID, callerID int64, d
 		if errors.Is(err, ErrCalendarDayClosed) {
 			return err
 		}
-		customlogger.Error(ctx, "error deleting calendar day", err, customlogger.TagMethod("DeleteDay"))
+		customlogger.Error(ctx, "error clearing calendar day", err, customlogger.TagMethod("ClearDay"))
 		return fmt.Errorf("error al borrar día de calendario")
 	}
 	return nil
@@ -1177,6 +1330,7 @@ func (s *calendarService) toCalendarDayResponse(ctx *gin.Context, d dbs.GroupAss
 func buildDayResponse(d dbs.GroupAssignment, inst *instance.SessionInstanceResponse) calendar.CalendarDayResponse {
 	resp := calendar.CalendarDayResponse{
 		ID: d.ID, GroupID: d.GroupID, Date: d.Date.Format("2006-01-02"), Kind: d.Kind,
+		Position:  d.Position,
 		OtherName: d.OtherName, CancelledReason: d.CancelledReason,
 		IsPresencial: d.IsPresencial, SourcePlanID: d.SourcePlanID, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}
@@ -1426,7 +1580,7 @@ func (s *calendarService) Stamp(ctx *gin.Context, groupID, callerID int64, req c
 				GroupID: groupID, Date: date, Kind: planDays[i].Kind, OtherName: planDays[i].OtherName,
 				IsPresencial: planDays[i].DefaultPresencial, TimeFrom: planDays[i].DefaultTimeFrom,
 				TimeTo: planDays[i].DefaultTimeTo, Location: planDays[i].DefaultLocation,
-				SourcePlanID: &req.PlanID,
+				SourcePlanID: &req.PlanID, Position: planDays[i].Position,
 			}
 			rows[j] = row
 		}
@@ -1485,24 +1639,27 @@ func (s *calendarService) Stamp(ctx *gin.Context, groupID, callerID int64, req c
 		for i := range rows {
 			rowPointers[i] = &rows[i]
 		}
-		results, err := txCalendarDao.UpsertMany(ctx, rowPointers)
-		if err != nil {
+		// El viejo UpsertMany pisaba la fila de cada fecha con ON CONFLICT
+		// (group_id, date); sin ese unique el reemplazo es explícito. Se borran
+		// las asignaciones que ya ocupaban esas fechas — exactamente las que
+		// dispararon el 409 de conflicto y que force autoriza a sobrescribir —
+		// y después se inserta el lote del plan. InsertMany completa
+		// id/created_at/updated_at sobre las mismas filas de `rows`.
+		superseded := make([]int64, 0, len(existingDays))
+		for i := range existingDays {
+			if existingDays[i].SessionInstanceID != nil {
+				superseded = append(superseded, *existingDays[i].SessionInstanceID)
+			}
+		}
+		// Un solo DELETE por el lote entero (no uno por fila): el write path
+		// tiene que seguir siendo constante en cantidad de queries, sin término
+		// lineal por fecha (D7). Sobre fechas sin contenido no afecta ninguna
+		// fila, así que se manda siempre.
+		if err := txCalendarDao.DeleteByDates(ctx, groupID, targetDates); err != nil {
 			return err
 		}
-		superseded := make([]int64, 0)
-		for i := range rows {
-			created := existingByDate[rows[i].Date.Format("2006-01-02")] == nil
-			if !created {
-				// Igual que el Upsert de fila única (ruta UPDATE): la fila del
-				// caller mantiene sus timestamps en cero.
-				results[i].CreatedAt, results[i].UpdatedAt = time.Time{}, time.Time{}
-			}
-			rows[i].ID = results[i].ID
-			rows[i].CreatedAt = results[i].CreatedAt
-			rows[i].UpdatedAt = results[i].UpdatedAt
-			if existing := existingByDate[rows[i].Date.Format("2006-01-02")]; existing != nil && existing.SessionInstanceID != nil {
-				superseded = append(superseded, *existing.SessionInstanceID)
-			}
+		if _, err := txCalendarDao.InsertMany(ctx, rowPointers); err != nil {
+			return err
 		}
 		// D6c: un solo borrado batch de las instancias superadas de todo el lote.
 		if err := s.deleteSupersededInstances(ctx, tx, superseded); err != nil {
@@ -1589,8 +1746,16 @@ func (s *calendarService) Bulk(ctx *gin.Context, groupID, callerID int64, req ca
 			return calendar.CalendarMutationResponse{}, newCalendarClosedDaysError(closed)
 		}
 		responses := make([]calendar.CalendarDayResponse, 0, len(rows))
-		for _, row := range rows {
-			if err := s.calendarDao.Upsert(ctx, row); err != nil {
+		for i, row := range rows {
+			// Reemplazo explícito en lugar del viejo upsert por
+			// (group_id, date): si la fecha ya tenía una asignación, se borra
+			// antes de insertar la nueva.
+			if existing[i] != nil {
+				if err := s.calendarDao.DeleteByID(ctx, existing[i].ID); err != nil {
+					return calendar.CalendarMutationResponse{}, err
+				}
+			}
+			if _, err := s.calendarDao.InsertMany(ctx, []*dbs.GroupAssignment{row}); err != nil {
 				return calendar.CalendarMutationResponse{}, err
 			}
 			response, err := s.toCalendarDayResponse(ctx, *row)
@@ -1699,21 +1864,22 @@ func (s *calendarService) Bulk(ctx *gin.Context, groupID, callerID int64, req ca
 		for i := range rows {
 			rowPointers[i] = &rows[i]
 		}
-		results, err := txCalendarDao.UpsertMany(ctx, rowPointers)
-		if err != nil {
+		// Mismo reemplazo explícito que el stamp: el upsert por
+		// (group_id, date) ya no existe, así que las asignaciones que ya
+		// ocupaban esas fechas se borran y el lote se inserta. InsertMany
+		// completa id/created_at/updated_at sobre las mismas filas de `rows`.
+		// Igual que el stamp: un solo DELETE por el lote (write path constante).
+		if err := txCalendarDao.DeleteByDates(ctx, groupID, dates); err != nil {
 			return err
 		}
 		superseded := make([]int64, 0, len(rows))
 		for i := range rows {
-			if existing[i] != nil {
-				results[i].CreatedAt, results[i].UpdatedAt = time.Time{}, time.Time{}
-			}
-			rows[i].ID = results[i].ID
-			rows[i].CreatedAt = results[i].CreatedAt
-			rows[i].UpdatedAt = results[i].UpdatedAt
 			if !preservada[i] && existing[i] != nil && existing[i].SessionInstanceID != nil && dayReq.Kind != string(constants.GroupCalendarDayKindCancelled) {
 				superseded = append(superseded, *existing[i].SessionInstanceID)
 			}
+		}
+		if _, err := txCalendarDao.InsertMany(ctx, rowPointers); err != nil {
+			return err
 		}
 		// D6c: un solo borrado batch de las instancias superadas de todo el lote.
 		if err := s.deleteSupersededInstances(ctx, tx, superseded); err != nil {
@@ -1879,44 +2045,19 @@ func (s *calendarService) Shift(ctx *gin.Context, groupID, callerID int64, req c
 		sameWarnings = same
 		ordered := append([]dbs.GroupAssignment(nil), affected...)
 		sort.Slice(ordered, func(i, j int) bool { return ordered[i].Date.After(ordered[j].Date) })
-		// Collision guard: re-chequear dentro de la tx que ninguna fecha destino
-		// esté ocupada por una fila que NO va a moverse en este shift (p. ej.
-		// escritura concurrente). Si lo está, rollback con 409 en vez de
-		// explotar contra idx_group_calendar_day_group_date como 500. Una única
-		// lectura batch de los destinos reemplaza el FindByGroupAndDate por fila.
-		movedDates := make(map[string]bool, len(ordered))
-		destinations := make([]time.Time, 0, len(ordered))
-		for _, a := range ordered {
-			movedDates[a.Date.Format("2006-01-02")] = true
-			destinations = append(destinations, a.Date.AddDate(0, 0, req.Days))
-		}
-		occupants, err := txCalendarDao.FindByGroupAndDates(ctx, groupID, destinations)
-		if err != nil {
-			return err
-		}
-		occupantByDate := make(map[string]*dbs.GroupAssignment, len(occupants))
-		for i := range occupants {
-			occupantByDate[occupants[i].Date.Format("2006-01-02")] = &occupants[i]
-		}
-		for _, a := range ordered {
-			newDate := a.Date.AddDate(0, 0, req.Days)
-			if occupant := occupantByDate[newDate.Format("2006-01-02")]; occupant != nil && !movedDates[occupant.Date.Format("2006-01-02")] {
-				return ErrCalendarShiftCollision
-			}
-		}
-		// Update batch: el DAO estaciona las filas y las lleva a destino en dos
-		// pasadas, así no importa el orden que elija Postgres para el unique.
+		// Ya no hay guard de "fecha destino ocupada" ni mapeo del "duplicate
+		// key" a ErrCalendarShiftCollision: las dos piezas existían solo por el
+		// unique (group_id, date), que se dropeó al permitir N asignaciones por
+		// fecha. Dos asignaciones en la misma fecha son ahora un estado
+		// legítimo, así que un destino ocupado no es un conflicto que haya que
+		// rechazar — y el error de Postgres que se interceptaba no puede
+		// ocurrir. El corrimiento va en un único UPDATE (el DAO ya no necesita
+		// las dos pasadas de estacionamiento).
 		shifts := make([]daos.GroupAssignmentShift, len(ordered))
 		for i, a := range ordered {
 			shifts[i] = daos.GroupAssignmentShift{OldDate: a.Date, NewDate: a.Date.AddDate(0, 0, req.Days)}
 		}
 		if err := txCalendarDao.UpdateDatesForShiftBatch(ctx, groupID, shifts); err != nil {
-			// Defensivo: una escritura concurrente puede chocar el unique
-			// index a pesar del guard de arriba (ventana entre el SELECT del
-			// guard y el UPDATE). Mapear a colisión, no a 500.
-			if strings.Contains(err.Error(), "duplicate key") {
-				return ErrCalendarShiftCollision
-			}
 			return err
 		}
 		return nil

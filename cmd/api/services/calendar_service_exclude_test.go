@@ -122,7 +122,7 @@ func TestStampExcludeDates_FechasExcluidasNoDisparanGuards(t *testing.T) {
 	svc := exclSvc(db)
 
 	// Conflicto: el día 2 (start+1) ya tiene contenido escrito directo por DAO.
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: day1, Kind: "rest"}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: day1, Kind: "rest"}))
 
 	// force=false con el día en conflicto excluido → no hay 409, solo se estampa el día 1.
 	resp, err := svc.Stamp(nil, group.ID, owner.ID, calendar.StampRequest{

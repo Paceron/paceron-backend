@@ -39,7 +39,7 @@ func presencialPlan2Days(t *testing.T, db *gorm.DB, ownerID int64, tag string, s
 
 // 3.4 — un día presencial cancelado superpuesto NO bloquea la escritura
 // (la query de colisiones solo mira días con kind=training).
-func TestPresencialWiring_UpsertDay_CanceladoSuperpuestoNoBloquea(t *testing.T) {
+func TestPresencialWiring_CreateAssignment_CanceladoSuperpuestoNoBloquea(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, groupA := task3OwnerGroup(t, db, "pwcx1")
 	teamB := extraOwnerTeam(t, db, owner.ID, "pwcx1-b")
@@ -47,13 +47,13 @@ func TestPresencialWiring_UpsertDay_CanceladoSuperpuestoNoBloquea(t *testing.T) 
 	session, _ := referenciaCatalogSession(t, db, owner.ID, "pwcx1")
 	date := time.Now().AddDate(0, 0, 5)
 	cancelledFrom, cancelledTo := presencialServiceTimes(9, 10)
-	require.NoError(t, daos.NewGroupAssignmentDao(db).Upsert(nil, &dbs.GroupAssignment{
+	require.NoError(t, insertAssignment(daos.NewGroupAssignmentDao(db), &dbs.GroupAssignment{
 		GroupID: groupB.ID, Date: date, Kind: "cancelled", IsPresencial: true,
 		TimeFrom: cancelledFrom, TimeTo: cancelledTo,
 	}))
 	svc := presencialWiringSvc(db, false)
 
-	resp, err := svc.UpsertDay(nil, groupA.ID, owner.ID, date, presencialRequest(9, 10, &session.ID))
+	resp, err := svc.CreateAssignment(nil, groupA.ID, owner.ID, withDate(date, presencialRequest(9, 10, &session.ID)))
 
 	require.NoError(t, err, "el día cancelado del otro equipo no debe bloquear")
 	require.NotNil(t, resp)
@@ -61,7 +61,7 @@ func TestPresencialWiring_UpsertDay_CanceladoSuperpuestoNoBloquea(t *testing.T) 
 }
 
 // 3.8 — regresión: un training async nunca dispara la detección de colisiones.
-func TestPresencialWiring_UpsertDay_AsyncNoDetectaColisiones(t *testing.T) {
+func TestPresencialWiring_CreateAssignment_AsyncNoDetectaColisiones(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, groupA := task3OwnerGroup(t, db, "pwcx2")
 	teamB := extraOwnerTeam(t, db, owner.ID, "pwcx2-b")
@@ -71,7 +71,7 @@ func TestPresencialWiring_UpsertDay_AsyncNoDetectaColisiones(t *testing.T) {
 	seedPresencialServiceDay(t, db, groupB.ID, date, 9, 10)
 	svc := presencialWiringSvc(db, false)
 
-	resp, err := svc.UpsertDay(nil, groupA.ID, owner.ID, date, asyncTrainingRequest(session.ID))
+	resp, err := svc.CreateAssignment(nil, groupA.ID, owner.ID, withDate(date, asyncTrainingRequest(session.ID)))
 
 	require.NoError(t, err, "un día no presencial nunca dispara la detección")
 	require.NotNil(t, resp)

@@ -6,6 +6,10 @@ import "simple-arq-golang/cmd/api/domains/trainingplan"
 // de un día individual. PresencialTimeFrom/PresencialTimeTo viajan como
 // "HH:MM"; TimeTo debe ser posterior a TimeFrom.
 type CalendarDayRequest struct {
+	// Date es la fecha de la asignación, "YYYY-MM-DD". Solo la lleva el POST
+	// de creación: el PUT no mueve una asignación de fecha (§8.2 del diseño de
+	// asignaciones múltiples por día) y la ignora.
+	Date               string                 `json:"date"`
 	Kind               string                 `json:"kind" binding:"required"`
 	OtherName          *string                `json:"other_name"`
 	SessionID          *int64                 `json:"session_id"`

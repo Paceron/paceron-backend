@@ -57,26 +57,36 @@ rebanadas A+B, C, D+E y F+G respectivamente).
 
 ## 2. Servicio de asignaciones por id (Tarea 3 del plan)
 
-- [ ] 2.1 Renombrar `cmd/api/daos/group_calendar_day_dao.go`→`group_assignment_dao.go` (y sus
+- [x] 2.1 Renombrar `cmd/api/daos/group_calendar_day_dao.go`→`group_assignment_dao.go` (y sus
   `_test.go`). Implementar `GetByID`, `MaxPosition`, `DeleteByID`; `GetRange` suma `ORDER BY date,
-  time_from NULLS FIRST, position`.
-- [ ] 2.2 En `cmd/api/services/calendar_service.go`: `CreateAssignment`, `UpdateAssignment`,
+  time_from NULLS FIRST, position`. **Además (ruling del controller, no estaba en el plan):**
+  `UpsertMany`→`InsertMany` sin `ON CONFLICT` y `Upsert`→`UpdateByID` (por id). El conflict target
+  `(group_id, date)` murió con el unique de la Tarea 1, así que todo `stamp`/`bulk` respondía
+  `SQLSTATE 42P10`; los call sites pasaron a borrar-y-insertar (un solo DELETE por lote, para no
+  meter un término lineal por fecha). Con el unique ya no existe colisión posible en el
+  corrimiento: se fueron la pasada de estacionamiento del `UpdateDatesForShiftBatch`, el guard de
+  destino ocupado del `Shift` y el mapeo de `duplicate key` a `ErrCalendarShiftCollision`. La
+  semántica definitiva de `bulk`/`stamp force` sigue siendo de la tarea 8.
+- [x] 2.2 En `cmd/api/services/calendar_service.go`: `CreateAssignment`, `UpdateAssignment`,
   `DeleteAssignment`, `ClearDay` (hereda el cuerpo de `DeleteDay`, que se elimina junto con
   `UpsertDay`/`upsertDayMock`). `CreateAssignment` resuelve `Position` con `MaxPosition + 1` y
   reusa `buildRow`/`instantiateSession` tal cual. `UpdateAssignment` carga la fila con `GetByID`,
   saca el `groupID` de ahí para el guard de autorización (la ruta nueva no lo lleva), y conserva
   el guard de día cerrado con la firma actual de `isCalendarDayClosed`.
-- [ ] 2.3 Escribir en `cmd/api/services/calendar_service_multi_test.go`:
+- [x] 2.3 Escribir en `cmd/api/services/calendar_service_multi_test.go`:
   `TestCreateAssignment_TresEnElMismoDia`, `TestCreateAssignment_NoPisaLasExistentes`,
   `TestUpdateAssignment_SoloLaSuya`, `TestUpdateAssignment_OtroGrupo_403`,
   `TestUpdateAssignment_IDInexistente_404`, `TestDeleteAssignment_DejaLasOtras`,
-  `TestClearDay_BorraTodas`, `TestGetRange_OrdenaSinHorarioPrimero`.
-- [ ] 2.4 Correr `go test ./cmd/api/services/ -v 2>&1 | tail -20`. Los tests nuevos de 2.3 deben
+  `TestClearDay_BorraTodas`, `TestGetRange_OrdenaSinHorarioPrimero`. Los tres de la ruling de
+  2.1 (`TestStamp_NoTira42P10`, `TestBulk_NoTira42P10`, `TestShift_NoTira42P10`) y el del orden
+  van contra la DB de test real, en `calendar_service_multi_db_test.go`: un mock de DAO no puede
+  producir un error de Postgres ni probar un `ORDER BY`.
+- [x] 2.4 Correr `go test ./cmd/api/services/ -v 2>&1 | tail -20`. Los tests nuevos de 2.3 deben
   pasar. Portar al nombre nuevo (mecánico, no de aserciones) los ~20 archivos
   `calendar_service_*_test.go` que llamaban a `UpsertDay`/`DeleteDay`. **Gate de esta tarea: los
   tests nuevos pasan y el paquete `services` compila** — el resto de `go test ./...` puede seguir
   en rojo hasta la Tarea 3 de abajo (ver regla de verde del encabezado).
-- [ ] 2.5 Commit: `feat(calendar): address assignments by id instead of by date`.
+- [x] 2.5 Commit: `feat(calendar): address assignments by id instead of by date`.
 
 ## 3. Rutas, DTOs y controller — gate de verde A+B (Tarea 4 del plan)
 

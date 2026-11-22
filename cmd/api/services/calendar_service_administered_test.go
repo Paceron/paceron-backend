@@ -45,8 +45,8 @@ func TestCalendarService_AdministeredCalendar_SameTeamCollisionMarksBothDays(t *
 	svc, calDao, owner, _, _, gA, gB, _ := setupAdministeredCalendar(t)
 
 	date := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gA.ID, date, 9, 0, 10, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gB.ID, date, 9, 30, 11, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gA.ID, date, 9, 0, 10, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gB.ID, date, 9, 30, 11, 0)))
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, date, date)
 
@@ -74,8 +74,8 @@ func TestCalendarService_AdministeredCalendar_CrossTeamCollision(t *testing.T) {
 	svc, calDao, owner, _, _, gA, _, gC := setupAdministeredCalendar(t)
 
 	date := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gA.ID, date, 9, 0, 10, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gC.ID, date, 9, 30, 11, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gA.ID, date, 9, 0, 10, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gC.ID, date, 9, 30, 11, 0)))
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, date, date)
 
@@ -94,9 +94,9 @@ func TestCalendarService_AdministeredCalendar_CrossWinsOverSame(t *testing.T) {
 	svc, calDao, owner, _, _, gA, gB, gC := setupAdministeredCalendar(t)
 
 	date := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gA.ID, date, 9, 0, 10, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gB.ID, date, 9, 30, 11, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gC.ID, date, 9, 15, 10, 30)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gA.ID, date, 9, 0, 10, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gB.ID, date, 9, 30, 11, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gC.ID, date, 9, 15, 10, 30)))
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, date, date)
 
@@ -122,8 +122,8 @@ func TestCalendarService_AdministeredCalendar_LegacyCollisionDetected(t *testing
 	toA := time.Date(2026, 10, 5, 9, 0, 0, 0, time.UTC)
 	fromC := time.Date(2026, 10, 5, 8, 30, 0, 0, time.UTC)
 	toC := time.Date(2026, 10, 5, 9, 30, 0, 0, time.UTC)
-	require.NoError(t, calDao.Upsert(nil, &dbs.GroupAssignment{GroupID: gA.ID, Date: date, Kind: "training", IsPresencial: true, TimeFrom: &fromA, TimeTo: &toA}))
-	require.NoError(t, calDao.Upsert(nil, &dbs.GroupAssignment{GroupID: gC.ID, Date: date, Kind: "training", IsPresencial: true, TimeFrom: &fromC, TimeTo: &toC}))
+	require.NoError(t, insertAssignment(calDao, &dbs.GroupAssignment{GroupID: gA.ID, Date: date, Kind: "training", IsPresencial: true, TimeFrom: &fromA, TimeTo: &toA}))
+	require.NoError(t, insertAssignment(calDao, &dbs.GroupAssignment{GroupID: gC.ID, Date: date, Kind: "training", IsPresencial: true, TimeFrom: &fromC, TimeTo: &toC}))
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, date, date)
 
@@ -141,9 +141,9 @@ func TestCalendarService_AdministeredCalendar_IsolatedDayNoCollision(t *testing.
 
 	date := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)
 	// gA y gB superpuestos entre sí; gC presencial pero sin superponer.
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gA.ID, date, 9, 0, 10, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gB.ID, date, 9, 30, 11, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gC.ID, date, 15, 0, 16, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gA.ID, date, 9, 0, 10, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gB.ID, date, 9, 30, 11, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gC.ID, date, 15, 0, 16, 0)))
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, date, date)
 
@@ -165,10 +165,10 @@ func TestCalendarService_AdministeredCalendar_CancelledDayNoCollision(t *testing
 
 	date := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)
 	// gA training presencial; gC cancelled presencial superpuesto.
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gA.ID, date, 9, 0, 10, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gA.ID, date, 9, 0, 10, 0)))
 	fromC := time.Date(2026, 10, 5, 9, 30, 0, 0, time.UTC)
 	toC := time.Date(2026, 10, 5, 11, 0, 0, 0, time.UTC)
-	require.NoError(t, calDao.Upsert(nil, &dbs.GroupAssignment{GroupID: gC.ID, Date: date, Kind: "cancelled", IsPresencial: true, TimeFrom: &fromC, TimeTo: &toC, CancelledReason: strPtr("lluvia")}))
+	require.NoError(t, insertAssignment(calDao, &dbs.GroupAssignment{GroupID: gC.ID, Date: date, Kind: "cancelled", IsPresencial: true, TimeFrom: &fromC, TimeTo: &toC, CancelledReason: strPtr("lluvia")}))
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, date, date)
 
@@ -185,8 +185,8 @@ func TestCalendarService_AdministeredCalendar_RangeFilter(t *testing.T) {
 
 	inRange := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)
 	outOfRange := time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC)
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gA.ID, inRange, 9, 0, 10, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gC.ID, outOfRange, 9, 0, 10, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gA.ID, inRange, 9, 0, 10, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gC.ID, outOfRange, 9, 0, 10, 0)))
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, inRange, inRange)
 

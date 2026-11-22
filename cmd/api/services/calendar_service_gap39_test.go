@@ -20,7 +20,7 @@ func TestGap39_AsyncTodayAllowsAllCalendarWrites(t *testing.T) {
 	today := calendarTestDate(0)
 	todayStr := today.Format("2006-01-02")
 
-	day, err := svc.UpsertDay(nil, group.ID, owner.ID, today, calendar.CalendarDayRequest{Kind: "training", SessionID: &session.ID})
+	day, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(today, calendar.CalendarDayRequest{Kind: "training", SessionID: &session.ID}))
 	require.NoError(t, err)
 	require.NotNil(t, day)
 	assert.Equal(t, "training", day.Kind)
@@ -30,7 +30,7 @@ func TestGap39_AsyncTodayAllowsAllCalendarWrites(t *testing.T) {
 	require.NotNil(t, stored)
 	require.NotNil(t, stored.SessionInstanceID)
 
-	require.NoError(t, svc.DeleteDay(nil, group.ID, owner.ID, today))
+	require.NoError(t, svc.ClearDay(nil, group.ID, owner.ID, today))
 	stored, err = calendarDao.FindByGroupAndDate(nil, group.ID, today)
 	require.NoError(t, err)
 	assert.Nil(t, stored)
@@ -67,7 +67,7 @@ func TestGap39_PresencialTodayStartedStillWritable(t *testing.T) {
 	svc := presencialWiringSvc(db, false)
 	today := calendarTestDate(0)
 
-	_, err := svc.UpsertDay(nil, group.ID, owner.ID, today, presencialRequest(0, 1, &session.ID))
+	_, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(today, presencialRequest(0, 1, &session.ID)))
 
 	require.NoError(t, err, "el día argentino de hoy permanece escribible aunque la presencial ya haya empezado")
 	stored, findErr := daos.NewGroupAssignmentDao(db).FindByGroupAndDate(nil, group.ID, today)

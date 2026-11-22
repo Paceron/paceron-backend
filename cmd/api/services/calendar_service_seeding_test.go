@@ -121,7 +121,7 @@ func TestSeeding_PresencialDeHoyYaEmpezadaSePuedeEditarHastaMedianoche(t *testin
 	svc := presencialWiringSvc(db, false)
 
 	today := calendarTestDate(0)
-	_, err := svc.UpsertDay(nil, group.ID, owner.ID, today, presencialRequest(0, 1, &session.ID))
+	_, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(today, presencialRequest(0, 1, &session.ID)))
 
 	require.NoError(t, err, "una sesión de hoy se puede editar hasta medianoche argentina")
 }

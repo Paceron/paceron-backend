@@ -128,7 +128,8 @@ func TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts(t *testing.T
 	isPresencial := true
 	sessionID := s.ids.sessions["full_interval"]
 	location := trainingplan.Location{Lat: -31.4201, Lng: -64.1888, Label: strPtr("Parque del equipo")}
-	updated, err := calendarService.UpsertDay(nil, s.ids.groups["group_a_secondary"], s.ids.users["trainer_1"], secondaryDay, calendar.CalendarDayRequest{
+	updated, err := calendarService.CreateAssignment(nil, s.ids.groups["group_a_secondary"], s.ids.users["trainer_1"], calendar.CalendarDayRequest{
+		Date: secondaryDay.Format("2006-01-02"),
 		Kind: string(constants.GroupCalendarDayKindTraining), SessionID: &sessionID, IsPresencial: &isPresencial,
 		PresencialTimeFrom: &from, PresencialTimeTo: &to, PresencialLocation: &location,
 	})
@@ -137,7 +138,8 @@ func TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts(t *testing.T
 	assert.Equal(t, s.ids.groups["group_a_main"], updated.SameTeamWarnings[0].GroupID)
 
 	crossDay := fullCalendarDate(s.now.AddDate(0, 0, 1))
-	_, err = calendarService.UpsertDay(nil, s.ids.groups["group_f"], s.ids.users["trainer_1"], crossDay, calendar.CalendarDayRequest{
+	_, err = calendarService.CreateAssignment(nil, s.ids.groups["group_f"], s.ids.users["trainer_1"], calendar.CalendarDayRequest{
+		Date: crossDay.Format("2006-01-02"),
 		Kind: string(constants.GroupCalendarDayKindTraining), SessionID: &sessionID, IsPresencial: &isPresencial,
 		PresencialTimeFrom: &from, PresencialTimeTo: &to, PresencialLocation: &location,
 	})

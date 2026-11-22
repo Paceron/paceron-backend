@@ -17,7 +17,7 @@ import (
 )
 
 // Asignar con sesión de catálogo soft-borrada → 422 y la tx no deja instancias.
-func TestCobertura_UpsertDaySesionCatalogoSoftDeletada(t *testing.T) {
+func TestCobertura_CreateAssignmentSesionCatalogoSoftDeletada(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "cobsoft")
 	session, _ := referenciaCatalogSession(t, db, owner.ID, "cobsoft")
@@ -25,7 +25,7 @@ func TestCobertura_UpsertDaySesionCatalogoSoftDeletada(t *testing.T) {
 	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 	date := time.Now().AddDate(0, 0, 3)
 
-	_, err := svc.UpsertDay(nil, group.ID, owner.ID, date, calendar.CalendarDayRequest{Kind: "training", SessionID: &session.ID})
+	_, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(date, calendar.CalendarDayRequest{Kind: "training", SessionID: &session.ID}))
 
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrCalendarSessionNotFound)
@@ -36,7 +36,7 @@ func TestCobertura_UpsertDaySesionCatalogoSoftDeletada(t *testing.T) {
 
 // Link de session_exercises cuyo ejercicio ya no existe (borrado en la tabla):
 // instantiateSession corta con ErrSessionExerciseNotFound y la tx hace rollback.
-func TestCobertura_UpsertDayLinkEjercicioInexistente(t *testing.T) {
+func TestCobertura_CreateAssignmentLinkEjercicioInexistente(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "coblink")
 	session, exercise := referenciaCatalogSession(t, db, owner.ID, "coblink")
@@ -44,7 +44,7 @@ func TestCobertura_UpsertDayLinkEjercicioInexistente(t *testing.T) {
 	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 	date := time.Now().AddDate(0, 0, 3)
 
-	_, err := svc.UpsertDay(nil, group.ID, owner.ID, date, calendar.CalendarDayRequest{Kind: "training", SessionID: &session.ID})
+	_, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(date, calendar.CalendarDayRequest{Kind: "training", SessionID: &session.ID}))
 
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrSessionExerciseNotFound)
@@ -91,9 +91,9 @@ func TestCobertura_NextSessionBannerInstanciaHuerfanaYGrupoSinNombre(t *testing.
 	future := time.Now().AddDate(0, 0, 4)
 	missing := int64(987654321)
 	calendarDao := daos.NewGroupAssignmentDao(db)
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: future, Kind: "training", SessionInstanceID: &missing}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: future, Kind: "training", SessionInstanceID: &missing}))
 	cancelledDate := future.AddDate(0, 0, 1)
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: cancelledDate, Kind: "cancelled", SessionInstanceID: &missing}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: cancelledDate, Kind: "cancelled", SessionInstanceID: &missing}))
 	svc := NewCalendarService(calendarDao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
 	resp, err := svc.NextSession(nil, owner.ID)
@@ -121,7 +121,7 @@ func TestCobertura_GetRangeInstanciaHuerfanaRompe(t *testing.T) {
 	future := time.Now().AddDate(0, 0, 4)
 	missing := int64(987654321)
 	calendarDao := daos.NewGroupAssignmentDao(db)
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: future, Kind: "training", SessionInstanceID: &missing}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: future, Kind: "training", SessionInstanceID: &missing}))
 	svc := NewCalendarService(calendarDao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
 	_, err := svc.GetRange(nil, group.ID, owner.ID, future, future)
@@ -189,12 +189,12 @@ func TestCobertura_Mock_StampDiasFueraDeOrdenYErrorAlValidarConflictos(t *testin
 	assert.Contains(t, err.Error(), "error al validar conflictos")
 }
 
-func TestCobertura_Mock_UpsertDayUpsertRompe(t *testing.T) {
+func TestCobertura_Mock_CreateAssignmentUpsertRompe(t *testing.T) {
 	groupDao, teamDao := task5BaseAuthDaos()
-	calDao := &mockGroupCalendarDao{upsertFn: func(ctx *gin.Context, day *dbs.GroupAssignment) error { return errors.New("boom") }}
+	calDao := &mockGroupCalendarDao{writeFn: func(ctx *gin.Context, day *dbs.GroupAssignment) error { return errors.New("boom") }}
 	svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 
-	_, err := svc.UpsertDay(nil, 1, 7, time.Now().AddDate(0, 0, 3), calendar.CalendarDayRequest{Kind: "rest"})
+	_, err := svc.CreateAssignment(nil, 1, 7, withDate(time.Now().AddDate(0, 0, 3), calendar.CalendarDayRequest{Kind: "rest"}))
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "error al guardar día")
@@ -202,7 +202,7 @@ func TestCobertura_Mock_UpsertDayUpsertRompe(t *testing.T) {
 
 // DeleteDay mock sobre un día abierto borra y devuelve nil; si el dao de
 // borrado rompe, el error queda envuelto en vez de propagarse crudo.
-func TestCobertura_Mock_DeleteDayCaminoExitosoYError(t *testing.T) {
+func TestCobertura_Mock_ClearDayCaminoExitosoYError(t *testing.T) {
 	groupDao, teamDao := task5BaseAuthDaos()
 	deleted := false
 	future := time.Now().AddDate(0, 0, 3)
@@ -214,7 +214,7 @@ func TestCobertura_Mock_DeleteDayCaminoExitosoYError(t *testing.T) {
 	}
 	svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 
-	err := svc.DeleteDay(nil, 1, 7, future)
+	err := svc.ClearDay(nil, 1, 7, future)
 	require.NoError(t, err)
 	assert.True(t, deleted)
 
@@ -226,7 +226,7 @@ func TestCobertura_Mock_DeleteDayCaminoExitosoYError(t *testing.T) {
 	}
 	errorSvc := NewCalendarService(errDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 
-	err = errorSvc.DeleteDay(nil, 1, 7, future)
+	err = errorSvc.ClearDay(nil, 1, 7, future)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "error al borrar día")
 }
@@ -249,7 +249,7 @@ func TestCobertura_Mock_BulkEscritura(t *testing.T) {
 			}
 			return nil, nil
 		},
-		upsertFn: func(ctx *gin.Context, day *dbs.GroupAssignment) error {
+		writeFn: func(ctx *gin.Context, day *dbs.GroupAssignment) error {
 			savedInstanceID = day.SessionInstanceID
 			upsertCalls++
 			return nil
@@ -290,7 +290,7 @@ func TestCobertura_Mock_BulkEscritura(t *testing.T) {
 
 	t.Run("upsert de la escritura rompe y propaga el error", func(t *testing.T) {
 		upsertCalls = 0
-		errDao := &mockGroupCalendarDao{upsertFn: func(ctx *gin.Context, day *dbs.GroupAssignment) error { return errors.New("boom") }}
+		errDao := &mockGroupCalendarDao{writeFn: func(ctx *gin.Context, day *dbs.GroupAssignment) error { return errors.New("boom") }}
 		svc := NewCalendarService(errDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 		_, err := svc.Bulk(nil, 1, 7, calendar.BulkRequest{Dates: []string{d1.Format("2006-01-02")}, Kind: "rest"})
 		require.Error(t, err)
@@ -323,8 +323,8 @@ func TestCobertura_StampConflictoListaTodasLasFechas(t *testing.T) {
 	start := time.Now().AddDate(0, 0, 3)
 	d1, d2 := start, start.AddDate(0, 0, 1)
 	calendarDao := daos.NewGroupAssignmentDao(db)
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "rest"}))
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d2, Kind: "other", OtherName: calStrPtr("taller")}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "rest"}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: d2, Kind: "other", OtherName: calStrPtr("taller")}))
 	svc := exclSvc(db)
 
 	_, err := svc.Stamp(nil, group.ID, owner.ID, calendar.StampRequest{PlanID: plan.ID, StartDate: d1.Format("2006-01-02")})
@@ -348,7 +348,7 @@ func TestCobertura_StampConflictMezclaCerradoGana(t *testing.T) {
 	d2 := calendarTestDate(0)
 	calendarDao := daos.NewGroupAssignmentDao(db)
 	// Day 1 ayer (cerrado) + day 2 hoy async (conflicto, pero abierto).
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d2, Kind: "rest"}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: d2, Kind: "rest"}))
 	svc := exclSvc(db)
 	startStr := d1.Format("2006-01-02")
 

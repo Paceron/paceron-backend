@@ -22,16 +22,31 @@ func nthFail(op string, n int) func(string) bool {
 	}
 }
 
-func TestGroupCalendarDayDao_DBFail_UpsertSelectError(t *testing.T) {
+// UpdateByID lee la fila antes de reescribirla (de esa lectura sale la
+// limpieza presencial Gap-26): si ese SELECT falla, el error se envuelve.
+func TestGroupAssignmentDao_DBFail_UpdateByIDSelectError(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	failing := testutils.FailingDB(t, db, nthFail("select", 1))
 	dao := NewGroupAssignmentDao(failing)
 	d1 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 
-	err := dao.Upsert(nil, &dbs.GroupAssignment{GroupID: 1, Date: d1, Kind: "rest"})
+	err := dao.UpdateByID(nil, &dbs.GroupAssignment{ID: 1, GroupID: 1, Date: d1, Kind: "rest"})
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "error finding calendar day")
+	assert.Contains(t, err.Error(), "error finding assignment")
+}
+
+// Y el INSERT del lote envuelve su propio error.
+func TestGroupAssignmentDao_DBFail_InsertManyError(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	failing := testutils.FailingDB(t, db, nthFail("insert", 1))
+	dao := NewGroupAssignmentDao(failing)
+	d1 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+
+	err := insertAssignment(dao, &dbs.GroupAssignment{GroupID: 1, Date: d1, Kind: "rest"})
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "error inserting assignments batch")
 }
 
 func TestGroupCalendarDayDao_DBFail_FindByGroupAndDateError(t *testing.T) {
@@ -163,18 +178,19 @@ func TestGroupCalendarDayDao_DBFail_FindNextPresencialForGroups(t *testing.T) {
 	assert.Contains(t, err.Error(), "error finding next presencial day")
 }
 
-// Upsert: SELECT encontró la fila existente y el UPDATE falla (fail "update").
-func TestGroupCalendarDayDao_DBFail_UpsertUpdateError(t *testing.T) {
+// UpdateByID: el SELECT encontró la fila y el UPDATE falla (fail "update").
+func TestGroupAssignmentDao_DBFail_UpdateByIDUpdateError(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	group := setupCalendarGroup(t, db, "10")
 	dao := NewGroupAssignmentDao(db)
 	d1 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "rest"}))
+	rows, err := dao.InsertMany(nil, []*dbs.GroupAssignment{{GroupID: group.ID, Date: d1, Kind: "rest"}})
+	require.NoError(t, err)
 
 	failing := testutils.FailingDB(t, db, nthFail("update", 1))
 	dao = NewGroupAssignmentDao(failing)
-	err := dao.Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "training"})
+	err = dao.UpdateByID(nil, &dbs.GroupAssignment{ID: rows[0].ID, GroupID: group.ID, Date: d1, Kind: "training"})
 
-	// La rama update del Upsert tampoco envuelve su error.
+	// La escritura del UPDATE no envuelve su error.
 	require.EqualError(t, err, "error de base de datos inyectado por testutils.FailingDB")
 }

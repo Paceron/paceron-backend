@@ -44,7 +44,7 @@ func newDashboardFixture(t *testing.T, db *gorm.DB, tag string) *dashboardFixtur
 
 	sessionDate := time.Date(2026, 9, 15, 0, 0, 0, 0, time.UTC)
 	sessionInst := testSessionInstance(db, "sesion-dash-"+tag)
-	require.NoError(t, NewGroupAssignmentDao(db).Upsert(nil, &dbs.GroupAssignment{
+	require.NoError(t, insertAssignment(NewGroupAssignmentDao(db), &dbs.GroupAssignment{
 		GroupID: group.ID, Date: sessionDate, Kind: "training", SessionInstanceID: &sessionInst,
 	}))
 

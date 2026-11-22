@@ -177,7 +177,11 @@ func (cc *calendarController) PutDay(c *gin.Context) {
 		return
 	}
 	callerID, _ := utils.GetAuthUserID(c)
-	resp, err := cc.calendarService.UpsertDay(c, groupID, callerID, date, req)
+	// La fecha viaja en el request: es un campo de la asignación, no la clave
+	// del recurso (§8.2). Las rutas definitivas (POST de creación y PUT por
+	// assignmentId) son de la Tarea 4; acá solo se cablea el servicio nuevo.
+	req.Date = date.Format("2006-01-02")
+	resp, err := cc.calendarService.CreateAssignment(c, groupID, callerID, req)
 	if err != nil {
 		respondCalendarError(c, err)
 		return
@@ -207,7 +211,7 @@ func (cc *calendarController) DeleteDay(c *gin.Context) {
 		return
 	}
 	callerID, _ := utils.GetAuthUserID(c)
-	if err := cc.calendarService.DeleteDay(c, groupID, callerID, date); err != nil {
+	if err := cc.calendarService.ClearDay(c, groupID, callerID, date); err != nil {
 		respondCalendarError(c, err)
 		return
 	}

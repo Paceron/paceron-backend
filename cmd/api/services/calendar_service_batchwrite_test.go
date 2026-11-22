@@ -141,10 +141,12 @@ func TestCalendarService_Stamp_BatchWriteQueriesConstantes(t *testing.T) {
 	// guard de todas las fechas es una única SELECT IN dentro de la tx,
 	// evaluada en memoria con el mismo orden/mensajes que el loop por fecha.
 	//
-	// 14 fijo: 1 auth (grupo+owner) + 1 plan + 1 planDays + 1 savepoint +
+	// 15 fijo: 1 auth (grupo+owner) + 1 plan + 1 planDays + 1 savepoint +
 	// 1 lecturas de guard batch + 3 catálogo + 3 inserts instancias +
-	// 1 UpsertMany + 2 detalle post-commit + 1 commit.
-	assert.Equal(t, 14, dayQueries, "stamp 4 días: sin lectura guard +1/día")
+	// 1 DELETE del lote + 1 InsertMany + 2 detalle post-commit + 1 commit.
+	// El DELETE reemplazó al ON CONFLICT del viejo UpsertMany y es uno solo
+	// para todo el lote, así que el write path sigue sin término por fecha.
+	assert.Equal(t, 15, dayQueries, "stamp 4 días: sin lectura guard +1/día")
 	assert.Equal(t, dayQueries, counter, "stamp de 30 días = exactamente el mismo write path (sin término lineal)")
 
 	// Contenido batch correcto: cada día tiene su propia instancia con links.
@@ -204,8 +206,11 @@ func TestCalendarService_Bulk_BatchWriteQueriesConstantes(t *testing.T) {
 	require.Len(t, resp.Days, 10)
 	t.Logf("bulk 10 días: %d queries", counter)
 	assert.Equal(t, dayQueries, counter, "bulk de 10 días = mismo write path constante (sin término lineal por fecha)")
-	// 4 fijo (el commit del pool de conteo se incrementa aparte): 1 auth
-	// (grupo+owner) + 1 savepoint + 1 lectura de guard batch + 1 UpsertMany;
-	// días rest sin instancia → el detalle post-commit no agrega.
-	assert.Equal(t, 4, dayQueries, "bulk 3 días: 1 auth + savepoint + guard batch + UpsertMany")
+	// 5 fijo (el commit del pool de conteo se incrementa aparte): 1 auth
+	// (grupo+owner) + 1 savepoint + 1 lectura de guard batch + 1 DELETE del
+	// lote + 1 InsertMany; días rest sin instancia → el detalle post-commit no
+	// agrega. El DELETE reemplazó al ON CONFLICT del viejo UpsertMany y se
+	// manda siempre (sobre fechas vacías no afecta filas), justamente para que
+	// el write path no tenga un término lineal por fecha.
+	assert.Equal(t, 5, dayQueries, "bulk 3 días: 1 auth + savepoint + guard batch + DELETE + InsertMany")
 }

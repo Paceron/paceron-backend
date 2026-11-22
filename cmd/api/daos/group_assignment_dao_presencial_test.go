@@ -218,7 +218,7 @@ func TestGroupCalendarDayDao_Upsert_ReasignacionReseteaEstado(t *testing.T) {
 		Kind:              day.Kind,
 		SessionInstanceID: &newInst,
 	}
-	require.NoError(t, dao.Upsert(nil, reassigned))
+	require.NoError(t, insertAssignment(dao, reassigned))
 
 	found, findErr := dao.FindBySessionInstanceID(nil, newInst)
 	require.NoError(t, findErr)
@@ -242,7 +242,7 @@ func TestGroupCalendarDayDao_Upsert_MismaInstanciaConservaEstado(t *testing.T) {
 		SessionInstanceID: day.SessionInstanceID,
 		IsPresencial:      true,
 	}
-	require.NoError(t, dao.Upsert(nil, edited))
+	require.NoError(t, insertAssignment(dao, edited))
 
 	found, findErr := dao.FindBySessionInstanceID(nil, *day.SessionInstanceID)
 	require.NoError(t, findErr)
@@ -251,7 +251,7 @@ func TestGroupCalendarDayDao_Upsert_MismaInstanciaConservaEstado(t *testing.T) {
 }
 
 // D5: apagar is_presencial limpia opened/closed — "no presencial = sin estado".
-func TestGroupCalendarDayDao_Upsert_ApagaPresencialLimpiaEstado(t *testing.T) {
+func TestGroupAssignmentDao_UpdateByID_ApagaPresencialLimpiaEstadoFila(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	dao := NewGroupAssignmentDao(db)
 	_, day := presencialDaySeed(t, db, "fbu3", true)
@@ -263,13 +263,14 @@ func TestGroupCalendarDayDao_Upsert_ApagaPresencialLimpiaEstado(t *testing.T) {
 	require.NoError(t, err)
 
 	off := &dbs.GroupAssignment{
+		ID:                day.ID,
 		GroupID:           day.GroupID,
 		Date:              day.Date,
 		Kind:              day.Kind,
 		SessionInstanceID: day.SessionInstanceID,
 		IsPresencial:      false,
 	}
-	require.NoError(t, dao.Upsert(nil, off))
+	require.NoError(t, dao.UpdateByID(nil, off))
 
 	found, findErr := dao.FindBySessionInstanceID(nil, *day.SessionInstanceID)
 	require.NoError(t, findErr)
@@ -281,7 +282,7 @@ func TestGroupCalendarDayDao_Upsert_ApagaPresencialLimpiaEstado(t *testing.T) {
 
 // D5: re-activar presencial sobre un día cuyo estado ya se limpia arranca sin
 // apertura/cierre (nueva apertura obligatoria).
-func TestGroupCalendarDayDao_Upsert_ReactivarPresencial_ArrancaSinEstado(t *testing.T) {
+func TestGroupAssignmentDao_UpdateByID_ReactivarPresencialArrancaSinEstado(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	dao := NewGroupAssignmentDao(db)
 	_, day := presencialDaySeed(t, db, "fbu4", true)
@@ -289,10 +290,10 @@ func TestGroupCalendarDayDao_Upsert_ReactivarPresencial_ArrancaSinEstado(t *test
 	_, _, err := dao.SetPresencialOpenedAt(nil, day.ID, opened)
 	require.NoError(t, err)
 
-	off := &dbs.GroupAssignment{GroupID: day.GroupID, Date: day.Date, Kind: day.Kind, SessionInstanceID: day.SessionInstanceID}
-	require.NoError(t, dao.Upsert(nil, off))
-	on := &dbs.GroupAssignment{GroupID: day.GroupID, Date: day.Date, Kind: day.Kind, SessionInstanceID: day.SessionInstanceID, IsPresencial: true}
-	require.NoError(t, dao.Upsert(nil, on))
+	off := &dbs.GroupAssignment{ID: day.ID, GroupID: day.GroupID, Date: day.Date, Kind: day.Kind, SessionInstanceID: day.SessionInstanceID}
+	require.NoError(t, dao.UpdateByID(nil, off))
+	on := &dbs.GroupAssignment{ID: day.ID, GroupID: day.GroupID, Date: day.Date, Kind: day.Kind, SessionInstanceID: day.SessionInstanceID, IsPresencial: true}
+	require.NoError(t, dao.UpdateByID(nil, on))
 
 	found, findErr := dao.FindBySessionInstanceID(nil, *day.SessionInstanceID)
 	require.NoError(t, findErr)
@@ -308,7 +309,7 @@ func TestGroupCalendarDayDao_SessionInstanceIDIndexExists(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 
 	var n int64
-	err := db.Raw(`SELECT count(*) FROM pg_indexes WHERE tablename = 'group_assignments' AND indexname = 'idx_group_calendar_days_session_instance_id'`).Scan(&n).Error
+	err := db.Raw(`SELECT count(*) FROM pg_indexes WHERE tablename = 'group_assignments' AND indexname = 'idx_group_assignments_session_instance_id'`).Scan(&n).Error
 
 	require.NoError(t, err)
 	assert.EqualValues(t, 1, n)

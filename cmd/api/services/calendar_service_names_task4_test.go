@@ -92,7 +92,7 @@ func TestCalendarService_MemberCalendar_GroupTeamSingleQuery(t *testing.T) {
 	team, group := task4TeamGroup(t, db, owner, "Equipo member task4", "Grupo member task4")
 	require.NoError(t, db.Create(&dbs.GroupUser{GroupID: group.ID, UserID: runner.ID, DateStart: time.Now()}).Error)
 	date := time.Now().AddDate(0, 0, 3)
-	require.NoError(t, daos.NewGroupAssignmentDao(db).Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: date, Kind: "training"}))
+	require.NoError(t, insertAssignment(daos.NewGroupAssignmentDao(db), &dbs.GroupAssignment{GroupID: group.ID, Date: date, Kind: "training"}))
 
 	counter := 0
 	cdb := countingDB(t, db, &counter)
@@ -118,7 +118,7 @@ func TestCalendarService_MemberCalendar_SoftDeletedGroupKeepsDayWithoutNames(t *
 	_, group := task4TeamGroup(t, db, owner, "Equipo member del task4", "Grupo member del task4")
 	require.NoError(t, db.Create(&dbs.GroupUser{GroupID: group.ID, UserID: runner.ID, DateStart: time.Now()}).Error)
 	date := time.Now().AddDate(0, 0, 3)
-	require.NoError(t, daos.NewGroupAssignmentDao(db).Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: date, Kind: "training"}))
+	require.NoError(t, insertAssignment(daos.NewGroupAssignmentDao(db), &dbs.GroupAssignment{GroupID: group.ID, Date: date, Kind: "training"}))
 	task4SoftDeleteGroup(t, db, group.ID)
 
 	counter := 0
@@ -142,7 +142,7 @@ func TestCalendarService_AdministeredCalendar_GroupTeamSingleQuery(t *testing.T)
 	owner := task4User(t, db, "task4-admin-owner@test.com", "56000108")
 	team, group := task4TeamGroup(t, db, owner, "Equipo admin task4", "Grupo admin task4")
 	date := time.Now().AddDate(0, 0, 3)
-	require.NoError(t, daos.NewGroupAssignmentDao(db).Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: date, Kind: "training"}))
+	require.NoError(t, insertAssignment(daos.NewGroupAssignmentDao(db), &dbs.GroupAssignment{GroupID: group.ID, Date: date, Kind: "training"}))
 
 	counter := 0
 	cdb := countingDB(t, db, &counter)
@@ -164,7 +164,7 @@ func TestCalendarService_AdministeredCalendar_SoftDeletedGroupExcluded(t *testin
 	owner := task4User(t, db, "task4-admin-del-owner@test.com", "56000109")
 	_, group := task4TeamGroup(t, db, owner, "Equipo admin del task4", "Grupo admin del task4")
 	date := time.Now().AddDate(0, 0, 3)
-	require.NoError(t, daos.NewGroupAssignmentDao(db).Upsert(nil, &dbs.GroupAssignment{GroupID: group.ID, Date: date, Kind: "training"}))
+	require.NoError(t, insertAssignment(daos.NewGroupAssignmentDao(db), &dbs.GroupAssignment{GroupID: group.ID, Date: date, Kind: "training"}))
 	task4SoftDeleteGroup(t, db, group.ID)
 
 	counter := 0

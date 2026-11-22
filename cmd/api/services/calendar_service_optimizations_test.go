@@ -102,7 +102,7 @@ func TestCalendarService_NextPresencialSession_ResolvesOnlySelectedTeam(t *testi
 }
 
 // 1.4: UpsertDay lee el día una sola vez, dentro de la transacción.
-func TestCalendarService_UpsertDay_SingleReadInTransaction(t *testing.T) {
+func TestCalendarService_CreateAssignment_SingleReadInTransaction(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner := &dbs.User{Name: "Opt", Surname: "Owner", Email: "opt-upsert-owner@test.com", DNI: "57000101", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
 	require.NoError(t, db.Create(owner).Error)
@@ -119,21 +119,23 @@ func TestCalendarService_UpsertDay_SingleReadInTransaction(t *testing.T) {
 		daos.NewGroupUserDao(cdb), nil, nil, nil, nil, cdb,
 	)
 
-	resp, err := svc.UpsertDay(nil, group.ID, owner.ID, date, calendar.CalendarDayRequest{Kind: "rest"})
+	resp, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(date, calendar.CalendarDayRequest{Kind: "rest"}))
 
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	assert.Equal(t, date.Format("2006-01-02"), resp.Date)
-	// 1 auth (grupo+owner en una query) + 1 FindByGroupAndDate en tx + 1 select
-	// + 1 write del Upsert + 1 commit. Antes había una query extra de auth.
-	assert.Equal(t, 5, counter, "una sola lectura del día, dentro de la transacción")
+	// 1 auth (grupo+owner en una query) + 1 savepoint + 1 MaxPosition del día
+	// + 1 INSERT. Crear ya no lee la fila existente del día (no hay "la fila
+	// del día": se agrega una), así que la única lectura dentro de la
+	// transacción es la de position.
+	assert.Equal(t, 4, counter, "una sola lectura dentro de la transacción")
 
 	counter = 0
-	resp, err = svc.UpsertDay(nil, group.ID, owner.ID, date, calendar.CalendarDayRequest{Kind: "rest"})
+	resp, err = svc.CreateAssignment(nil, group.ID, owner.ID, withDate(date, calendar.CalendarDayRequest{Kind: "rest"}))
 
 	require.NoError(t, err)
 	require.NotNil(t, resp)
-	assert.Equal(t, 5, counter, "el update tampoco relectura fuera de la tx")
+	assert.Equal(t, 4, counter, "la segunda creación en el mismo día no agrega lecturas")
 }
 
 // 1.2: GetRange autoriza con una query al owner (2→1) y dos al miembro (3→2),
@@ -157,7 +159,7 @@ func TestCalendarService_GetRange_AuthQueryCount(t *testing.T) {
 	}))
 	date := time.Now().AddDate(0, 0, 30)
 	instID := inst.ID
-	require.NoError(t, daos.NewGroupAssignmentDao(db).Upsert(nil, &dbs.GroupAssignment{
+	require.NoError(t, insertAssignment(daos.NewGroupAssignmentDao(db), &dbs.GroupAssignment{
 		GroupID: group.ID, Date: date, Kind: "training", SessionInstanceID: &instID,
 	}))
 
@@ -210,7 +212,7 @@ func TestCalendarService_FindPresencialCollisions_QueryCount(t *testing.T) {
 // DB path: la validación corre antes de buildRow, así que IsPresencial sin
 // hora no panic-ea y una hora malformada conserva ErrCalendarInvalidTimeFormat
 // (en vez del error genérico del wrap del buildRow).
-func TestCalendarService_UpsertDay_DBPathPresencialValidationBeforeBuildRow(t *testing.T) {
+func TestCalendarService_CreateAssignment_DBPathPresencialValidationBeforeBuildRow(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner := &dbs.User{Name: "Opt", Surname: "Validate", Email: "opt-validate-owner@test.com", DNI: "57000102", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
 	require.NoError(t, db.Create(owner).Error)
@@ -228,17 +230,17 @@ func TestCalendarService_UpsertDay_DBPathPresencialValidationBeforeBuildRow(t *t
 	location := &trainingplan.Location{Lat: -34.6, Lng: -58.4}
 
 	t.Run("missing time", func(t *testing.T) {
-		_, err := svc.UpsertDay(nil, group.ID, owner.ID, time.Now().AddDate(0, 0, 43), calendar.CalendarDayRequest{
+		_, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(time.Now().AddDate(0, 0, 43), calendar.CalendarDayRequest{
 			Kind: "rest", IsPresencial: &isPresencial, PresencialTimeTo: &to, PresencialLocation: location,
-		})
+		}))
 		assert.ErrorIs(t, err, ErrCalendarFieldMismatch)
 	})
 
 	t.Run("malformed time", func(t *testing.T) {
 		bad := "not-a-time"
-		_, err := svc.UpsertDay(nil, group.ID, owner.ID, time.Now().AddDate(0, 0, 44), calendar.CalendarDayRequest{
+		_, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(time.Now().AddDate(0, 0, 44), calendar.CalendarDayRequest{
 			Kind: "rest", IsPresencial: &isPresencial, PresencialTimeFrom: &bad, PresencialTimeTo: &to, PresencialLocation: location,
-		})
+		}))
 		assert.ErrorIs(t, err, ErrCalendarInvalidTimeFormat)
 	})
 

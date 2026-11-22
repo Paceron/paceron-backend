@@ -410,10 +410,13 @@ func TestPresencial_ReactivarPresencial_ArrancaSinEstado(t *testing.T) {
 	require.NoError(t, db.Model(day).Updates(map[string]interface{}{"presencial_opened_at": opened}).Error)
 	dao := daos.NewGroupAssignmentDao(db)
 
-	off := &dbs.GroupAssignment{GroupID: day.GroupID, Date: day.Date, Kind: day.Kind, SessionInstanceID: day.SessionInstanceID}
-	require.NoError(t, dao.Upsert(nil, off))
-	on := &dbs.GroupAssignment{GroupID: day.GroupID, Date: day.Date, Kind: day.Kind, SessionInstanceID: day.SessionInstanceID, IsPresencial: true}
-	require.NoError(t, dao.Upsert(nil, on))
+	// Apagar y volver a prender presencial sobre LA MISMA asignación (antes
+	// esto se escribía con el upsert por (group_id, date); insertar dos veces
+	// crearía dos asignaciones y el gate miraría la vieja).
+	off := &dbs.GroupAssignment{ID: day.ID, GroupID: day.GroupID, Date: day.Date, Kind: day.Kind, SessionInstanceID: day.SessionInstanceID}
+	require.NoError(t, dao.UpdateByID(nil, off))
+	on := &dbs.GroupAssignment{ID: day.ID, GroupID: day.GroupID, Date: day.Date, Kind: day.Kind, SessionInstanceID: day.SessionInstanceID, IsPresencial: true}
+	require.NoError(t, dao.UpdateByID(nil, on))
 
 	gateway := &presencialSessionService{calendarDayDao: dao}
 	_, _, err := gateway.CheckAthleteEntry(nil, f.instDay.ID, f.athlete.ID)

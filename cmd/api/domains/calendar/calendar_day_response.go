@@ -8,10 +8,13 @@ import (
 )
 
 type CalendarDayResponse struct {
-	ID                 int64                             `json:"id"`
-	GroupID            int64                             `json:"group_id"`
-	Date               string                            `json:"date"` // "YYYY-MM-DD"
-	Kind               string                            `json:"kind"`
+	ID      int64  `json:"id"`
+	GroupID int64  `json:"group_id"`
+	Date    string `json:"date"` // "YYYY-MM-DD"
+	Kind    string `json:"kind"`
+	// Position ordena las asignaciones de un mismo día entre sí (§7.4): se
+	// asigna como max(position)+1 del día al crear y no se reordena.
+	Position           int                               `json:"position"`
 	OtherName          *string                           `json:"other_name"`
 	SessionInstance    *instance.SessionInstanceResponse `json:"session_instance"`
 	CancelledReason    *string                           `json:"cancelled_reason"`
