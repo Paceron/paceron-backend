@@ -3693,7 +3693,7 @@ definitions:
       lng:
         type: number
     type: object
-  trainingplan.PlanDayRequest:
+  trainingplan.PlanActivityPayload:
     properties:
       default_location:
         $ref: '#/definitions/trainingplan.Location'
@@ -3707,15 +3707,15 @@ definitions:
         type: string
       other_name:
         type: string
-      sequence_no:
+      position:
         type: integer
       session_id:
         type: integer
     required:
     - kind
-    - sequence_no
+    - position
     type: object
-  trainingplan.PlanDayResponse:
+  trainingplan.PlanActivityResponse:
     properties:
       default_location:
         $ref: '#/definitions/trainingplan.Location'
@@ -3731,16 +3731,38 @@ definitions:
         type: string
       other_name:
         type: string
-      sequence_no:
+      position:
         type: integer
       session_id:
         type: integer
     type: object
+  trainingplan.PlanDaySlot:
+    properties:
+      activities:
+        items:
+          $ref: '#/definitions/trainingplan.PlanActivityPayload'
+        type: array
+      sequence_no:
+        type: integer
+    required:
+    - sequence_no
+    type: object
+  trainingplan.PlanDaySlotResponse:
+    properties:
+      activities:
+        items:
+          $ref: '#/definitions/trainingplan.PlanActivityResponse'
+        type: array
+      sequence_no:
+        type: integer
+    type: object
   trainingplan.TrainingPlanRequest:
     properties:
+      day_count:
+        type: integer
       days:
         items:
-          $ref: '#/definitions/trainingplan.PlanDayRequest'
+          $ref: '#/definitions/trainingplan.PlanDaySlot'
         type: array
       description:
         type: string
@@ -3749,6 +3771,7 @@ definitions:
       owner_id:
         type: integer
     required:
+    - day_count
     - days
     - name
     - owner_id
@@ -3757,9 +3780,11 @@ definitions:
     properties:
       created_at:
         type: string
+      day_count:
+        type: integer
       days:
         items:
-          $ref: '#/definitions/trainingplan.PlanDayResponse'
+          $ref: '#/definitions/trainingplan.PlanDaySlotResponse'
         type: array
       description:
         type: string
@@ -3774,9 +3799,11 @@ definitions:
     type: object
   trainingplan.TrainingPlanUpdateRequest:
     properties:
+      day_count:
+        type: integer
       days:
         items:
-          $ref: '#/definitions/trainingplan.PlanDayRequest'
+          $ref: '#/definitions/trainingplan.PlanDaySlot'
         type: array
       description:
         type: string

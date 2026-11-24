@@ -15355,11 +15355,11 @@ const docTemplate = `{
                 }
             }
         },
-        "trainingplan.PlanDayRequest": {
+        "trainingplan.PlanActivityPayload": {
             "type": "object",
             "required": [
                 "kind",
-                "sequence_no"
+                "position"
             ],
             "properties": {
                 "default_location": {
@@ -15380,7 +15380,7 @@ const docTemplate = `{
                 "other_name": {
                     "type": "string"
                 },
-                "sequence_no": {
+                "position": {
                     "type": "integer"
                 },
                 "session_id": {
@@ -15388,7 +15388,7 @@ const docTemplate = `{
                 }
             }
         },
-        "trainingplan.PlanDayResponse": {
+        "trainingplan.PlanActivityResponse": {
             "type": "object",
             "properties": {
                 "default_location": {
@@ -15412,7 +15412,7 @@ const docTemplate = `{
                 "other_name": {
                     "type": "string"
                 },
-                "sequence_no": {
+                "position": {
                     "type": "integer"
                 },
                 "session_id": {
@@ -15420,18 +15420,53 @@ const docTemplate = `{
                 }
             }
         },
+        "trainingplan.PlanDaySlot": {
+            "type": "object",
+            "required": [
+                "sequence_no"
+            ],
+            "properties": {
+                "activities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/trainingplan.PlanActivityPayload"
+                    }
+                },
+                "sequence_no": {
+                    "type": "integer"
+                }
+            }
+        },
+        "trainingplan.PlanDaySlotResponse": {
+            "type": "object",
+            "properties": {
+                "activities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/trainingplan.PlanActivityResponse"
+                    }
+                },
+                "sequence_no": {
+                    "type": "integer"
+                }
+            }
+        },
         "trainingplan.TrainingPlanRequest": {
             "type": "object",
             "required": [
+                "day_count",
                 "days",
                 "name",
                 "owner_id"
             ],
             "properties": {
+                "day_count": {
+                    "type": "integer"
+                },
                 "days": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/trainingplan.PlanDayRequest"
+                        "$ref": "#/definitions/trainingplan.PlanDaySlot"
                     }
                 },
                 "description": {
@@ -15451,10 +15486,13 @@ const docTemplate = `{
                 "created_at": {
                     "type": "string"
                 },
+                "day_count": {
+                    "type": "integer"
+                },
                 "days": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/trainingplan.PlanDayResponse"
+                        "$ref": "#/definitions/trainingplan.PlanDaySlotResponse"
                     }
                 },
                 "description": {
@@ -15477,10 +15515,13 @@ const docTemplate = `{
         "trainingplan.TrainingPlanUpdateRequest": {
             "type": "object",
             "properties": {
+                "day_count": {
+                    "type": "integer"
+                },
                 "days": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/trainingplan.PlanDayRequest"
+                        "$ref": "#/definitions/trainingplan.PlanDaySlot"
                     }
                 },
                 "description": {
