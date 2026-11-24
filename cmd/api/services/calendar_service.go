@@ -182,13 +182,19 @@ func presencialRangesOverlap(fromA, toA, fromB, toB string) bool {
 	return fromA < toB && fromB < toA
 }
 
-// findPresencialCollisions detecta colisiones presenciales (D3): días
-// training+presencial de TODOS los grupos activos de los equipos del owner en
-// las fechas pedidas, cruzados contra los días candidatos que se van a
-// escribir. Cada colisionante se clasifica relative al/los grupo(s) escrito(s)
-// por team: equipo distinto → cross (bloqueante); mismo equipo → same
-// (warnings). Corre contra el db/tx que recibe (evita TOCTOU básico en
-// escrituras transaccionales).
+// findPresencialCollisions detecta colisiones presenciales (D3/D5): días
+// presenciales (is_presencial, cualquier kind salvo cancelled) de TODOS los
+// grupos activos de los equipos del owner en las fechas pedidas, cruzados
+// contra los días candidatos que se van a escribir. Cada colisionante se
+// clasifica relativo al/los grupo(s) escrito(s): mismo grupo → intra
+// (bloqueante, D5); grupo distinto de equipo distinto → cross (bloqueante);
+// grupo distinto del mismo equipo → same (warnings). intra se suma a cross
+// en el resultado (ambos bloquean igual). excludeGroupID excluye del
+// conjunto EXISTENTE un grupo entero (uso histórico: no es el mecanismo de
+// self-exclusion — para eso está excludeDayIDs, que excluye filas puntuales
+// por id, el único exclude que los call sites de escritura deben usar hoy
+// para no perder la detección intra-grupo). Corre contra el db/tx que recibe
+// (evita TOCTOU básico en escrituras transaccionales).
 func (s *calendarService) findPresencialCollisions(
 	ctx *gin.Context,
 	db *gorm.DB,
@@ -236,12 +242,18 @@ func (s *calendarService) findPresencialCollisions(
 	return cross, same, nil
 }
 
-// classifyPresencialConflicts clasifica en memoria (D3) cada día colisionante
-// del rango: equipo distinto del candidato que choca → cross (bloqueante),
-// mismo equipo → same (warnings); cross gana al dedup final. No toca la DB:
-// la reusan el guard (vía findPresencialCollisions) y la lectura batch de
-// AdministeredCalendar, que le pasa como filas existentes y candidatos el
-// mismo conjunto ya consultado.
+// classifyPresencialConflicts clasifica en memoria (D3/D5) cada día
+// colisionante del rango: equipo distinto del candidato que choca → cross
+// (bloqueante), mismo equipo pero grupo distinto → same (warnings), **mismo
+// grupo** (intra-grupo, D5 de asignaciones-multiples-por-dia) → también
+// bloqueante, sumado a cross (no se suprime por el dedup: una fila del mismo
+// grupo que choca con otra del mismo grupo es siempre un rechazo duro, nunca
+// un warning). cross gana al dedup final. El chequeo mira is_presencial, NO
+// kind — una charla presencial (`other`) colisiona con un entrenamiento
+// presencial igual que entre dos trainings; `cancelled` nunca participa, ni
+// como existente ni como candidato. No toca la DB: la reusan el guard (vía
+// findPresencialCollisions) y la lectura batch de AdministeredCalendar, que
+// le pasa como filas existentes y candidatos el mismo conjunto ya consultado.
 func classifyPresencialConflicts(
 	existing []dbs.GroupAssignment,
 	candidates []dbs.GroupAssignment,
@@ -251,6 +263,9 @@ func classifyPresencialConflicts(
 	var cross, same []calendar.PresencialConflict
 	seen := make(map[string]struct{})
 	for _, day := range existing {
+		if day.Kind == string(constants.GroupCalendarDayKindCancelled) {
+			continue
+		}
 		dayGroup, ok := groupByID[day.GroupID]
 		if !ok {
 			continue
@@ -258,10 +273,7 @@ func classifyPresencialConflicts(
 		dayFrom := presencialTimeHHMM(day.TimeFrom)
 		dayTo := presencialTimeHHMM(day.TimeTo)
 		for _, cand := range candidates {
-			if cand.GroupID == day.GroupID {
-				continue
-			}
-			if !cand.IsPresencial || cand.Kind != string(constants.GroupCalendarDayKindTraining) {
+			if !cand.IsPresencial || cand.Kind == string(constants.GroupCalendarDayKindCancelled) {
 				continue
 			}
 			if !sameCalendarDate(cand.Date, day.Date) {
@@ -288,8 +300,13 @@ func classifyPresencialConflicts(
 			// Clasificar ANTES de deduplicar: el mismo día colisionante puede
 			// chocar con candidatos de equipos distintos, y un cross no debe
 			// ser suprimido solo porque un candidato same-team pasó primero.
+			// Mismo grupo → intra, forzado a bloqueante (D5): la restricción
+			// es física (el cuerpo del corredor en un lugar a la vez), no
+			// depende del equipo.
 			classification := "same"
-			if candGroup.TeamID != dayGroup.TeamID {
+			if cand.GroupID == day.GroupID {
+				classification = "intra"
+			} else if candGroup.TeamID != dayGroup.TeamID {
 				classification = "cross"
 			}
 			key := fmt.Sprintf("%d|%s|%s|%s|%s", conflict.GroupID, conflict.Date, conflict.PresencialTimeFrom, conflict.PresencialTimeTo, classification)
@@ -297,7 +314,7 @@ func classifyPresencialConflicts(
 				continue
 			}
 			seen[key] = struct{}{}
-			if classification == "cross" {
+			if classification == "cross" || classification == "intra" {
 				cross = append(cross, conflict)
 			} else {
 				same = append(same, conflict)
@@ -307,13 +324,15 @@ func classifyPresencialConflicts(
 	return cross, same
 }
 
-// presencialCandidates filtra las filas que quedan training+presencial (D1):
-// solo esas disparan la detección; un día que deja de ser presencial, se
-// borra o se cancela nunca participa.
+// presencialCandidates filtra las filas que quedan presenciales (D5: mira
+// is_presencial, no kind — una charla presencial, other, dispara la
+// detección igual que un training presencial): solo esas disparan la
+// detección; un día que deja de ser presencial, se borra o se cancela nunca
+// participa.
 func presencialCandidates(rows []dbs.GroupAssignment) []dbs.GroupAssignment {
 	candidates := make([]dbs.GroupAssignment, 0, len(rows))
 	for _, r := range rows {
-		if r.IsPresencial && r.Kind == string(constants.GroupCalendarDayKindTraining) {
+		if r.IsPresencial && r.Kind != string(constants.GroupCalendarDayKindCancelled) {
 			candidates = append(candidates, r)
 		}
 	}
@@ -1037,12 +1056,19 @@ func (s *calendarService) CreateAssignment(ctx *gin.Context, groupID, callerID i
 	var sameWarnings []calendar.PresencialConflict
 	err = s.db.Transaction(func(tx *gorm.DB) error {
 		txCalendarDao := daos.NewGroupAssignmentDao(tx)
-		// D5: si la fila queda training+presencial, detectar colisiones antes
-		// de escribir (el rollback hace all-or-nothing). El grupo escrito se
-		// excluye a sí mismo; force NO bypassa la colisión cross (design.md
-		// Non-Goals; spec: "sin forma de forzar").
-		if row.IsPresencial && row.Kind == string(constants.GroupCalendarDayKindTraining) {
-			cross, same, derr := s.detectPresencialCollisions(ctx, tx, callerID, &groupID, nil, []dbs.GroupAssignment{*row})
+		// D5: si la fila queda presencial (cualquier kind salvo cancelled —
+		// el chequeo mira is_presencial, no kind), detectar colisiones antes
+		// de escribir (el rollback hace all-or-nothing). force NO bypassa la
+		// colisión cross ni la intra-grupo (design.md Non-Goals; spec: "sin
+		// forma de forzar").
+		if row.IsPresencial && row.Kind != string(constants.GroupCalendarDayKindCancelled) {
+			// excludeGroupID: nil — una asignación NUEVA (CreateAssignment)
+			// todavía no tiene fila propia en la DB, así que no hay nada que
+			// auto-excluir por id; dejar el grupo afuera del conjunto
+			// existente escondería exactamente la colisión intra-grupo (D5)
+			// que esta fila puede tener contra otra presencial YA guardada
+			// del mismo grupo.
+			cross, same, derr := s.detectPresencialCollisions(ctx, tx, callerID, nil, nil, []dbs.GroupAssignment{*row})
 			if derr != nil {
 				return derr
 			}
@@ -1160,9 +1186,17 @@ func (s *calendarService) UpdateAssignment(ctx *gin.Context, assignmentID, calle
 	var sameWarnings []calendar.PresencialConflict
 	err = s.db.Transaction(func(tx *gorm.DB) error {
 		txCalendarDao := daos.NewGroupAssignmentDao(tx)
-		// D5 (PUT): la fila se excluye a sí misma de la detección por su ID.
-		if row.IsPresencial && row.Kind == string(constants.GroupCalendarDayKindTraining) {
-			cross, same, derr := s.detectPresencialCollisions(ctx, tx, callerID, &groupID, []int64{existing.ID}, []dbs.GroupAssignment{*row})
+		// D5 (PUT): la fila se excluye a sí misma de la detección por su ID
+		// (self-exclusion: una asignación no colisiona con su propia fila —
+		// Review Focus 1, si esto se rompe toda edición de una presencial
+		// queda bloqueada). El chequeo mira is_presencial, no kind.
+		if row.IsPresencial && row.Kind != string(constants.GroupCalendarDayKindCancelled) {
+			// excludeGroupID: nil (ver findPresencialCollisions) — el grupo
+			// propio tiene que seguir en el conjunto existente para que el
+			// guard pueda detectar una colisión intra-grupo contra OTRA fila
+			// del mismo grupo; la propia fila que se está editando se
+			// excluye por su id (excludeDayIDs), no por grupo entero.
+			cross, same, derr := s.detectPresencialCollisions(ctx, tx, callerID, nil, []int64{existing.ID}, []dbs.GroupAssignment{*row})
 			if derr != nil {
 				return derr
 			}
@@ -1631,11 +1665,18 @@ func (s *calendarService) Stamp(ctx *gin.Context, groupID, callerID int64, req c
 			return &calendarStampConflictError{dates: conflicts}
 		}
 		// D5 (stamp): después del 409 de conflictos existente, detectar
-		// colisiones solo sobre los días que quedan training+presencial.
-		// All-or-nothing: cualquier cross rechaza el lote completo (rollback)
-		// y force NO lo bypassa (design.md Non-Goals; spec "sin forma de
-		// forzar"). Same-team sigue y viaja como warnings.
-		cross, same, derr := s.detectPresencialCollisions(ctx, tx, callerID, &groupID, nil, presencialCandidates(rows))
+		// colisiones solo sobre los días que quedan presenciales (cualquier
+		// kind salvo cancelled). All-or-nothing: cualquier cross o intra
+		// rechaza el lote completo (rollback) y force NO lo bypassa
+		// (design.md Non-Goals; spec "sin forma de forzar"). Same-team sigue
+		// y viaja como warnings. excludeGroupID: nil (igual que
+		// Create/Update) para no esconder la colisión intra-grupo. Sin
+		// excludeDayIDs a propósito, mismo criterio que bulk: stamp
+		// reemplaza el contenido entero de la fecha (force vacía el día y
+		// escribe el del plan, D9), así que una fila existente que se
+		// superpone es justo lo que D5 rechaza, no una auto-colisión de una
+		// edición.
+		cross, same, derr := s.detectPresencialCollisions(ctx, tx, callerID, nil, nil, presencialCandidates(rows))
 		if derr != nil {
 			return derr
 		}
@@ -1868,10 +1909,17 @@ func (s *calendarService) Bulk(ctx *gin.Context, groupID, callerID int64, req ca
 			return newCalendarClosedDaysError(closed)
 		}
 		// D5 (bulk): validación previa junto con la de día cerrado,
-		// all-or-nothing — CUALQUIER cross en cualquier fecha rechaza el lote
-		// completo con la lista completa de conflictos (rollback, nada
-		// escrito) y force NO lo bypassa. Same-team se agrega como warnings.
-		cross, same, derr := s.detectPresencialCollisions(ctx, tx, callerID, &groupID, nil, presencialCandidates(rows))
+		// all-or-nothing — CUALQUIER cross o intra en cualquier fecha
+		// rechaza el lote completo con la lista completa de conflictos
+		// (rollback, nada escrito) y force NO lo bypassa. Same-team se
+		// agrega como warnings. excludeGroupID: nil para no esconder la
+		// colisión intra-grupo. Sin excludeDayIDs a propósito (a diferencia
+		// de UpdateAssignment, donde el brief pide self-exclusion explícita
+		// por id): bulk siempre reemplaza el contenido entero de la fecha
+		// (delete+insert), así que "ya había algo ahí que se superpone" es
+		// justo el caso que D5 rechaza — no hay fila propia que auto-excluir
+		// porque la candidata es nueva, no una edición de una fila existente.
+		cross, same, derr := s.detectPresencialCollisions(ctx, tx, callerID, nil, nil, presencialCandidates(rows))
 		if derr != nil {
 			return derr
 		}

@@ -37,9 +37,10 @@ type GroupAssignmentDaoInterface interface {
 	// aparecen). Sin fechas no toca la DB.
 	FindByGroupAndDates(ctx *gin.Context, groupID int64, dates []time.Time) ([]dbs.GroupAssignment, error)
 	FindByGroupAndRange(ctx *gin.Context, groupID int64, from, to time.Time) ([]dbs.GroupAssignment, error)
-	// FindPresencialForGroupsInRange devuelve los días training+presencial de
-	// los grupos indicados en las fechas indicadas (base de la detección de
-	// colisiones presenciales, design.md D3).
+	// FindPresencialForGroupsInRange devuelve los días presenciales (is_presencial
+	// = true, cualquier kind salvo cancelled) de los grupos indicados en las
+	// fechas indicadas (base de la detección de colisiones presenciales,
+	// design.md D3/D5).
 	FindPresencialForGroupsInRange(ctx *gin.Context, groupIDs []int64, dates []time.Time) ([]dbs.GroupAssignment, error)
 	// FindForGroupsInRange devuelve todos los días de calendario de los
 	// grupos indicados en el rango de fechas, ordenados por fecha (base del
@@ -249,9 +250,15 @@ func (d *groupAssignmentDao) FindPresencialForGroupsInRange(ctx *gin.Context, gr
 		return nil, nil
 	}
 	var days []dbs.GroupAssignment
+	// is_presencial = true alcanza como filtro (design.md D5 de
+	// asignaciones-multiples-por-dia): el chequeo de colisión mira
+	// is_presencial, no kind — una charla presencial (`other`) debe entrar
+	// en el conjunto igual que un training presencial. `cancelled` se
+	// excluye explícitamente: nunca participa, ni como existente ni como
+	// candidato.
 	err := d.DB.
-		Where("group_id IN ? AND date IN ? AND kind = ? AND is_presencial = ?",
-			groupIDs, dates, string(constants.GroupCalendarDayKindTraining), true).
+		Where("group_id IN ? AND date IN ? AND is_presencial = ? AND kind <> ?",
+			groupIDs, dates, true, string(constants.GroupCalendarDayKindCancelled)).
 		Order("date, time_from").
 		Find(&days).Error
 	if err != nil {

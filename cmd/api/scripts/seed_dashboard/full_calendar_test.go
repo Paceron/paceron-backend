@@ -142,7 +142,15 @@ func TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts(t *testing.T
 	isPresencial := true
 	sessionID := s.ids.sessions["full_interval"]
 	location := trainingplan.Location{Lat: -31.4201, Lng: -64.1888, Label: strPtr("Parque del equipo")}
-	updated, err := calendarService.CreateAssignment(nil, s.ids.groups["group_a_secondary"], s.ids.users["trainer_1"], calendar.CalendarDayRequest{
+	// PUT (no POST) sobre la fila que ensureFullSameTeamTraining ya creó: con
+	// multi-asignación por día (D5), un segundo POST con el MISMO horario al
+	// MISMO grupo/fecha colisionaría consigo mismo (intra-grupo, bloqueante) —
+	// no hay fila nueva que crear, así que el camino real para re-confirmar
+	// el mismo contenido es editar la que ya existe. El self-exclusion por id
+	// del PUT (Task 14) deja pasar la edición igual, y la colisión same-team
+	// contra group_a_main sigue evaluándose igual que antes.
+	sameTeamID := s.ids.calendarDays["full_same_team_"+secondaryDayStr]
+	updated, err := calendarService.UpdateAssignment(nil, sameTeamID, s.ids.users["trainer_1"], calendar.CalendarDayRequest{
 		Date: &secondaryDayStr,
 		Kind: string(constants.GroupCalendarDayKindTraining), SessionID: &sessionID, IsPresencial: &isPresencial,
 		TimeFrom: &from, TimeTo: &to, Location: &location,
