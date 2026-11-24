@@ -142,25 +142,25 @@ rebanadas A+B, C, D+E y F+G respectivamente).
 
 ## 5. `days` anidado en el contrato de planes — gate de verde C (Tarea 10 del plan)
 
-- [ ] 5.1 En `cmd/api/domains/trainingplan/` (request y response): `day_count int`
+- [x] 5.1 En `cmd/api/domains/trainingplan/` (request y response): `day_count int`
   (`json:"day_count" binding:"required"`) y `days []PlanDaySlot`, donde `PlanDaySlot` es
   `{SequenceNo int json:"sequence_no"; Activities []PlanActivityPayload json:"activities"}`.
   `PlanActivityPayload` lleva `position`, `kind`, `other_name`, `session_id`,
   `default_presencial`, `default_time_from`, `default_time_to`, `default_location`.
-- [ ] 5.2 Escribir en `cmd/api/controllers/training_plan_controller_test.go`:
+- [x] 5.2 Escribir en `cmd/api/controllers/training_plan_controller_test.go`:
   `TestPostPlan_DaysAnidado_201` (body textual de D12 de `design.md`), `TestGetPlan_
   DevuelveSlotsVacios` (un día vacío devuelve `{"sequence_no": N, "activities": []}` o se omite —
   el test acepta ambas formas, pero `day_count` tiene que seguir siendo el mandado), `TestPutPlan_
   ReemplazaTodo`.
-- [ ] 5.3 Implementar en `cmd/api/services/training_plan_service.go` y
+- [x] 5.3 Implementar en `cmd/api/services/training_plan_service.go` y
   `cmd/api/controllers/training_plan_controller.go`. Correr `go test ./cmd/api/controllers/ -run
   TestPostPlan -v` hasta verde.
-- [ ] 5.4 Verificar que el stamp sigue funcionando: `go test ./cmd/api/services/ -run TestStamp
+- [x] 5.4 Verificar que el stamp sigue funcionando: `go test ./cmd/api/services/ -run TestStamp
   -v`. El stamp recorre `(sequence_no, position)` y genera N asignaciones por fecha; un
   `sequence_no` sin actividades genera cero y no cuenta como conflicto.
-- [ ] 5.5 Correr `go test ./... 2>&1 | tail -20` — **gate de verde total de la rebanada C**.
+- [x] 5.5 Correr `go test ./... 2>&1 | tail -20` — **gate de verde total de la rebanada C**.
   Regenerar Swagger.
-- [ ] 5.6 Commit: `feat(catalog): nest plan activities under day slots`.
+- [x] 5.6 Commit: `feat(catalog): nest plan activities under day slots`.
 
 ## 6. Horario y presencialidad desacoplados (Tarea 13 del plan)
 

@@ -215,28 +215,28 @@ func (p planTemplate) sessionKeyForSeq(seq int) string {
 	return ""
 }
 
-// planDayRequest arma los PlanDayRequest de una semana: martes y jueves son
-// de entrenamiento (presenciales, con horario y lugar); el resto de los
-// sequence_no de la semana quedan sin fila — un slot sin actividades ES el
-// descanso (design.md §7.3, asignaciones-multiples-por-dia), ya no hay un
-// kind "rest" que escribir.
+// planDayRequest arma los PlanDaySlot (shape anidado, design.md §8.6) de una
+// semana: martes y jueves son de entrenamiento (presenciales, con horario y
+// lugar), una actividad por slot; el resto de los sequence_no de la semana
+// quedan sin slot — un slot sin actividades ES el descanso (design.md §7.3,
+// asignaciones-multiples-por-dia), ya no hay un kind "rest" que escribir.
 // sessionIDs traduce la clave de la plantilla al id de `sessions`.
-func (p planTemplate) planDayRequest(sessionIDs map[string]int64) []trainingplan.PlanDayRequest {
+func (p planTemplate) planDayRequest(sessionIDs map[string]int64) []trainingplan.PlanDaySlot {
 	location := trainingplan.Location{Lat: -34.6037, Lng: -58.3816, Label: strPtr("Parque Sarmiento")}
-	days := make([]trainingplan.PlanDayRequest, 0, planDaysPerWeek)
+	days := make([]trainingplan.PlanDaySlot, 0, planDaysPerWeek)
 	for seq := 1; seq <= planDaysPerWeek; seq++ {
 		key := p.sessionKeyForSeq(seq)
 		if key == "" {
 			continue
 		}
-		day := trainingplan.PlanDayRequest{SequenceNo: seq, Kind: string(constants.PlanDayKindTraining), SessionID: int64Ptr(sessionIDs[key])}
+		activity := trainingplan.PlanActivityPayload{Position: 1, Kind: string(constants.PlanDayKindTraining), SessionID: int64Ptr(sessionIDs[key])}
 		if seq == planDayTuesday || seq == planDayThursday {
-			day.DefaultPresencial = boolPtr(true)
-			day.DefaultTimeFrom = strPtr(p.PresencialFrom)
-			day.DefaultTimeTo = strPtr(p.PresencialTo)
-			day.DefaultLocation = &location
+			activity.DefaultPresencial = boolPtr(true)
+			activity.DefaultTimeFrom = strPtr(p.PresencialFrom)
+			activity.DefaultTimeTo = strPtr(p.PresencialTo)
+			activity.DefaultLocation = &location
 		}
-		days = append(days, day)
+		days = append(days, trainingplan.PlanDaySlot{SequenceNo: seq, Activities: []trainingplan.PlanActivityPayload{activity}})
 	}
 	return days
 }

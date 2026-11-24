@@ -113,16 +113,19 @@ func formatDates(dates []time.Time) []string {
 // El stamp mapea sequence_no a fecha, así que el bloque principal tiene que caer
 // en la fecha que el runner_session va a referenciar.
 // Sin kind "rest" (design.md §7.3, asignaciones-multiples-por-dia):
-// planDayRequest ya no emite una fila por cada día de la semana — los
-// sequence_no sin sesión asignada quedan sin fila (el ex "rest"), así que
-// days solo trae los 5 días de entrenamiento, no los 7 de la semana.
+// planDayRequest ya no emite un slot por cada día de la semana — los
+// sequence_no sin sesión asignada quedan sin slot (el ex "rest"), así que
+// days solo trae los 5 días de entrenamiento, no los 7 de la semana. Cada
+// slot trae una sola actividad (shape anidado, design.md §8.6).
 func TestPlanTemplates_TrainingSoloMartesYJueves(t *testing.T) {
 	for _, template := range plans {
 		days := template.planDayRequest(map[string]int64{"velocidad": 1, "volumen": 2, "progresiva": 3, "larga": 4})
-		require.Len(t, days, 5, "el plan %q solo tiene fila para los días de entrenamiento", template.Name)
+		require.Len(t, days, 5, "el plan %q solo tiene slot para los días de entrenamiento", template.Name)
 		training := 0
 		presencial := 0
-		for _, day := range days {
+		for _, slot := range days {
+			require.Len(t, slot.Activities, 1, "cada slot del plan %q tiene una sola actividad", template.Name)
+			day := slot.Activities[0]
 			assert.Equal(t, string(constants.PlanDayKindTraining), day.Kind)
 			training++
 			require.NotNil(t, day.SessionID)

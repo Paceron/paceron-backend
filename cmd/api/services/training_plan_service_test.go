@@ -81,15 +81,21 @@ func (m *mockPlanDayDao) ReplaceForPlan(ctx *gin.Context, planID int64, rows []d
 	return nil
 }
 
-// validPlanDays: dos actividades, día 1 ("Elongación") y día 2 (entrenamiento
-// implícito en otros tests) — ya no incluye ningún slot "rest": un plan
-// válido de 2 días con UNA sola actividad (día 1) y el día 2 vacío es
-// exactamente lo que design.md §7.3 describe como el caso normal, así que
-// este helper ya no necesita rellenar el slot que no tiene contenido.
-func validPlanDays() []trainingplan.PlanDayRequest {
-	return []trainingplan.PlanDayRequest{
-		{SequenceNo: 2, Kind: "other", OtherName: strPtrTP("Elongación")},
+// validPlanDays: una actividad, día 2 ("Elongación") — ya no incluye ningún
+// slot "rest": un plan válido de 2 días con UNA sola actividad (día 2) y el
+// día 1 vacío es exactamente lo que design.md §7.3 describe como el caso
+// normal, así que este helper ya no necesita rellenar el slot que no tiene
+// contenido.
+func validPlanDays() []trainingplan.PlanDaySlot {
+	return []trainingplan.PlanDaySlot{
+		oneActivitySlot(2, trainingplan.PlanActivityPayload{Position: 1, Kind: "other", OtherName: strPtrTP("Elongación")}),
 	}
+}
+
+// oneActivitySlot: azúcar para el caso más común de estos tests (Tarea 10,
+// shape anidado design.md §8.6) — un slot con una sola actividad.
+func oneActivitySlot(seq int, activity trainingplan.PlanActivityPayload) trainingplan.PlanDaySlot {
+	return trainingplan.PlanDaySlot{SequenceNo: seq, Activities: []trainingplan.PlanActivityPayload{activity}}
 }
 
 func strPtrTP(s string) *string { return &s }
@@ -106,8 +112,8 @@ func TestTrainingPlanService_Create_Success(t *testing.T) {
 func TestTrainingPlanService_Create_TooFewDays(t *testing.T) {
 	svc := NewTrainingPlanService(&mockTrainingPlanDao{}, &mockPlanDayDao{}, &mockSessionDao{}, &mockGroupCalendarDao{})
 
-	_, err := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 1, Days: []trainingplan.PlanDayRequest{
-		{SequenceNo: 1, Kind: "other", OtherName: strPtrTP("Elongación")},
+	_, err := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 1, Days: []trainingplan.PlanDaySlot{
+		oneActivitySlot(1, trainingplan.PlanActivityPayload{Position: 1, Kind: "other", OtherName: strPtrTP("Elongación")}),
 	}})
 
 	assert.ErrorIs(t, err, ErrPlanInvalidDayCount)
@@ -115,14 +121,14 @@ func TestTrainingPlanService_Create_TooFewDays(t *testing.T) {
 
 // TestTrainingPlanService_Create_SequenceGap: con day_count explícito,
 // sequence_no puede tener huecos (design.md §7.3/Ruling D del plan) — un
-// día de descanso ya no necesita ninguna fila. 1 y 3 son válidos dentro de
+// día de descanso ya no necesita ningún slot. 1 y 3 son válidos dentro de
 // un plan de day_count:3; el día 2 simplemente no tiene actividades.
 func TestTrainingPlanService_Create_SequenceGap(t *testing.T) {
 	svc := NewTrainingPlanService(&mockTrainingPlanDao{}, &mockPlanDayDao{}, &mockSessionDao{}, &mockGroupCalendarDao{})
 
-	_, err := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 3, Days: []trainingplan.PlanDayRequest{
-		{SequenceNo: 1, Kind: "other", OtherName: strPtrTP("Elongación")},
-		{SequenceNo: 3, Kind: "other", OtherName: strPtrTP("Elongación")},
+	_, err := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 3, Days: []trainingplan.PlanDaySlot{
+		oneActivitySlot(1, trainingplan.PlanActivityPayload{Position: 1, Kind: "other", OtherName: strPtrTP("Elongación")}),
+		oneActivitySlot(3, trainingplan.PlanActivityPayload{Position: 1, Kind: "other", OtherName: strPtrTP("Elongación")}),
 	}})
 
 	require.NoError(t, err)
@@ -131,8 +137,8 @@ func TestTrainingPlanService_Create_SequenceGap(t *testing.T) {
 func TestTrainingPlanService_Create_TrainingWithoutSessionID(t *testing.T) {
 	svc := NewTrainingPlanService(&mockTrainingPlanDao{}, &mockPlanDayDao{}, &mockSessionDao{}, &mockGroupCalendarDao{})
 
-	_, err := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 2, Days: []trainingplan.PlanDayRequest{
-		{SequenceNo: 1, Kind: "training"},
+	_, err := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 2, Days: []trainingplan.PlanDaySlot{
+		oneActivitySlot(1, trainingplan.PlanActivityPayload{Position: 1, Kind: "training"}),
 	}})
 
 	assert.ErrorIs(t, err, ErrPlanDayFieldMismatch)
@@ -143,8 +149,8 @@ func TestTrainingPlanService_Create_TrainingSessionNotFound(t *testing.T) {
 	svc := NewTrainingPlanService(&mockTrainingPlanDao{}, &mockPlanDayDao{}, sessionDao, &mockGroupCalendarDao{})
 	sessionID := int64(5)
 
-	_, err := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 2, Days: []trainingplan.PlanDayRequest{
-		{SequenceNo: 1, Kind: "training", SessionID: &sessionID},
+	_, err := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 2, Days: []trainingplan.PlanDaySlot{
+		oneActivitySlot(1, trainingplan.PlanActivityPayload{Position: 1, Kind: "training", SessionID: &sessionID}),
 	}})
 
 	assert.ErrorIs(t, err, ErrPlanSessionNotFound)
@@ -206,8 +212,8 @@ func TestTrainingPlanService_Delete_ClearsSourcePlan(t *testing.T) {
 func TestTrainingPlanService_Create_InvalidDayKind(t *testing.T) {
 	svc := NewTrainingPlanService(&mockTrainingPlanDao{}, &mockPlanDayDao{}, &mockSessionDao{}, &mockGroupCalendarDao{})
 
-	_, err := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 2, Days: []trainingplan.PlanDayRequest{
-		{SequenceNo: 1, Kind: "not-a-kind"},
+	_, err := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 2, Days: []trainingplan.PlanDaySlot{
+		oneActivitySlot(1, trainingplan.PlanActivityPayload{Position: 1, Kind: "not-a-kind"}),
 	}})
 
 	assert.ErrorIs(t, err, ErrPlanInvalidDayKind)
@@ -220,8 +226,8 @@ func TestTrainingPlanService_Create_InvalidTimeFormat(t *testing.T) {
 	validTime := "20:00"
 	loc := &trainingplan.Location{Lat: 1, Lng: 2}
 
-	_, err := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 2, Days: []trainingplan.PlanDayRequest{
-		{SequenceNo: 2, Kind: "other", OtherName: strPtrTP("Elongación"), DefaultPresencial: &presencial, DefaultTimeFrom: &badTime, DefaultTimeTo: &validTime, DefaultLocation: loc},
+	_, err := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 2, Days: []trainingplan.PlanDaySlot{
+		oneActivitySlot(2, trainingplan.PlanActivityPayload{Position: 1, Kind: "other", OtherName: strPtrTP("Elongación"), DefaultPresencial: &presencial, DefaultTimeFrom: &badTime, DefaultTimeTo: &validTime, DefaultLocation: loc}),
 	}})
 
 	assert.ErrorIs(t, err, ErrPlanInvalidTimeFormat)
@@ -234,8 +240,8 @@ func TestTrainingPlanService_Create_TimeToBeforeFrom(t *testing.T) {
 	timeTo := "19:00"
 	loc := &trainingplan.Location{Lat: 1, Lng: 2}
 
-	_, err := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 2, Days: []trainingplan.PlanDayRequest{
-		{SequenceNo: 2, Kind: "other", OtherName: strPtrTP("Elongación"), DefaultPresencial: &presencial, DefaultTimeFrom: &timeFrom, DefaultTimeTo: &timeTo, DefaultLocation: loc},
+	_, err := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 2, Days: []trainingplan.PlanDaySlot{
+		oneActivitySlot(2, trainingplan.PlanActivityPayload{Position: 1, Kind: "other", OtherName: strPtrTP("Elongación"), DefaultPresencial: &presencial, DefaultTimeFrom: &timeFrom, DefaultTimeTo: &timeTo, DefaultLocation: loc}),
 	}})
 
 	assert.ErrorIs(t, err, ErrPlanInvalidTimeRange)
@@ -275,13 +281,14 @@ func TestTrainingPlanService_Create_DefaultPresencialSuccess_RoundTripsThroughGe
 	label := "Plaza Central"
 	loc := &trainingplan.Location{Lat: -34.6, Lng: -58.4, Label: &label}
 
-	resp, err := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 2, Days: []trainingplan.PlanDayRequest{
-		{SequenceNo: 2, Kind: "other", OtherName: strPtrTP("Elongación"), DefaultPresencial: &presencial, DefaultTimeFrom: &validTimeFrom, DefaultTimeTo: &validTimeTo, DefaultLocation: loc},
+	resp, err := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 2, Days: []trainingplan.PlanDaySlot{
+		oneActivitySlot(2, trainingplan.PlanActivityPayload{Position: 1, Kind: "other", OtherName: strPtrTP("Elongación"), DefaultPresencial: &presencial, DefaultTimeFrom: &validTimeFrom, DefaultTimeTo: &validTimeTo, DefaultLocation: loc}),
 	}})
 
 	require.NoError(t, err)
 	require.Len(t, resp.Days, 1)
-	presencialDay := resp.Days[0]
+	require.Len(t, resp.Days[0].Activities, 1)
+	presencialDay := resp.Days[0].Activities[0]
 	assert.True(t, presencialDay.DefaultPresencial)
 	require.NotNil(t, presencialDay.DefaultTimeFrom)
 	assert.Equal(t, validTimeFrom, *presencialDay.DefaultTimeFrom)
@@ -297,11 +304,12 @@ func TestTrainingPlanService_Create_DefaultPresencialSuccess_RoundTripsThroughGe
 	got, err := svc.Get(nil, resp.ID)
 	require.NoError(t, err)
 	require.Len(t, got.Days, 1)
-	assert.True(t, got.Days[0].DefaultPresencial)
-	require.NotNil(t, got.Days[0].DefaultTimeFrom)
-	assert.Equal(t, validTimeFrom, *got.Days[0].DefaultTimeFrom)
-	require.NotNil(t, got.Days[0].DefaultTimeTo)
-	assert.Equal(t, validTimeTo, *got.Days[0].DefaultTimeTo)
+	require.Len(t, got.Days[0].Activities, 1)
+	assert.True(t, got.Days[0].Activities[0].DefaultPresencial)
+	require.NotNil(t, got.Days[0].Activities[0].DefaultTimeFrom)
+	assert.Equal(t, validTimeFrom, *got.Days[0].Activities[0].DefaultTimeFrom)
+	require.NotNil(t, got.Days[0].Activities[0].DefaultTimeTo)
+	assert.Equal(t, validTimeTo, *got.Days[0].Activities[0].DefaultTimeTo)
 }
 
 func TestTrainingPlanService_Get_NotFound(t *testing.T) {
@@ -327,7 +335,8 @@ func TestTrainingPlanService_Get_Success(t *testing.T) {
 	assert.Equal(t, "Plan", resp.Name)
 	assert.Equal(t, 1, resp.DayCount)
 	require.Len(t, resp.Days, 1)
-	assert.Equal(t, "other", resp.Days[0].Kind)
+	require.Len(t, resp.Days[0].Activities, 1)
+	assert.Equal(t, "other", resp.Days[0].Activities[0].Kind)
 }
 
 func TestTrainingPlanService_List_Success(t *testing.T) {
@@ -472,7 +481,8 @@ func TestValidateKind_RestRechazado(t *testing.T) {
 }
 
 // TestPlanActivity_DosEnElMismoSequenceNo: un plan con dos actividades en el
-// MISMO sequence_no se guarda y se lee con las dos (design.md §7.5 — ya no
+// MISMO sequence_no (un solo slot, dos elementos en Activities, design.md
+// §8.6) se guarda y se lee con las dos (design.md §7.5 — sequence_no ya no
 // es único por plan).
 func TestPlanActivity_DosEnElMismoSequenceNo(t *testing.T) {
 	db := testutils.SetupTestDB(t)
@@ -483,24 +493,27 @@ func TestPlanActivity_DosEnElMismoSequenceNo(t *testing.T) {
 
 	resp, err := svc.Create(nil, owner.ID, trainingplan.TrainingPlanRequest{
 		OwnerID: owner.ID, Name: "Plan con dos actividades el día 1", DayCount: 2,
-		Days: []trainingplan.PlanDayRequest{
-			{SequenceNo: 1, Kind: "other", OtherName: strPtrTP("Elongación")},
-			{SequenceNo: 1, Kind: "other", OtherName: strPtrTP("Núcleo")},
+		Days: []trainingplan.PlanDaySlot{
+			{SequenceNo: 1, Activities: []trainingplan.PlanActivityPayload{
+				{Position: 1, Kind: "other", OtherName: strPtrTP("Elongación")},
+				{Position: 2, Kind: "other", OtherName: strPtrTP("Núcleo")},
+			}},
 		},
 	})
 
 	require.NoError(t, err)
-	require.Len(t, resp.Days, 2)
+	require.Len(t, resp.Days, 1, "un solo slot (sequence_no 1), con las dos actividades agrupadas")
 	assert.Equal(t, 1, resp.Days[0].SequenceNo)
-	assert.Equal(t, 1, resp.Days[1].SequenceNo)
+	require.Len(t, resp.Days[0].Activities, 2)
 
 	got, err := svc.Get(nil, resp.ID)
 	require.NoError(t, err)
-	require.Len(t, got.Days, 2, "las dos actividades del mismo sequence_no se leen de vuelta")
+	require.Len(t, got.Days, 1)
+	require.Len(t, got.Days[0].Activities, 2, "las dos actividades del mismo sequence_no se leen de vuelta")
 }
 
 // TestPlanActivity_SequenceNoConHuecos: un plan de day_count:7 con
-// actividades solo en 1 y 3 se guarda; los días 2 y 4-7 quedan sin filas.
+// actividades solo en 1 y 3 se guarda; los días 2 y 4-7 quedan sin slot.
 func TestPlanActivity_SequenceNoConHuecos(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	planDao := daos.NewTrainingPlanDao(db)
@@ -510,14 +523,14 @@ func TestPlanActivity_SequenceNoConHuecos(t *testing.T) {
 
 	resp, err := svc.Create(nil, owner.ID, trainingplan.TrainingPlanRequest{
 		OwnerID: owner.ID, Name: "Plan con huecos", DayCount: 7,
-		Days: []trainingplan.PlanDayRequest{
-			{SequenceNo: 1, Kind: "other", OtherName: strPtrTP("Elongación")},
-			{SequenceNo: 3, Kind: "other", OtherName: strPtrTP("Núcleo")},
+		Days: []trainingplan.PlanDaySlot{
+			oneActivitySlot(1, trainingplan.PlanActivityPayload{Position: 1, Kind: "other", OtherName: strPtrTP("Elongación")}),
+			oneActivitySlot(3, trainingplan.PlanActivityPayload{Position: 1, Kind: "other", OtherName: strPtrTP("Núcleo")}),
 		},
 	})
 
 	require.NoError(t, err)
-	require.Len(t, resp.Days, 2, "solo hay filas para 1 y 3 — 2 y 4..7 quedan sin fila, no con una fila 'rest'")
+	require.Len(t, resp.Days, 2, "solo hay slot para 1 y 3 — 2 y 4..7 quedan sin slot, no con uno 'rest'")
 	assert.Equal(t, 1, resp.Days[0].SequenceNo)
 	assert.Equal(t, 3, resp.Days[1].SequenceNo)
 	assert.Equal(t, 7, resp.DayCount)
@@ -535,8 +548,8 @@ func TestDayCount_NoSeDerivaDeLasFilas(t *testing.T) {
 
 	resp, err := svc.Create(nil, owner.ID, trainingplan.TrainingPlanRequest{
 		OwnerID: owner.ID, Name: "Plan de 7 días, última fila en 5", DayCount: 7,
-		Days: []trainingplan.PlanDayRequest{
-			{SequenceNo: 5, Kind: "other", OtherName: strPtrTP("Elongación")},
+		Days: []trainingplan.PlanDaySlot{
+			oneActivitySlot(5, trainingplan.PlanActivityPayload{Position: 1, Kind: "other", OtherName: strPtrTP("Elongación")}),
 		},
 	})
 
@@ -554,13 +567,13 @@ func TestDayCount_FueraDeRango_422(t *testing.T) {
 
 	_, errTooFew := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{
 		OwnerID: 7, Name: "Plan muy corto", DayCount: 1,
-		Days: []trainingplan.PlanDayRequest{{SequenceNo: 1, Kind: "other", OtherName: strPtrTP("Elongación")}},
+		Days: []trainingplan.PlanDaySlot{oneActivitySlot(1, trainingplan.PlanActivityPayload{Position: 1, Kind: "other", OtherName: strPtrTP("Elongación")})},
 	})
 	assert.ErrorIs(t, errTooFew, ErrPlanInvalidDayCount)
 
 	_, errTooMany := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{
 		OwnerID: 7, Name: "Plan muy largo", DayCount: 32,
-		Days: []trainingplan.PlanDayRequest{{SequenceNo: 1, Kind: "other", OtherName: strPtrTP("Elongación")}},
+		Days: []trainingplan.PlanDaySlot{oneActivitySlot(1, trainingplan.PlanActivityPayload{Position: 1, Kind: "other", OtherName: strPtrTP("Elongación")})},
 	})
 	assert.ErrorIs(t, errTooMany, ErrPlanInvalidDayCount)
 }
@@ -572,7 +585,7 @@ func TestSequenceNoMayorQueDayCount_422(t *testing.T) {
 
 	_, err := svc.Create(nil, 7, trainingplan.TrainingPlanRequest{
 		OwnerID: 7, Name: "Plan con sequence_no fuera de rango", DayCount: 5,
-		Days: []trainingplan.PlanDayRequest{{SequenceNo: 6, Kind: "other", OtherName: strPtrTP("Elongación")}},
+		Days: []trainingplan.PlanDaySlot{oneActivitySlot(6, trainingplan.PlanActivityPayload{Position: 1, Kind: "other", OtherName: strPtrTP("Elongación")})},
 	})
 
 	assert.ErrorIs(t, err, ErrPlanInvalidSequence)

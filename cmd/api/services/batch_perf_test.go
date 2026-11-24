@@ -141,11 +141,11 @@ func TestValidateAndBuildDays_SingleQueryForAllSessions(t *testing.T) {
 
 	sessionID1, sessionID2 := int64(1), int64(2)
 	otherName := "Elongación"
-	days := []trainingplan.PlanDayRequest{
-		{SequenceNo: 1, Kind: "training", SessionID: &sessionID1},
-		{SequenceNo: 2, Kind: "training", SessionID: &sessionID2},
-		{SequenceNo: 3, Kind: "training", SessionID: &sessionID1},
-		{SequenceNo: 4, Kind: "other", OtherName: &otherName},
+	days := []trainingplan.PlanDaySlot{
+		{SequenceNo: 1, Activities: []trainingplan.PlanActivityPayload{{Position: 1, Kind: "training", SessionID: &sessionID1}}},
+		{SequenceNo: 2, Activities: []trainingplan.PlanActivityPayload{{Position: 1, Kind: "training", SessionID: &sessionID2}}},
+		{SequenceNo: 3, Activities: []trainingplan.PlanActivityPayload{{Position: 1, Kind: "training", SessionID: &sessionID1}}},
+		{SequenceNo: 4, Activities: []trainingplan.PlanActivityPayload{{Position: 1, Kind: "other", OtherName: &otherName}}},
 	}
 
 	rows, err := svc.validateAndBuildDays(nil, 4, days)

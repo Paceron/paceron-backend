@@ -281,31 +281,32 @@ func fullTrainingPlanRequest(ownerID int64, spec fullTrainingPlanSpec, sessionID
 		OwnerID: ownerID, Name: spec.name,
 		Description: strPtr(fullSeedMarker + " Plan secuencial del perfil full."),
 		DayCount:    spec.days,
-		Days:        make([]trainingplan.PlanDayRequest, 0, len(spec.assignments)),
+		Days:        make([]trainingplan.PlanDaySlot, 0, len(spec.assignments)),
 	}
 	// Sin kind "rest": un sequence_no sin entrada en spec.assignments queda
-	// sin fila (design.md §7.3) — day_count sigue siendo spec.days, mandado
-	// explícito arriba, nunca derivado de cuántas filas termina teniendo Days.
+	// sin slot (design.md §7.3/§8.6) — day_count sigue siendo spec.days,
+	// mandado explícito arriba, nunca derivado de cuántos slots/actividades
+	// termina teniendo Days.
 	for sequence := 1; sequence <= spec.days; sequence++ {
 		assigned, ok := spec.assignments[sequence]
 		if !ok {
 			continue
 		}
-		day := trainingplan.PlanDayRequest{SequenceNo: sequence, Kind: assigned.kind}
+		activity := trainingplan.PlanActivityPayload{Position: 1, Kind: assigned.kind}
 		switch assigned.kind {
 		case string(constants.PlanDayKindTraining):
 			sessionID := sessionIDs[assigned.sessionKey]
-			day.SessionID = &sessionID
-			day.DefaultPresencial = boolPtr(assigned.presencial)
+			activity.SessionID = &sessionID
+			activity.DefaultPresencial = boolPtr(assigned.presencial)
 			if assigned.presencial {
-				day.DefaultTimeFrom = strPtr(assigned.timeFrom)
-				day.DefaultTimeTo = strPtr(assigned.timeTo)
-				day.DefaultLocation = &location
+				activity.DefaultTimeFrom = strPtr(assigned.timeFrom)
+				activity.DefaultTimeTo = strPtr(assigned.timeTo)
+				activity.DefaultLocation = &location
 			}
 		case string(constants.PlanDayKindOther):
-			day.OtherName = strPtr(assigned.otherName)
+			activity.OtherName = strPtr(assigned.otherName)
 		}
-		req.Days = append(req.Days, day)
+		req.Days = append(req.Days, trainingplan.PlanDaySlot{SequenceNo: sequence, Activities: []trainingplan.PlanActivityPayload{activity}})
 	}
 	return req
 }
