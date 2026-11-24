@@ -169,9 +169,9 @@ func (s *fullSeeder) seedFullCatalog() error {
 			if !containsFullSeedMarker(pointerValue(existing.Description)) {
 				return fmt.Errorf("plan full %q ya existe sin marker %s", spec.key, fullSeedMarker)
 			}
-			name, description := req.Name, pointerValue(req.Description)
+			name, description, dayCount := req.Name, pointerValue(req.Description), req.DayCount
 			updated, err := planService.Update(nil, existing.ID, ownerID, trainingplan.TrainingPlanUpdateRequest{
-				Name: &name, Description: &description, Days: &req.Days,
+				Name: &name, Description: &description, DayCount: &dayCount, Days: &req.Days,
 			})
 			if err != nil {
 				return fmt.Errorf("actualizar plan full %q: %w", spec.key, err)
@@ -280,25 +280,30 @@ func fullTrainingPlanRequest(ownerID int64, spec fullTrainingPlanSpec, sessionID
 	req := trainingplan.TrainingPlanRequest{
 		OwnerID: ownerID, Name: spec.name,
 		Description: strPtr(fullSeedMarker + " Plan secuencial del perfil full."),
-		Days:        make([]trainingplan.PlanDayRequest, 0, spec.days),
+		DayCount:    spec.days,
+		Days:        make([]trainingplan.PlanDayRequest, 0, len(spec.assignments)),
 	}
+	// Sin kind "rest": un sequence_no sin entrada en spec.assignments queda
+	// sin fila (design.md §7.3) — day_count sigue siendo spec.days, mandado
+	// explícito arriba, nunca derivado de cuántas filas termina teniendo Days.
 	for sequence := 1; sequence <= spec.days; sequence++ {
-		day := trainingplan.PlanDayRequest{SequenceNo: sequence, Kind: string(constants.PlanDayKindRest)}
-		if assigned, ok := spec.assignments[sequence]; ok {
-			day.Kind = assigned.kind
-			switch assigned.kind {
-			case string(constants.PlanDayKindTraining):
-				sessionID := sessionIDs[assigned.sessionKey]
-				day.SessionID = &sessionID
-				day.DefaultPresencial = boolPtr(assigned.presencial)
-				if assigned.presencial {
-					day.DefaultTimeFrom = strPtr(assigned.timeFrom)
-					day.DefaultTimeTo = strPtr(assigned.timeTo)
-					day.DefaultLocation = &location
-				}
-			case string(constants.PlanDayKindOther):
-				day.OtherName = strPtr(assigned.otherName)
+		assigned, ok := spec.assignments[sequence]
+		if !ok {
+			continue
+		}
+		day := trainingplan.PlanDayRequest{SequenceNo: sequence, Kind: assigned.kind}
+		switch assigned.kind {
+		case string(constants.PlanDayKindTraining):
+			sessionID := sessionIDs[assigned.sessionKey]
+			day.SessionID = &sessionID
+			day.DefaultPresencial = boolPtr(assigned.presencial)
+			if assigned.presencial {
+				day.DefaultTimeFrom = strPtr(assigned.timeFrom)
+				day.DefaultTimeTo = strPtr(assigned.timeTo)
+				day.DefaultLocation = &location
 			}
+		case string(constants.PlanDayKindOther):
+			day.OtherName = strPtr(assigned.otherName)
 		}
 		req.Days = append(req.Days, day)
 	}

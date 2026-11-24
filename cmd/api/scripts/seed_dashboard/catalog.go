@@ -215,23 +215,26 @@ func (p planTemplate) sessionKeyForSeq(seq int) string {
 	return ""
 }
 
-// planDayRequest arma los 7 PlanDayRequest de una semana: martes y jueves son de
-// entrenamiento (presenciales, con horario y lugar), el resto descanso.
+// planDayRequest arma los PlanDayRequest de una semana: martes y jueves son
+// de entrenamiento (presenciales, con horario y lugar); el resto de los
+// sequence_no de la semana quedan sin fila — un slot sin actividades ES el
+// descanso (design.md §7.3, asignaciones-multiples-por-dia), ya no hay un
+// kind "rest" que escribir.
 // sessionIDs traduce la clave de la plantilla al id de `sessions`.
 func (p planTemplate) planDayRequest(sessionIDs map[string]int64) []trainingplan.PlanDayRequest {
 	location := trainingplan.Location{Lat: -34.6037, Lng: -58.3816, Label: strPtr("Parque Sarmiento")}
 	days := make([]trainingplan.PlanDayRequest, 0, planDaysPerWeek)
 	for seq := 1; seq <= planDaysPerWeek; seq++ {
-		day := trainingplan.PlanDayRequest{SequenceNo: seq, Kind: string(constants.PlanDayKindRest)}
-		if key := p.sessionKeyForSeq(seq); key != "" {
-			day.Kind = string(constants.PlanDayKindTraining)
-			day.SessionID = int64Ptr(sessionIDs[key])
-			if seq == planDayTuesday || seq == planDayThursday {
-				day.DefaultPresencial = boolPtr(true)
-				day.DefaultTimeFrom = strPtr(p.PresencialFrom)
-				day.DefaultTimeTo = strPtr(p.PresencialTo)
-				day.DefaultLocation = &location
-			}
+		key := p.sessionKeyForSeq(seq)
+		if key == "" {
+			continue
+		}
+		day := trainingplan.PlanDayRequest{SequenceNo: seq, Kind: string(constants.PlanDayKindTraining), SessionID: int64Ptr(sessionIDs[key])}
+		if seq == planDayTuesday || seq == planDayThursday {
+			day.DefaultPresencial = boolPtr(true)
+			day.DefaultTimeFrom = strPtr(p.PresencialFrom)
+			day.DefaultTimeTo = strPtr(p.PresencialTo)
+			day.DefaultLocation = &location
 		}
 		days = append(days, day)
 	}

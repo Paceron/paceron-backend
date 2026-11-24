@@ -18,7 +18,7 @@ import (
 var (
 	ErrPlanNotFound          = errors.New("plan no encontrado")
 	ErrPlanInvalidDayCount   = errors.New("el plan debe tener entre 2 y 31 días")
-	ErrPlanInvalidSequence   = errors.New("sequence_no debe cubrir 1..N sin huecos ni repetidos")
+	ErrPlanInvalidSequence   = errors.New("sequence_no debe estar entre 1 y day_count")
 	ErrPlanInvalidDayKind    = errors.New("kind de día inválido")
 	ErrPlanDayFieldMismatch  = errors.New("combinación de campos inválida para el kind del día")
 	ErrPlanSessionNotFound   = errors.New("session_id referenciado no encontrado")
@@ -53,17 +53,21 @@ func NewTrainingPlanService(
 	}
 }
 
-func (s *trainingPlanService) validateAndBuildDays(ctx *gin.Context, days []trainingplan.PlanDayRequest) ([]dbs.PlanActivity, error) {
-	n := len(days)
-	if n < 2 || n > 31 {
+// validateAndBuildDays valida dayCount (2..31, SIEMPRE el valor que manda el
+// cliente — nunca derivado de len(days) ni de max(sequence_no), design.md
+// §7.5) y que cada SequenceNo de days caiga en 1..dayCount. sequence_no ya
+// no es único por plan (puede haber N actividades en el mismo slot) y puede
+// tener huecos (un slot sin ninguna actividad es, simplemente, un
+// sequence_no sin filas — el ex "rest", sin representación server-side).
+func (s *trainingPlanService) validateAndBuildDays(ctx *gin.Context, dayCount int, days []trainingplan.PlanDayRequest) ([]dbs.PlanActivity, error) {
+	if dayCount < 2 || dayCount > 31 {
 		return nil, ErrPlanInvalidDayCount
 	}
-	seen := make(map[int]bool, n)
+	n := len(days)
 	for _, d := range days {
-		if d.SequenceNo < 1 || d.SequenceNo > n || seen[d.SequenceNo] {
+		if d.SequenceNo < 1 || d.SequenceNo > dayCount {
 			return nil, ErrPlanInvalidSequence
 		}
-		seen[d.SequenceNo] = true
 	}
 
 	sessionIDs := make([]int64, 0, n)
@@ -98,10 +102,6 @@ func (s *trainingPlanService) validateAndBuildDays(ctx *gin.Context, days []trai
 			}
 		case string(constants.PlanDayKindOther):
 			if d.OtherName == nil || d.SessionID != nil {
-				return nil, ErrPlanDayFieldMismatch
-			}
-		case string(constants.PlanDayKindRest):
-			if d.OtherName != nil || d.SessionID != nil {
 				return nil, ErrPlanDayFieldMismatch
 			}
 		}
@@ -183,7 +183,7 @@ func (s *trainingPlanService) toResponse(ctx *gin.Context, planDB *dbs.TrainingP
 	}
 	return &trainingplan.TrainingPlanResponse{
 		ID: planDB.ID, OwnerID: planDB.OwnerID, Name: planDB.Name, Description: planDB.Description,
-		Days: dayResponses, CreatedAt: planDB.CreatedAt, UpdatedAt: planDB.UpdatedAt,
+		DayCount: planDB.DayCount, Days: dayResponses, CreatedAt: planDB.CreatedAt, UpdatedAt: planDB.UpdatedAt,
 	}, nil
 }
 
@@ -191,11 +191,11 @@ func (s *trainingPlanService) Create(ctx *gin.Context, callerID int64, req train
 	if req.OwnerID != callerID {
 		return nil, ErrCatalogForbidden
 	}
-	rows, err := s.validateAndBuildDays(ctx, req.Days)
+	rows, err := s.validateAndBuildDays(ctx, req.DayCount, req.Days)
 	if err != nil {
 		return nil, err
 	}
-	planDB := &dbs.TrainingPlan{OwnerID: req.OwnerID, Name: req.Name, Description: req.Description}
+	planDB := &dbs.TrainingPlan{OwnerID: req.OwnerID, Name: req.Name, Description: req.Description, DayCount: req.DayCount}
 	if err := s.trainingPlanDao.Create(ctx, planDB); err != nil {
 		customlogger.Error(ctx, "error creating training plan", err, customlogger.TagMethod("Create"))
 		return nil, fmt.Errorf("error al crear plan")
@@ -225,12 +225,14 @@ func (s *trainingPlanService) Update(ctx *gin.Context, id, callerID int64, req t
 	if req.Description != nil {
 		planDB.Description = req.Description
 	}
-	if err := s.trainingPlanDao.Update(ctx, planDB); err != nil {
-		customlogger.Error(ctx, "error updating training plan", err, customlogger.TagMethod("Update"))
-		return nil, fmt.Errorf("error al editar plan")
-	}
+	// DayCount y Days viajan juntos: reemplazar las actividades sin decir
+	// cuántos días tiene el plan dejaría la validación sin ningún valor
+	// autoritativo contra el que chequear sequence_no (design.md §7.5).
 	if req.Days != nil {
-		rows, err := s.validateAndBuildDays(ctx, *req.Days)
+		if req.DayCount == nil {
+			return nil, ErrPlanInvalidDayCount
+		}
+		rows, err := s.validateAndBuildDays(ctx, *req.DayCount, *req.Days)
 		if err != nil {
 			return nil, err
 		}
@@ -238,6 +240,11 @@ func (s *trainingPlanService) Update(ctx *gin.Context, id, callerID int64, req t
 			customlogger.Error(ctx, "error replacing plan days", err, customlogger.TagMethod("Update"))
 			return nil, fmt.Errorf("error al editar plan")
 		}
+		planDB.DayCount = *req.DayCount
+	}
+	if err := s.trainingPlanDao.Update(ctx, planDB); err != nil {
+		customlogger.Error(ctx, "error updating training plan", err, customlogger.TagMethod("Update"))
+		return nil, fmt.Errorf("error al editar plan")
 	}
 	return s.toResponse(ctx, planDB)
 }
@@ -282,7 +289,7 @@ func (s *trainingPlanService) Clone(ctx *gin.Context, id, callerID int64) (*trai
 		customlogger.Error(ctx, "error loading plan days", err, customlogger.TagMethod("Clone"))
 		return nil, fmt.Errorf("error al clonar plan")
 	}
-	clone := &dbs.TrainingPlan{OwnerID: original.OwnerID, Name: original.Name + " (copia)", Description: original.Description}
+	clone := &dbs.TrainingPlan{OwnerID: original.OwnerID, Name: original.Name + " (copia)", Description: original.Description, DayCount: original.DayCount}
 	if err := s.trainingPlanDao.Create(ctx, clone); err != nil {
 		customlogger.Error(ctx, "error creating cloned plan", err, customlogger.TagMethod("Clone"))
 		return nil, fmt.Errorf("error al clonar plan")
@@ -341,7 +348,7 @@ func (s *trainingPlanService) List(ctx *gin.Context, ownerID int64) ([]trainingp
 		}
 		responses[i] = trainingplan.TrainingPlanResponse{
 			ID: plans[i].ID, OwnerID: plans[i].OwnerID, Name: plans[i].Name, Description: plans[i].Description,
-			Days: dayResponses, CreatedAt: plans[i].CreatedAt, UpdatedAt: plans[i].UpdatedAt,
+			DayCount: plans[i].DayCount, Days: dayResponses, CreatedAt: plans[i].CreatedAt, UpdatedAt: plans[i].UpdatedAt,
 		}
 	}
 	return responses, nil

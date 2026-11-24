@@ -530,7 +530,13 @@ func (s *calendarService) buildRow(ctx *gin.Context, groupID int64, date time.Ti
 	return row, nil
 }
 
-func calendarRequestFromPlanDay(day dbs.PlanActivity) (calendar.CalendarDayRequest, error) {
+// calendarRequestFromPlanActivity (antes calendarRequestFromPlanDay) traduce
+// una fila de PlanActivity a un CalendarDayRequest para el stamp. Sin kind
+// "rest": una plantilla sin actividades en un sequence_no no genera ninguna
+// fila para ese slot (ver el loop que construye `idx`/`targetDates` en
+// Stamp, que solo itera sobre filas de planDays — un slot vacío no aparece
+// ahí, así que nunca llega a esta función ni produce contenido fantasma).
+func calendarRequestFromPlanActivity(day dbs.PlanActivity) (calendar.CalendarDayRequest, error) {
 	req := calendar.CalendarDayRequest{Kind: day.Kind, SessionID: day.SessionID, OtherName: day.OtherName}
 	if day.DefaultPresencial {
 		isPresencial := true
@@ -1513,7 +1519,7 @@ func (s *calendarService) Stamp(ctx *gin.Context, groupID, callerID int64, req c
 		return calendar.CalendarMutationResponse{Days: []calendar.CalendarDayResponse{}}, nil
 	}
 	for _, planDay := range idx {
-		planReq, err := calendarRequestFromPlanDay(planDays[planDay])
+		planReq, err := calendarRequestFromPlanActivity(planDays[planDay])
 		if err != nil {
 			return calendar.CalendarMutationResponse{}, err
 		}
@@ -1568,7 +1574,7 @@ func (s *calendarService) Stamp(ctx *gin.Context, groupID, callerID int64, req c
 		for j, date := range targetDates {
 			i := idx[j]
 			existing := existingByDate[date.Format("2006-01-02")]
-			planReq, err := calendarRequestFromPlanDay(planDays[i])
+			planReq, err := calendarRequestFromPlanActivity(planDays[i])
 			if err != nil {
 				return err
 			}

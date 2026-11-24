@@ -355,7 +355,7 @@ func TestCalendarService_Stamp_Success(t *testing.T) {
 	require.NoError(t, db.Create(plan).Error)
 	sessionID := session.ID
 	planDays := []dbs.PlanActivity{
-		{PlanID: plan.ID, SequenceNo: 1, Kind: "rest"},
+		{PlanID: plan.ID, SequenceNo: 1, Kind: "other", OtherName: strPtr("Descanso activo")},
 		{PlanID: plan.ID, SequenceNo: 2, Kind: "training", SessionID: &sessionID},
 	}
 	require.NoError(t, db.Create(&planDays).Error)
@@ -368,6 +368,61 @@ func TestCalendarService_Stamp_Success(t *testing.T) {
 	stampedDays, err := calendarDao.FindByGroupAndRange(nil, group.ID, time.Date(2099, 10, 1, 0, 0, 0, 0, time.UTC), time.Date(2099, 10, 2, 0, 0, 0, 0, time.UTC))
 	require.NoError(t, err)
 	assert.Len(t, stampedDays, 2, "las 2 filas del plan deben haber quedado commiteadas por la transacción")
+}
+
+// TestCalendarService_Stamp_EmptySlotProducesNoPhantomRow: la pregunta
+// central de la Tarea 9 (ver task-9-brief.md). Un plan de day_count:3 con
+// actividad SOLO en sequence_no 2 (1 y 3 quedan sin ninguna fila de
+// PlanActivity, el ex "rest") debe estampar EXACTAMENTE 1 fila de
+// calendario — nunca una fila fantasma de algún otro kind para los
+// sequence_no vacíos. Stamp.idx/targetDates/rows se construyen iterando
+// sobre `planDays` (las filas reales de PlanActivity, ver calendar_service.go
+// Stamp) — un slot sin fila nunca entra a esos arrays, así que no hay forma
+// de que produzca contenido.
+func TestCalendarService_Stamp_EmptySlotProducesNoPhantomRow(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	groupDao := daos.NewGroupDao(db)
+	teamDao := daos.NewTeamDao(db)
+	groupUserDao := daos.NewGroupUserDao(db)
+	trainingPlanDao := daos.NewTrainingPlanDao(db)
+	planActivityDao := daos.NewPlanActivityDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
+	svc := NewCalendarService(calendarDao, groupDao, teamDao, groupUserDao, nil, trainingPlanDao, planActivityDao, nil, db)
+
+	owner := &dbs.User{Name: "Test", Surname: "Owner", Email: "calendar-stamp-emptyslot@test.com", DNI: "50000103", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
+	require.NoError(t, db.Create(owner).Error)
+	team := &dbs.Team{Name: "Equipo stamp empty slot", MaxMembers: 10, OwnerID: owner.ID}
+	require.NoError(t, db.Create(team).Error)
+	group := &dbs.Group{Name: "Grupo stamp empty slot", TeamID: team.ID, IsMain: true}
+	require.NoError(t, db.Create(group).Error)
+
+	plan := &dbs.TrainingPlan{OwnerID: owner.ID, Name: "Plan con slot vacio", DayCount: 3}
+	require.NoError(t, db.Create(plan).Error)
+	// Solo sequence_no 2 tiene fila — 1 y 3 quedan sin ninguna actividad.
+	planDays := []dbs.PlanActivity{
+		{PlanID: plan.ID, SequenceNo: 2, Kind: "other", OtherName: strPtr("Elongación")},
+	}
+	require.NoError(t, db.Create(&planDays).Error)
+
+	resp, err := svc.Stamp(nil, group.ID, owner.ID, calendar.StampRequest{PlanID: plan.ID, StartDate: "2099-11-01"})
+
+	require.NoError(t, err)
+	require.Len(t, resp.Days, 1, "day_count:3 con una sola actividad estampa exactamente 1 fila, no 3")
+	assert.Equal(t, "2099-11-02", resp.Days[0].Date, "sequence_no 2 cae en start+1")
+
+	stampedDays, err := calendarDao.FindByGroupAndRange(nil, group.ID,
+		time.Date(2099, 11, 1, 0, 0, 0, 0, time.UTC), time.Date(2099, 11, 3, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	require.Len(t, stampedDays, 1, "ninguna fila fantasma para los sequence_no 1 y 3, vacíos")
+	assert.Equal(t, "2099-11-02", stampedDays[0].Date.Format("2006-01-02"))
+
+	day1, err := calendarDao.FindByGroupAndDate(nil, group.ID, time.Date(2099, 11, 1, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	assert.Nil(t, day1, "sequence_no 1 vacío no genera ninguna fila para start")
+
+	day3, err := calendarDao.FindByGroupAndDate(nil, group.ID, time.Date(2099, 11, 3, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	assert.Nil(t, day3, "sequence_no 3 vacío no genera ninguna fila para start+2")
 }
 
 func TestCalendarService_Stamp_PlanFromOtherOwnerForbidden(t *testing.T) {
@@ -407,7 +462,7 @@ func TestCalendarService_Bulk_Success(t *testing.T) {
 	group := &dbs.Group{Name: "Grupo bulk", TeamID: team.ID, IsMain: true}
 	require.NoError(t, db.Create(group).Error)
 
-	resp, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{"2099-10-01", "2099-10-02"}, Kind: "rest"})
+	resp, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{"2099-10-01", "2099-10-02"}, Kind: "other", OtherName: strPtr("Descanso activo")})
 
 	require.NoError(t, err)
 	assert.Len(t, resp.Days, 2)
@@ -536,7 +591,7 @@ func TestCalendarService_Stamp_ConflictWithoutForce(t *testing.T) {
 		return &dbs.TrainingPlan{ID: id, OwnerID: 7}, nil
 	}}
 	dayDao := &mockPlanDayDao{findByPlanFn: func(ctx *gin.Context, planID int64) ([]dbs.PlanActivity, error) {
-		return []dbs.PlanActivity{{SequenceNo: 1, Kind: "rest"}}, nil
+		return []dbs.PlanActivity{{SequenceNo: 1, Kind: "other", OtherName: strPtr("Descanso activo")}}, nil
 	}}
 	occupiedDate, _ := time.Parse("2006-01-02", "2099-10-01")
 	calDao := &mockGroupCalendarDao{findByGroupAndRangeFn: func(ctx *gin.Context, groupID int64, from, to time.Time) ([]dbs.GroupAssignment, error) {
@@ -1142,7 +1197,7 @@ func TestCalendarService_CreateAssignment_PresencialSuccessRoundTrip(t *testing.
 	timeFrom := "18:30"
 	timeTo := "19:30"
 	req := calendar.CalendarDayRequest{
-		Kind: "rest", IsPresencial: &isPresencial, TimeFrom: &timeFrom, TimeTo: &timeTo,
+		Kind: "other", OtherName: strPtr("Descanso activo"), IsPresencial: &isPresencial, TimeFrom: &timeFrom, TimeTo: &timeTo,
 		Location: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
 	}
 
@@ -1172,7 +1227,7 @@ func TestCalendarService_CreateAssignment_PresencialInvalidTimeFormat(t *testing
 	timeFrom := "not-a-time"
 	timeTo := "19:30"
 	req := calendar.CalendarDayRequest{
-		Kind: "rest", IsPresencial: &isPresencial, TimeFrom: &timeFrom, TimeTo: &timeTo,
+		Kind: "other", OtherName: strPtr("Descanso activo"), IsPresencial: &isPresencial, TimeFrom: &timeFrom, TimeTo: &timeTo,
 		Location: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
 	}
 
@@ -1194,7 +1249,7 @@ func TestCalendarService_CreateAssignment_PresencialTimeToBeforeFrom(t *testing.
 	timeFrom := "19:30"
 	timeTo := "18:30"
 	req := calendar.CalendarDayRequest{
-		Kind: "rest", IsPresencial: &isPresencial, TimeFrom: &timeFrom, TimeTo: &timeTo,
+		Kind: "other", OtherName: strPtr("Descanso activo"), IsPresencial: &isPresencial, TimeFrom: &timeFrom, TimeTo: &timeTo,
 		Location: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
 	}
 

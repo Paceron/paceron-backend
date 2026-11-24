@@ -176,7 +176,25 @@ func (s *fullSeeder) resolveFullClockForPlan(planID int64) error {
 	if len(dates) == 0 {
 		return nil
 	}
-	anchor := fullDBDate(dates[0])
+	// dates[0] (la fecha más chica estampada) ya NO es necesariamente
+	// sequence_no 1 del plan: sin kind "rest" (design.md §7.3), full_21_days
+	// no tiene actividad en su primer sequence_no, así que la fila más
+	// vieja corresponde al primer sequence_no CON actividad, no al día de
+	// arranque real del plan (start = anchor del Stamp). Hay que restar ese
+	// offset para recuperar el mismo anchor que antes (start del plan).
+	// Default 1 (ningún offset): si el plan no tiene filas de PlanActivity
+	// (ej. datos de test armados a mano sin plan_activities real), Pluck
+	// sobre cero filas no toca minSeq y lo deja en 0 — restar -(0-1) correría
+	// el anchor un día hacia ADELANTE en vez de dejarlo como está.
+	minSeq := 1
+	var minSeqs []int
+	if err := s.db.Model(&dbs.PlanActivity{}).Where("plan_id = ?", planID).Order("sequence_no").Limit(1).Pluck("sequence_no", &minSeqs).Error; err != nil {
+		return fmt.Errorf("resolver sequence_no mínimo del plan ancla full: %w", err)
+	}
+	if len(minSeqs) > 0 {
+		minSeq = minSeqs[0]
+	}
+	anchor := fullDBDate(dates[0]).AddDate(0, 0, -(minSeq - 1))
 	var day dbs.GroupAssignment
 	if err := s.db.Where("group_id = ? AND date = ?", s.scope.groupAMainID, anchor.AddDate(0, 0, 21)).Take(&day).Error; err == nil && day.PresencialOpenedAt != nil {
 		clock := day.PresencialOpenedAt.In(gametime.Location).Add(20 * time.Minute)

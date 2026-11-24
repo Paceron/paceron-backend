@@ -47,7 +47,7 @@ func TestCalendarService_Task3_ClosedUpsertDoesNotWrite(t *testing.T) {
 	}
 	svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 
-	_, err := svc.CreateAssignment(nil, 1, 7, withDate(yesterday, calendar.CalendarDayRequest{Kind: "rest"}))
+	_, err := svc.CreateAssignment(nil, 1, 7, withDate(yesterday, calendar.CalendarDayRequest{Kind: "other", OtherName: strPtr("Descanso activo")}))
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "cerrado")
@@ -134,7 +134,7 @@ func TestCalendarService_Task3_BulkClosedDateRollsBackWholeBatch(t *testing.T) {
 	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: past, Kind: "rest"}))
 	svc := NewCalendarService(calendarDao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
-	_, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{past.Format("2006-01-02"), future.Format("2006-01-02")}, Kind: "rest"})
+	_, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{past.Format("2006-01-02"), future.Format("2006-01-02")}, Kind: "other", OtherName: strPtr("Descanso activo")})
 
 	require.Error(t, err)
 	assert.True(t, errors.Is(err, ErrCalendarDayClosed))
@@ -309,7 +309,7 @@ func TestCalendarService_Task3_BulkInvalidTimeStaysTyped(t *testing.T) {
 	svc := NewCalendarService(&mockGroupCalendarDao{}, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 
 	_, err := svc.Bulk(nil, 1, 7, calendar.BulkRequest{
-		Dates: []string{"2999-10-01"}, Kind: "rest", IsPresencial: &isPresencial,
+		Dates: []string{"2999-10-01"}, Kind: "other", OtherName: strPtr("Descanso activo"), IsPresencial: &isPresencial,
 		PresencialTimeFrom: &from, PresencialTimeTo: &to,
 		PresencialLocation: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
 	})
@@ -373,7 +373,7 @@ func TestCalendarService_Task3_StampClosedDateRollsBackFutureDays(t *testing.T) 
 	require.NoError(t, db.Create(&dbs.SessionExercise{SessionID: session.ID, ExerciseID: exercise.ID, Role: "main"}).Error)
 	plan := &dbs.TrainingPlan{OwnerID: owner.ID, Name: "stamp closed plan"}
 	require.NoError(t, db.Create(plan).Error)
-	require.NoError(t, db.Create([]dbs.PlanActivity{{PlanID: plan.ID, SequenceNo: 1, Kind: "rest"}, {PlanID: plan.ID, SequenceNo: 2, Kind: "training", SessionID: &session.ID}}).Error)
+	require.NoError(t, db.Create([]dbs.PlanActivity{{PlanID: plan.ID, SequenceNo: 1, Kind: "other", OtherName: strPtr("Descanso activo")}, {PlanID: plan.ID, SequenceNo: 2, Kind: "training", SessionID: &session.ID}}).Error)
 	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, daos.NewTrainingPlanDao(db), daos.NewPlanActivityDao(db), nil, db)
 	start := calendarTestDate(-1)
 
@@ -485,7 +485,7 @@ func TestCalendarService_Task3_PlanDayRequestMapsPresencialDefaults(t *testing.T
 	to := time.Date(0, 1, 1, 19, 30, 0, 0, time.UTC)
 	location := `{"lat":-34.6,"lng":-58.4,"label":"pista"}`
 
-	req, err := calendarRequestFromPlanDay(dbs.PlanActivity{Kind: "rest", DefaultPresencial: true, DefaultTimeFrom: &from, DefaultTimeTo: &to, DefaultLocation: &location})
+	req, err := calendarRequestFromPlanActivity(dbs.PlanActivity{Kind: "other", DefaultPresencial: true, DefaultTimeFrom: &from, DefaultTimeTo: &to, DefaultLocation: &location})
 
 	require.NoError(t, err)
 	require.NotNil(t, req.IsPresencial)

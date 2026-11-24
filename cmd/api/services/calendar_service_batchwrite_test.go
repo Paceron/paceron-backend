@@ -194,14 +194,14 @@ func TestCalendarService_Bulk_BatchWriteQueriesConstantes(t *testing.T) {
 		return out
 	}
 
-	resp, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: fechas(3), Kind: "rest"})
+	resp, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: fechas(3), Kind: "other", OtherName: strPtr("Descanso activo")})
 	require.NoError(t, err)
 	require.Len(t, resp.Days, 3)
 	dayQueries := counter
 	t.Logf("bulk 3 días: %d queries", dayQueries)
 
 	counter = 0
-	resp, err = svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: fechas(10), Kind: "rest"})
+	resp, err = svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: fechas(10), Kind: "other", OtherName: strPtr("Descanso activo")})
 	require.NoError(t, err)
 	require.Len(t, resp.Days, 10)
 	t.Logf("bulk 10 días: %d queries", counter)

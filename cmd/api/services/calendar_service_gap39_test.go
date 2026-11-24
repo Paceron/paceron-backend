@@ -35,7 +35,8 @@ func TestGap39_AsyncTodayAllowsAllCalendarWrites(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, stored)
 
-	_, err = svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{todayStr}, Kind: "rest"})
+	otherName := "Descanso activo"
+	_, err = svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{todayStr}, Kind: "other", OtherName: &otherName})
 	require.NoError(t, err)
 
 	require.NoError(t, svc.BulkClear(nil, group.ID, owner.ID, calendar.BulkClearRequest{Dates: []string{todayStr}}))
@@ -43,7 +44,7 @@ func TestGap39_AsyncTodayAllowsAllCalendarWrites(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, stored)
 
-	plan := exclPlan(t, db, owner.ID, "gap39stamp", []string{"rest"}, nil)
+	plan := exclPlan(t, db, owner.ID, "gap39stamp", []string{"other"}, nil)
 	_, err = svc.Stamp(nil, group.ID, owner.ID, calendar.StampRequest{PlanID: plan.ID, StartDate: todayStr})
 	require.NoError(t, err)
 	stored, err = calendarDao.FindByGroupAndDate(nil, group.ID, today)

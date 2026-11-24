@@ -115,23 +115,30 @@ rebanadas A+B, C, D+E y F+G respectivamente).
 
 ## 4. Sin `rest`, `plan_activities` y `day_count` (Tarea 9 del plan)
 
-- [ ] 4.1 Sacar `rest` de `GroupAssignmentKind` y `PlanActivityKind` (`cmd/api/domains/
+- [x] 4.1 Sacar `rest` de `GroupAssignmentKind` y `PlanActivityKind` (`cmd/api/domains/
   constants/`) y de `validateDayFields` — la tabla de combinación de campos por `kind` pierde su
   fila `rest`. Reemplazar `calendarRequestFromPlanDay` por `calendarRequestFromPlanActivity`
   (`calendar_service.go:522`). El DAO de `plan_activities` ordena por `sequence_no, position`.
   También correr de nuevo el `DELETE ... WHERE kind = 'rest'` de la Tarea 1 como red de
   seguridad, antes de sacar el valor del enum — por si quedó alguna fila sembrada entre tareas.
-- [ ] 4.2 Escribir en `cmd/api/services/training_plan_service_test.go`:
+- [x] 4.2 Escribir en `cmd/api/services/training_plan_service_test.go`:
   `TestValidateKind_RestRechazado`, `TestPlanActivity_DosEnElMismoSequenceNo`,
   `TestPlanActivity_SequenceNoConHuecos`, `TestDayCount_NoSeDerivaDeLasFilas` (plan con
   `day_count: 7` y actividades solo hasta `sequence_no: 5` debe leerse con `day_count: 7`, no 5 —
   es el bug que la columna existe para evitar), `TestDayCount_FueraDeRango_422`,
-  `TestSequenceNoMayorQueDayCount_422`.
-- [ ] 4.3 Correr `go test ./cmd/api/services/ -run "TestValidateKind_Rest|TestPlanActivity|
+  `TestSequenceNoMayorQueDayCount_422`. Sumado además `TestCalendarService_Stamp_
+  EmptySlotProducesNoPhantomRow` (`calendar_service_test.go`) contra Postgres real, para la
+  pregunta de la fila fantasma.
+- [x] 4.3 Correr `go test ./cmd/api/services/ -run "TestValidateKind_Rest|TestPlanActivity|
   TestDayCount|TestSequenceNo" -v`. Los tests nuevos deben pasar. Portar los tests que sembraban
   `kind: "rest"` a "sin fila" en este paso. **Gate: tests nuevos en verde, paquete compila** —
-  `go test ./...` completo puede seguir en rojo (ver regla de verde).
-- [ ] 4.4 Commit: `feat(catalog): remove rest kind and allow several activities per plan day`.
+  `go test ./...` completo puede seguir en rojo (ver regla de verde). **Actualización al cerrar
+  la tarea: el paquete completo (`go test ./...`) terminó en verde total**, no solo el gate
+  mínimo — el implementador original dejó ~30 tests de `cmd/api/services`/`controllers`/
+  `scripts/*` sin portar (seguían con `kind: "rest"` contra validación real) y un bug real en
+  el cálculo del ancla de reloj de `full_verify.go`/`full_cleanup.go` (asumía que `dates[0]`
+  era siempre `sequence_no 1`, ya no cierto sin `rest`); todo corregido antes de cerrar.
+- [x] 4.4 Commit: `feat(catalog): remove rest kind and allow several activities per plan day`.
 
 ## 5. `days` anidado en el contrato de planes — gate de verde C (Tarea 10 del plan)
 

@@ -94,7 +94,11 @@ func (s *fullSeeder) stampFullPlan(service services.CalendarServiceInterface, gr
 		return fmt.Errorf("el plan %s no tiene días", planKey)
 	}
 	start = fullDate(start)
-	end := start.AddDate(0, 0, len(planDays)-1)
+	// end usa plan.DayCount, no len(planDays): sin kind "rest" un slot vacío
+	// no tiene fila, así que len(planDays) ya no es la cantidad de días del
+	// plan (design.md §7.5, day_count es autoritativo y no se deriva de las
+	// filas).
+	end := start.AddDate(0, 0, plan.DayCount-1)
 	rows, err := daos.NewGroupAssignmentDao(s.db).FindByGroupAndRange(nil, groupID, start, end)
 	if err != nil {
 		return fmt.Errorf("leer calendario existente para %s: %w", groupKey, err)

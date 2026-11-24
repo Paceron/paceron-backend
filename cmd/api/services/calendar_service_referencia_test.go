@@ -108,10 +108,10 @@ func TestReferencia_PutSinSessionIDSinInstanciaRechaza(t *testing.T) {
 	_, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(date, calendar.CalendarDayRequest{Kind: "training"}))
 	assert.ErrorIs(t, err, ErrCalendarFieldMismatch)
 
-	_, err = svc.CreateAssignment(nil, group.ID, owner.ID, withDate(date, calendar.CalendarDayRequest{Kind: "rest"}))
+	_, err = svc.CreateAssignment(nil, group.ID, owner.ID, withDate(date, calendar.CalendarDayRequest{Kind: "other", OtherName: strPtr("Descanso activo")}))
 	require.NoError(t, err)
 	_, err = svc.CreateAssignment(nil, group.ID, owner.ID, withDate(date, calendar.CalendarDayRequest{Kind: "training"}))
-	assert.ErrorIs(t, err, ErrCalendarFieldMismatch, "dia existente kind=rest tampoco tiene instancia que conservar")
+	assert.ErrorIs(t, err, ErrCalendarFieldMismatch, "dia existente kind=other tampoco tiene instancia que conservar")
 }
 
 // 4.4a: bulk sin session_id sobre N fechas con instancia conserva cada instancia.

@@ -46,7 +46,10 @@ func TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts(t *testing.T
 	before := fullCalendarTableCounts(t, db)
 	require.NoError(t, s.seedCatalogCalendar())
 	assert.Equal(t, before, fullCalendarTableCounts(t, db))
-	assert.Positive(t, s.ids.calendarDays["full_21_days_"+fullCalendarDate(s.now.AddDate(0, 0, -1)).Format("2006-01-02")])
+	// full_21_days arranca en now-21 (sequence_no 1); su última actividad es
+	// sequence_no 20 (now-2), no 21 (now-1, sin asignación — sin kind "rest"
+	// ese slot queda sin fila, design.md §7.3).
+	assert.Positive(t, s.ids.calendarDays["full_21_days_"+fullCalendarDate(s.now.AddDate(0, 0, -2)).Format("2006-01-02")])
 	assert.Positive(t, s.ids.sessionInstances["full_same_team_"+fullCalendarDate(s.now.AddDate(0, 0, 1)).Format("2006-01-02")])
 
 	rangeStart := fullCalendarDate(s.now.AddDate(0, 0, -21))
@@ -54,7 +57,10 @@ func TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts(t *testing.T
 	calendarService := fullCalendarService(db)
 	days, err := calendarService.GetRange(nil, s.ids.groups["group_a_main"], s.ids.users["trainer_1"], rangeStart, rangeEnd)
 	require.NoError(t, err)
-	require.Len(t, days, 36)
+	// 12, no 36: sin kind "rest" cada plan full solo estampa sus
+	// sequence_no con actividad asignada (design.md §7.3) — ya no una fila
+	// por cada día del rango que cubre.
+	require.Len(t, days, 12)
 
 	today := fullCalendarFindDay(t, days, s.now)
 	require.Equal(t, string(constants.GroupCalendarDayKindTraining), today.Kind)
@@ -93,13 +99,20 @@ func TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts(t *testing.T
 	assert.Equal(t, string(constants.GroupCalendarDayKindCancelled), cancelled.Kind)
 	require.NotNil(t, cancelled.CancelledReason)
 	assert.NotEmpty(t, *cancelled.CancelledReason)
-	assertCalendarKindOnOffset(t, days, s.now, 14, string(constants.GroupCalendarDayKindRest))
+	// offset 14 cae en sequence_no 14 de full_14_days, que no tiene entrada
+	// en fullTrainingPlanSpecs — sin kind "rest", ese slot queda sin fila
+	// (design.md §7.3): no hay ningún día de calendario para esa fecha.
+	fullCalendarAssertNoDay(t, days, s.now.AddDate(0, 0, 14))
 
+	// full_21_days tiene 6 actividades asignadas (sequence_no 2,5,8,14,17,20),
+	// no 21 filas — sin kind "rest" los demás sequence_no quedan sin fila
+	// (design.md §7.3), así que la cuenta de calendario estampado por este
+	// plan es len(assignments), no days.
 	var pastCount int64
 	require.NoError(t, db.Model(&dbs.GroupAssignment{}).
 		Where("group_id = ? AND date BETWEEN ? AND ? AND source_plan_id = ?", s.ids.groups["group_a_main"], rangeStart, fullCalendarDate(s.now.AddDate(0, 0, -1)), s.ids.trainingPlans["full_21_days"]).
 		Count(&pastCount).Error)
-	assert.Equal(t, int64(21), pastCount)
+	assert.Equal(t, int64(6), pastCount)
 
 	mainID := s.ids.sessionInstances["today_a_main"]
 	secondaryID := s.ids.sessionInstances["today_a_secondary"]
@@ -350,12 +363,22 @@ func assertFullCatalogContents(t *testing.T, db *gorm.DB, s *fullSeeder) {
 		assert.Positive(t, roles[string(constants.SessionExerciseRoleCooldown)], spec.key)
 	}
 
+	// Sin kind "rest" (design.md §7.3): un plan.days de N no implica N filas
+	// de PlanActivity — solo los sequence_no presentes en spec.assignments
+	// tienen fila. day_count (spec.days) sigue siendo el valor autoritativo
+	// del plan, verificado abajo contra dbs.TrainingPlan, no contra
+	// len(days).
 	for _, spec := range fullTrainingPlanSpecs() {
+		var plan dbs.TrainingPlan
+		require.NoError(t, db.First(&plan, s.ids.trainingPlans[spec.key]).Error)
+		assert.Equal(t, spec.days, plan.DayCount, spec.key)
+
 		var days []dbs.PlanActivity
 		require.NoError(t, db.Where("plan_id = ?", s.ids.trainingPlans[spec.key]).Order("sequence_no").Find(&days).Error)
-		require.Len(t, days, spec.days, spec.key)
-		for index, day := range days {
-			assert.Equal(t, index+1, day.SequenceNo, spec.key)
+		require.Len(t, days, len(spec.assignments), spec.key)
+		for _, day := range days {
+			_, ok := spec.assignments[day.SequenceNo]
+			assert.True(t, ok, "%s: sequence_no %d sin entrada en spec.assignments", spec.key, day.SequenceNo)
 		}
 	}
 }
@@ -420,6 +443,19 @@ func fullCalendarFindDay(t *testing.T, days []calendar.CalendarDayResponse, date
 	}
 	t.Fatalf("no hay día calendario para %s", date.Format("2006-01-02"))
 	return calendar.CalendarDayResponse{}
+}
+
+// fullCalendarAssertNoDay: sin kind "rest", un sequence_no de plan sin
+// actividades asignadas no genera ninguna fila de calendario (design.md
+// §7.3) — el equivalente de "este día es de descanso" es, ahora, la
+// ausencia total de la fecha en la respuesta del GetRange.
+func fullCalendarAssertNoDay(t *testing.T, days []calendar.CalendarDayResponse, date time.Time) {
+	t.Helper()
+	for _, day := range days {
+		if day.Date == date.Format("2006-01-02") {
+			t.Fatalf("no debería haber día calendario para %s (slot sin actividades)", date.Format("2006-01-02"))
+		}
+	}
 }
 
 func fullCalendarHHMM(value time.Time) string {

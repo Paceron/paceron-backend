@@ -267,6 +267,7 @@ func (s *seeder) ensurePlans(sessionIDs map[string]int64) (map[string]int64, err
 			OwnerID:     s.ownerID,
 			Name:        template.Name,
 			Description: seedDescription(fmt.Sprintf("plan %q", template.Name)),
+			DayCount:    planDaysPerWeek,
 			Days:        template.planDayRequest(sessionIDs),
 		})
 		if err != nil {

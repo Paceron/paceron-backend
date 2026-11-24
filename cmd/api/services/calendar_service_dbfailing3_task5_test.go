@@ -98,7 +98,7 @@ func TestDBError_Bulk_DeleteSupersededSelectFails(t *testing.T) {
 	failing := testutils.FailingDB(t, db, nthFail("select", 3))
 	svc := NewCalendarService(dao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)
 
-	_, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{d1.Format("2006-01-02")}, Kind: "rest"})
+	_, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{d1.Format("2006-01-02")}, Kind: "other", OtherName: calStrPtr("Descanso activo")})
 
 	assert.EqualError(t, err, "error al aplicar bulk")
 }
@@ -332,7 +332,7 @@ func TestDBError_Stamp_DeleteSupersededSelectFails(t *testing.T) {
 	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &inst.ID}))
 	plan := &dbs.TrainingPlan{OwnerID: owner.ID, Name: "plan rest dbstamps"}
 	require.NoError(t, db.Create(plan).Error)
-	pd := dbs.PlanActivity{PlanID: plan.ID, SequenceNo: 1, Kind: "rest"}
+	pd := dbs.PlanActivity{PlanID: plan.ID, SequenceNo: 1, Kind: "other", OtherName: calStrPtr("Descanso activo")}
 	require.NoError(t, db.Create(&pd).Error)
 	// SELECTs: #1 FindByGroupAndDate; #2 First del Upsert; #3 HasFeedback.
 	failing := testutils.FailingDB(t, db, nthFail("select", 3))
@@ -366,7 +366,7 @@ func TestDBError_Bulk_UpsertInsertFails(t *testing.T) {
 	failing := testutils.FailingDB(t, db, nthFail("insert", 1))
 	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)
 
-	_, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{"2999-10-05"}, Kind: "rest"})
+	_, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{"2999-10-05"}, Kind: "other", OtherName: calStrPtr("Descanso activo")})
 
 	assert.EqualError(t, err, "error al aplicar bulk")
 }

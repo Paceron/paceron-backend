@@ -322,7 +322,23 @@ func collectFullCalendarRows(db *gorm.DB, state *fullCleanupState) error {
 			return err
 		}
 		if len(dates) > 0 {
-			state.anchor = fullDBDate(dates[0])
+			// dates[0] ya no es necesariamente sequence_no 1 (sin kind
+			// "rest", full_21_days no tiene actividad ahí, design.md §7.3)
+			// — hay que restar el offset del primer sequence_no CON
+			// actividad para recuperar el start real del plan, mismo ajuste
+			// que resolveFullClockForPlan en full_verify.go. Default 1 (sin
+			// offset) si el plan no tiene filas de PlanActivity — Pluck
+			// sobre cero filas no toca minSeq, dejarlo en 0 correría el
+			// anchor un día de más.
+			minSeq := 1
+			var minSeqs []int
+			if err := db.Model(&dbs.PlanActivity{}).Where("plan_id = ?", id).Order("sequence_no").Limit(1).Pluck("sequence_no", &minSeqs).Error; err != nil {
+				return err
+			}
+			if len(minSeqs) > 0 {
+				minSeq = minSeqs[0]
+			}
+			state.anchor = fullDBDate(dates[0]).AddDate(0, 0, -(minSeq - 1))
 		}
 	}
 	groupIDs := fullGroupIDList(state.fullGroupIDs)

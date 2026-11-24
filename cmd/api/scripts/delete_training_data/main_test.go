@@ -53,7 +53,7 @@ func TestNewScope_Fechas(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, time.Date(2026, 11, 15, 0, 0, 0, 0, gametime.Location), sc.from)
 	assert.Nil(t, sc.to)
-	assert.Equal(t, []string{"rest", "other", "training", "cancelled"}, sc.kinds)
+	assert.Equal(t, []string{"other", "training", "cancelled"}, sc.kinds)
 
 	sc, err = newScope(options{team: 29, from: "2026-11-15", to: "2026-11-20"})
 	require.NoError(t, err)
@@ -72,9 +72,9 @@ func TestNewScope_DesdeInvalidoYToAnterior(t *testing.T) {
 }
 
 func TestParseKinds(t *testing.T) {
-	kinds, err := parseKinds("training, rest,training")
+	kinds, err := parseKinds("training, other,training")
 	require.NoError(t, err)
-	assert.Equal(t, []string{"training", "rest"}, kinds)
+	assert.Equal(t, []string{"training", "other"}, kinds)
 
 	_, err = parseKinds("training,nope")
 	require.Error(t, err)

@@ -80,7 +80,7 @@ func TestTrainingPlanService_List_BatchQueriesAndShape(t *testing.T) {
 		// días con sequence_no no correlativo de id: el batch debe ordenar
 		// por sequence_no dentro de cada plan igual que el per-row
 		rows := []dbs.PlanActivity{
-			{SequenceNo: 3, Kind: "rest"},
+			{SequenceNo: 3, Kind: "other", OtherName: strPtrTP("Descanso activo")},
 			{SequenceNo: 1, Kind: "training", SessionID: &sess.ID},
 			{SequenceNo: 2, Kind: "other", OtherName: strPtrTP("Elongación")},
 		}

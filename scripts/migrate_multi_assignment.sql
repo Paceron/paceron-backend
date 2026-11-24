@@ -190,6 +190,35 @@ DROP INDEX IF EXISTS idx_plan_days_plan_id;
 -- ---------------------------------------------------------------------------
 
 -- ---------------------------------------------------------------------------
+-- 6. Red de seguridad (Tarea 9): repite el DELETE del paso 1, pero contra
+--    los nombres de tabla DE DESPUÉS del rename (group_assignments/
+--    plan_activities). Entre la Tarea 1 (que corrió el DELETE original
+--    contra group_calendar_days/plan_days) y la Tarea 9 (que saca 'rest' del
+--    enum de Go), el valor seguía siendo aceptado por
+--    IsValidGroupCalendarDayKind/IsValidPlanDayKind — cualquier escritura
+--    intermedia (un test, un seed corrido a mano) pudo haber sembrado una
+--    fila 'rest' de nuevo. El DELETE es idempotente (no-op sobre una base
+--    ya limpia), así que repetirlo acá no tiene costo. Va DESPUÉS del
+--    rename (paso 3) a propósito — es la red de seguridad para una base que
+--    YA corrió este script una vez y ya tiene los nombres nuevos; sobre una
+--    base que corre el script por primera vez, el paso 1 ya la deja en 0 y
+--    este paso es un no-op.
+-- ---------------------------------------------------------------------------
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'group_assignments') THEN
+    DELETE FROM group_assignments WHERE kind = 'rest';
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = 'plan_activities') THEN
+    DELETE FROM plan_activities WHERE kind = 'rest';
+  END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------
 -- Verificación: correr después de este script y ANTES de levantar el
 -- binario nuevo. Todo en 0 menos la última fila.
 --

@@ -119,7 +119,7 @@ func TestCalendarService_CreateAssignment_SingleReadInTransaction(t *testing.T) 
 		daos.NewGroupUserDao(cdb), nil, nil, nil, nil, cdb,
 	)
 
-	resp, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(date, calendar.CalendarDayRequest{Kind: "rest"}))
+	resp, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(date, calendar.CalendarDayRequest{Kind: "other", OtherName: strPtr("Descanso activo")}))
 
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -131,7 +131,7 @@ func TestCalendarService_CreateAssignment_SingleReadInTransaction(t *testing.T) 
 	assert.Equal(t, 4, counter, "una sola lectura dentro de la transacción")
 
 	counter = 0
-	resp, err = svc.CreateAssignment(nil, group.ID, owner.ID, withDate(date, calendar.CalendarDayRequest{Kind: "rest"}))
+	resp, err = svc.CreateAssignment(nil, group.ID, owner.ID, withDate(date, calendar.CalendarDayRequest{Kind: "other", OtherName: strPtr("Descanso activo")}))
 
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -231,7 +231,7 @@ func TestCalendarService_CreateAssignment_DBPathPresencialValidationBeforeBuildR
 
 	t.Run("missing time", func(t *testing.T) {
 		_, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(time.Now().AddDate(0, 0, 43), calendar.CalendarDayRequest{
-			Kind: "rest", IsPresencial: &isPresencial, TimeTo: &to, Location: location,
+			Kind: "other", OtherName: strPtr("Descanso activo"), IsPresencial: &isPresencial, TimeTo: &to, Location: location,
 		}))
 		assert.ErrorIs(t, err, ErrCalendarFieldMismatch)
 	})
@@ -239,7 +239,7 @@ func TestCalendarService_CreateAssignment_DBPathPresencialValidationBeforeBuildR
 	t.Run("malformed time", func(t *testing.T) {
 		bad := "not-a-time"
 		_, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(time.Now().AddDate(0, 0, 44), calendar.CalendarDayRequest{
-			Kind: "rest", IsPresencial: &isPresencial, TimeFrom: &bad, TimeTo: &to, Location: location,
+			Kind: "other", OtherName: strPtr("Descanso activo"), IsPresencial: &isPresencial, TimeFrom: &bad, TimeTo: &to, Location: location,
 		}))
 		assert.ErrorIs(t, err, ErrCalendarInvalidTimeFormat)
 	})

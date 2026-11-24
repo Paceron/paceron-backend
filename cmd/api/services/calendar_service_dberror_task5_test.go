@@ -191,7 +191,7 @@ func TestDBError_CreateAssignment_Mock_UpsertDaoError(t *testing.T) {
 	}}
 	svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 
-	_, err := svc.CreateAssignment(nil, 1, 7, withDate(time.Now().AddDate(0, 0, 2), calendar.CalendarDayRequest{Kind: "rest"}))
+	_, err := svc.CreateAssignment(nil, 1, 7, withDate(time.Now().AddDate(0, 0, 2), calendar.CalendarDayRequest{Kind: "other", OtherName: calStrPtr("Descanso activo")}))
 
 	require.EqualError(t, err, "error al guardar día de calendario")
 }
@@ -218,7 +218,7 @@ func TestDBError_CreateAssignment_Mock_LocationNoSerializable(t *testing.T) {
 	to := "10:00"
 
 	_, err := svc.CreateAssignment(nil, 1, 7, withDate(time.Now().AddDate(0, 0, 5), calendar.CalendarDayRequest{
-		Kind: "rest", IsPresencial: &isPresencial, TimeFrom: &from, TimeTo: &to,
+		Kind: "other", OtherName: calStrPtr("Descanso activo"), IsPresencial: &isPresencial, TimeFrom: &from, TimeTo: &to,
 		Location: &trainingplan.Location{Lat: math.NaN(), Lng: -34.6},
 	}))
 
@@ -234,7 +234,7 @@ func TestDBError_CreateAssignment_TXSelectDaoError(t *testing.T) {
 	failing := testutils.FailingDB(t, db, nthFail("select", 1))
 	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)
 
-	_, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(time.Now().AddDate(0, 0, 3), calendar.CalendarDayRequest{Kind: "rest"}))
+	_, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(time.Now().AddDate(0, 0, 3), calendar.CalendarDayRequest{Kind: "other", OtherName: calStrPtr("Descanso activo")}))
 
 	assert.EqualError(t, err, "error al guardar día de calendario")
 	assert.NotErrorIs(t, err, ErrCalendarDayClosed, "la falla de DB no debe mapear al sentinel de día cerrado")
@@ -296,7 +296,7 @@ func TestDBError_UpdateAssignment_DeleteSupersededSelectFails(t *testing.T) {
 	failing := testutils.FailingDB(t, db, nthFail("select", 3))
 	svc = NewCalendarService(dao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)
 
-	_, err = svc.UpdateAssignment(nil, seeded[0].ID, owner.ID, calendar.CalendarDayRequest{Kind: "rest"})
+	_, err = svc.UpdateAssignment(nil, seeded[0].ID, owner.ID, calendar.CalendarDayRequest{Kind: "other", OtherName: calStrPtr("Descanso activo")})
 
 	require.Error(t, err)
 	assert.EqualError(t, err, "error al guardar día de calendario")
@@ -308,7 +308,7 @@ func TestDBError_Stamp_TXSelectDaoError(t *testing.T) {
 	owner, group := task3OwnerGroup(t, db, "dberr06")
 	plan := &dbs.TrainingPlan{OwnerID: owner.ID, Name: "plan dberr06"}
 	require.NoError(t, db.Create(plan).Error)
-	sessionDay := dbs.PlanActivity{PlanID: plan.ID, SequenceNo: 1, Kind: "rest"}
+	sessionDay := dbs.PlanActivity{PlanID: plan.ID, SequenceNo: 1, Kind: "other", OtherName: calStrPtr("Descanso activo")}
 	require.NoError(t, db.Create(&sessionDay).Error)
 	failing := testutils.FailingDB(t, db, nthFail("select", 1))
 	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, daos.NewTrainingPlanDao(db), daos.NewPlanActivityDao(db), nil, failing)
@@ -325,7 +325,7 @@ func TestDBError_Bulk_TXSelectDaoError(t *testing.T) {
 	failing := testutils.FailingDB(t, db, nthFail("select", 1))
 	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)
 
-	_, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{"2999-10-01", "2999-10-02"}, Kind: "rest"})
+	_, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{"2999-10-01", "2999-10-02"}, Kind: "other", OtherName: calStrPtr("Descanso activo")})
 
 	assert.EqualError(t, err, "error al aplicar bulk")
 	assert.NotErrorIs(t, err, ErrCalendarDayClosed)

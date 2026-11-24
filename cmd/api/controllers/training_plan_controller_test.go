@@ -65,8 +65,8 @@ func TestTrainingPlanController_Create_Success(t *testing.T) {
 		return &trainingplan.TrainingPlanResponse{ID: 1, Name: req.Name}, nil
 	}}
 	router := setupTrainingPlanRouter(svc, 7)
-	body, _ := json.Marshal(trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", Days: []trainingplan.PlanDayRequest{
-		{SequenceNo: 1, Kind: "rest"}, {SequenceNo: 2, Kind: "rest"},
+	body, _ := json.Marshal(trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 2, Days: []trainingplan.PlanDayRequest{
+		{SequenceNo: 2, Kind: "other", OtherName: strPtrTPController("Elongación")},
 	}})
 	req := httptest.NewRequest(http.MethodPost, "/training-plans", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
@@ -82,7 +82,7 @@ func TestTrainingPlanController_Create_InvalidDayCount(t *testing.T) {
 		return nil, services.ErrPlanInvalidDayCount
 	}}
 	router := setupTrainingPlanRouter(svc, 7)
-	body, _ := json.Marshal(trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", Days: []trainingplan.PlanDayRequest{{SequenceNo: 1, Kind: "rest"}}})
+	body, _ := json.Marshal(trainingplan.TrainingPlanRequest{OwnerID: 7, Name: "Plan", DayCount: 1, Days: []trainingplan.PlanDayRequest{{SequenceNo: 1, Kind: "other", OtherName: strPtrTPController("Elongación")}}})
 	req := httptest.NewRequest(http.MethodPost, "/training-plans", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
@@ -113,8 +113,8 @@ func TestTrainingPlanController_Create_Forbidden(t *testing.T) {
 		return nil, services.ErrCatalogForbidden
 	}}
 	router := setupTrainingPlanRouter(svc, 7)
-	body, _ := json.Marshal(trainingplan.TrainingPlanRequest{OwnerID: 99, Name: "Plan ajeno", Days: []trainingplan.PlanDayRequest{
-		{SequenceNo: 1, Kind: "rest"}, {SequenceNo: 2, Kind: "rest"},
+	body, _ := json.Marshal(trainingplan.TrainingPlanRequest{OwnerID: 99, Name: "Plan ajeno", DayCount: 2, Days: []trainingplan.PlanDayRequest{
+		{SequenceNo: 2, Kind: "other", OtherName: strPtrTPController("Elongación")},
 	}})
 	req := httptest.NewRequest(http.MethodPost, "/training-plans", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")

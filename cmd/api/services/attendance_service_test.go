@@ -657,7 +657,7 @@ func TestAttendanceService_ResolveAttendanceSession_Errors(t *testing.T) {
 			teamOK: true,
 			session: func() *daos.AttendanceSessionContext {
 				c := validSessionCtx()
-				c.Kind = string(constants.GroupCalendarDayKindRest)
+				c.Kind = string(constants.GroupCalendarDayKindOther)
 				return c
 			}(),
 			wantErr: ErrAttendanceSessionNotTraining,

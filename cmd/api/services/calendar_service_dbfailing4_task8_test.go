@@ -20,7 +20,7 @@ func TestDBError_Task8_Stamp_GuardBatchReadFails(t *testing.T) {
 	owner, group := task3OwnerGroup(t, db, "dbtask8s")
 	plan := &dbs.TrainingPlan{OwnerID: owner.ID, Name: "plan task8"}
 	require.NoError(t, db.Create(plan).Error)
-	pd := dbs.PlanActivity{PlanID: plan.ID, SequenceNo: 1, Kind: "rest"}
+	pd := dbs.PlanActivity{PlanID: plan.ID, SequenceNo: 1, Kind: "other", OtherName: calStrPtr("Descanso activo")}
 	require.NoError(t, db.Create(&pd).Error)
 	// Solo s.db pasa por el pool fallado; la primera select de la tx es el
 	// guard batch (FindByGroupAndDates).

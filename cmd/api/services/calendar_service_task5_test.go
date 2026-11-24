@@ -42,7 +42,7 @@ func TestCalendarService_Task5_NewDayOnClosedDateRejected(t *testing.T) {
 	}
 	svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 
-	_, err := svc.CreateAssignment(nil, 1, 7, withDate(past, calendar.CalendarDayRequest{Kind: "rest"}))
+	_, err := svc.CreateAssignment(nil, 1, 7, withDate(past, calendar.CalendarDayRequest{Kind: "other", OtherName: strPtr("Descanso activo")}))
 
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrCalendarDayClosed)
@@ -209,7 +209,7 @@ func TestCalendarService_Task5_Stamp_MockErrorBranches(t *testing.T) {
 			return &dbs.TrainingPlan{ID: id, OwnerID: 7}, nil
 		}}
 		dayDao := &mockPlanDayDao{findByPlanFn: func(ctx *gin.Context, planID int64) ([]dbs.PlanActivity, error) {
-			return []dbs.PlanActivity{{SequenceNo: 1, Kind: "rest"}, {SequenceNo: 2, Kind: "rest"}}, nil
+			return []dbs.PlanActivity{{SequenceNo: 1, Kind: "other", OtherName: strPtr("Descanso activo")}, {SequenceNo: 2, Kind: "other", OtherName: strPtr("Descanso activo")}}, nil
 		}}
 		svc := NewCalendarService(&mockGroupCalendarDao{}, groupDao, teamDao, &mockGroupUserDao{}, nil, planDao, dayDao, nil, nil)
 		_, err := svc.Stamp(nil, 1, 7, req)
@@ -241,8 +241,9 @@ func TestCalendarService_Task5_Bulk_MockErrorBranches(t *testing.T) {
 		}}
 		dbSvc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 		_, err := dbSvc.Bulk(nil, 1, 7, calendar.BulkRequest{
-			Dates: []string{past.Format("2006-01-02"), pastTwo.Format("2006-01-02"), future.Format("2006-01-02")},
-			Kind:  "rest",
+			Dates:     []string{past.Format("2006-01-02"), pastTwo.Format("2006-01-02"), future.Format("2006-01-02")},
+			Kind:      "other",
+			OtherName: strPtr("Descanso activo"),
 		})
 		require.Error(t, err)
 		assert.ErrorIs(t, err, ErrCalendarDayClosed)
@@ -307,11 +308,11 @@ func TestCalendarService_Task5_ValidateDayFields_Direct(t *testing.T) {
 	require.NoError(t, svc.validateDayFields(calendar.CalendarDayRequest{Kind: "cancelled", CancelledReason: &reason}, "training", false))
 
 	isPresencial := true
-	assert.ErrorIs(t, svc.validateDayFields(calendar.CalendarDayRequest{Kind: "rest", IsPresencial: &isPresencial}, "", false), ErrCalendarFieldMismatch)
+	assert.ErrorIs(t, svc.validateDayFields(calendar.CalendarDayRequest{Kind: "other", OtherName: &otherName, IsPresencial: &isPresencial}, "", false), ErrCalendarFieldMismatch)
 
 	timeFrom := "19:00"
 	timeTo := "not-a-time"
-	badTo := calendar.CalendarDayRequest{Kind: "rest", IsPresencial: &isPresencial, TimeFrom: &timeFrom, TimeTo: &timeTo, Location: &trainingplan.Location{Lat: -34.6, Lng: -58.4}}
+	badTo := calendar.CalendarDayRequest{Kind: "other", OtherName: &otherName, IsPresencial: &isPresencial, TimeFrom: &timeFrom, TimeTo: &timeTo, Location: &trainingplan.Location{Lat: -34.6, Lng: -58.4}}
 	assert.ErrorIs(t, svc.validateDayFields(badTo, "", false), ErrCalendarInvalidTimeFormat)
 }
 
@@ -326,10 +327,10 @@ func TestCalendarService_Task5_IsCalendarDayClosed_Variants(t *testing.T) {
 
 func TestCalendarService_Task5_PlanDayLocationMapping(t *testing.T) {
 	badJSON := "not-json"
-	_, err := calendarRequestFromPlanDay(dbs.PlanActivity{Kind: "rest", DefaultPresencial: true, DefaultLocation: &badJSON})
+	_, err := calendarRequestFromPlanActivity(dbs.PlanActivity{Kind: "other", DefaultPresencial: true, DefaultLocation: &badJSON})
 	assert.ErrorIs(t, err, ErrCalendarFieldMismatch)
 
-	req, err := calendarRequestFromPlanDay(dbs.PlanActivity{Kind: "rest", DefaultPresencial: true})
+	req, err := calendarRequestFromPlanActivity(dbs.PlanActivity{Kind: "other", DefaultPresencial: true})
 	require.NoError(t, err)
 	require.NotNil(t, req.IsPresencial)
 	assert.True(t, *req.IsPresencial)
@@ -555,8 +556,9 @@ func TestCalendarService_Task5_BulkClosedDatesReferencedInError(t *testing.T) {
 	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
 	_, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{
-		Dates: []string{future.Format("2006-01-02"), past.Format("2006-01-02")},
-		Kind:  "rest",
+		Dates:     []string{future.Format("2006-01-02"), past.Format("2006-01-02")},
+		Kind:      "other",
+		OtherName: strPtr("Descanso activo"),
 	})
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrCalendarDayClosed)
@@ -629,7 +631,7 @@ func TestCalendarService_Task5_StampCreatesIndependentInstancesForEveryTrainingD
 	require.NoError(t, db.Create([]dbs.PlanActivity{
 		{PlanID: plan.ID, SequenceNo: 1, Kind: "training", SessionID: &sessionID},
 		{PlanID: plan.ID, SequenceNo: 2, Kind: "training", SessionID: &sessionID},
-		{PlanID: plan.ID, SequenceNo: 3, Kind: "rest"},
+		{PlanID: plan.ID, SequenceNo: 3, Kind: "other", OtherName: strPtr("Descanso activo")},
 	}).Error)
 	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, daos.NewTrainingPlanDao(db), daos.NewPlanActivityDao(db), nil, db)
 	start := time.Now().AddDate(0, 0, 7)

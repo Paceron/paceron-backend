@@ -63,14 +63,14 @@ func TestCobertura_ValidateDayFieldsRangoHorario(t *testing.T) {
 	from := "10:00"
 	to := "09:00"
 	tooEarly := calendar.CalendarDayRequest{
-		Kind: "rest", IsPresencial: &isPresencial,
+		Kind: "other", OtherName: strPtr("Descanso activo"), IsPresencial: &isPresencial,
 		TimeFrom: &from, TimeTo: &to, Location: loc,
 	}
 	assert.ErrorIs(t, svc.validateDayFields(tooEarly, "", false), ErrCalendarInvalidTimeRange)
 
 	equal := "10:00"
 	req := calendar.CalendarDayRequest{
-		Kind: "rest", IsPresencial: &isPresencial,
+		Kind: "other", OtherName: strPtr("Descanso activo"), IsPresencial: &isPresencial,
 		TimeFrom: &equal, TimeTo: &equal, Location: loc,
 	}
 	assert.ErrorIs(t, svc.validateDayFields(req, "", false), ErrCalendarInvalidTimeRange, "from == to también es inválido")
@@ -161,7 +161,7 @@ func TestCobertura_Mock_StampDiasFueraDeOrdenYErrorAlValidarConflictos(t *testin
 		return &dbs.TrainingPlan{ID: id, OwnerID: 7}, nil
 	}}
 	reversedDays := &mockPlanDayDao{findByPlanFn: func(ctx *gin.Context, planID int64) ([]dbs.PlanActivity, error) {
-		return []dbs.PlanActivity{{SequenceNo: 3, Kind: "rest"}, {SequenceNo: 1, Kind: "rest"}}, nil
+		return []dbs.PlanActivity{{SequenceNo: 3, Kind: "other", OtherName: strPtr("Descanso activo")}, {SequenceNo: 1, Kind: "other", OtherName: strPtr("Descanso activo")}}, nil
 	}}
 	var rangeFrom, rangeTo time.Time
 	calDao := &mockGroupCalendarDao{findByGroupAndRangeFn: func(ctx *gin.Context, groupID int64, from, to time.Time) ([]dbs.GroupAssignment, error) {
@@ -194,7 +194,7 @@ func TestCobertura_Mock_CreateAssignmentUpsertRompe(t *testing.T) {
 	calDao := &mockGroupCalendarDao{writeFn: func(ctx *gin.Context, day *dbs.GroupAssignment) error { return errors.New("boom") }}
 	svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 
-	_, err := svc.CreateAssignment(nil, 1, 7, withDate(time.Now().AddDate(0, 0, 3), calendar.CalendarDayRequest{Kind: "rest"}))
+	_, err := svc.CreateAssignment(nil, 1, 7, withDate(time.Now().AddDate(0, 0, 3), calendar.CalendarDayRequest{Kind: "other", OtherName: strPtr("Descanso activo")}))
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "error al guardar día")
@@ -255,25 +255,25 @@ func TestCobertura_Mock_BulkEscritura(t *testing.T) {
 			return nil
 		},
 	}
-	t.Run("rest sobre fechas nuevas se escribe", func(t *testing.T) {
+	t.Run("other sobre fechas nuevas se escribe", func(t *testing.T) {
 		upsertCalls = 0
 		svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
-		resp, err := svc.Bulk(nil, 1, 7, calendar.BulkRequest{Dates: []string{d1.Format("2006-01-02"), d2.Format("2006-01-02")}, Kind: "rest"})
+		resp, err := svc.Bulk(nil, 1, 7, calendar.BulkRequest{Dates: []string{d1.Format("2006-01-02"), d2.Format("2006-01-02")}, Kind: "other", OtherName: strPtr("Descanso activo")})
 		require.NoError(t, err)
 		require.Len(t, resp.Days, 2)
 		assert.Equal(t, 2, upsertCalls)
-		assert.Equal(t, "rest", resp.Days[0].Kind)
+		assert.Equal(t, "other", resp.Days[0].Kind)
 	})
 
-	t.Run("rest sobre dia existente pasa la validacion", func(t *testing.T) {
+	t.Run("other sobre dia existente pasa la validacion", func(t *testing.T) {
 		upsertCalls = 0
 		savedInstanceID = nil
 		svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
-		resp, err := svc.Bulk(nil, 1, 7, calendar.BulkRequest{Dates: []string{d2.Format("2006-01-02")}, Kind: "rest"})
+		resp, err := svc.Bulk(nil, 1, 7, calendar.BulkRequest{Dates: []string{d2.Format("2006-01-02")}, Kind: "other", OtherName: strPtr("Descanso activo")})
 		require.NoError(t, err)
 		require.Len(t, resp.Days, 1)
-		assert.Equal(t, "rest", resp.Days[0].Kind)
-		assert.Nil(t, savedInstanceID, "rest no conserva la instancia: solo training sin session_id lo hace")
+		assert.Equal(t, "other", resp.Days[0].Kind)
+		assert.Nil(t, savedInstanceID, "other no conserva la instancia: solo training sin session_id lo hace")
 	})
 
 	t.Run("training sin session_id conserva la instancia", func(t *testing.T) {
@@ -292,7 +292,7 @@ func TestCobertura_Mock_BulkEscritura(t *testing.T) {
 		upsertCalls = 0
 		errDao := &mockGroupCalendarDao{writeFn: func(ctx *gin.Context, day *dbs.GroupAssignment) error { return errors.New("boom") }}
 		svc := NewCalendarService(errDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
-		_, err := svc.Bulk(nil, 1, 7, calendar.BulkRequest{Dates: []string{d1.Format("2006-01-02")}, Kind: "rest"})
+		_, err := svc.Bulk(nil, 1, 7, calendar.BulkRequest{Dates: []string{d1.Format("2006-01-02")}, Kind: "other", OtherName: strPtr("Descanso activo")})
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "boom")
 	})
@@ -319,7 +319,7 @@ func TestCobertura_Mock_BulkClearBusquedaRompe(t *testing.T) {
 func TestCobertura_StampConflictoListaTodasLasFechas(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "cob409")
-	plan := exclPlan(t, db, owner.ID, "plan cob409", []string{"rest", "rest"}, nil)
+	plan := exclPlan(t, db, owner.ID, "plan cob409", []string{"other", "other"}, nil)
 	start := time.Now().AddDate(0, 0, 3)
 	d1, d2 := start, start.AddDate(0, 0, 1)
 	calendarDao := daos.NewGroupAssignmentDao(db)
@@ -343,7 +343,7 @@ func TestCobertura_StampConflictoListaTodasLasFechas(t *testing.T) {
 func TestCobertura_StampConflictMezclaCerradoGana(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "cobmix")
-	plan := exclPlan(t, db, owner.ID, "plan cobmix", []string{"rest", "rest"}, nil)
+	plan := exclPlan(t, db, owner.ID, "plan cobmix", []string{"other", "other"}, nil)
 	d1 := calendarTestDate(-1)
 	d2 := calendarTestDate(0)
 	calendarDao := daos.NewGroupAssignmentDao(db)

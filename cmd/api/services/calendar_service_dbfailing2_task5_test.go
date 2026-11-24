@@ -322,7 +322,7 @@ func TestDBError_Stamp_UpsertInsertFails(t *testing.T) {
 	owner, group := task3OwnerGroup(t, db, "dberr26")
 	plan := &dbs.TrainingPlan{OwnerID: owner.ID, Name: "plan insert fail dberr25"}
 	require.NoError(t, db.Create(plan).Error)
-	pd := dbs.PlanActivity{PlanID: plan.ID, SequenceNo: 1, Kind: "rest"}
+	pd := dbs.PlanActivity{PlanID: plan.ID, SequenceNo: 1, Kind: "other", OtherName: calStrPtr("Descanso activo")}
 	require.NoError(t, db.Create(&pd).Error)
 	failing := testutils.FailingDB(t, db, nthFail("insert", 1))
 	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, daos.NewTrainingPlanDao(db), daos.NewPlanActivityDao(db), nil, failing)
