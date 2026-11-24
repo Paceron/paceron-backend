@@ -481,11 +481,18 @@ func (s *calendarService) validateDayFields(req calendar.CalendarDayRequest, cur
 			return ErrCalendarInvalidCancelTransition
 		}
 	}
-	isPresencial := req.IsPresencial != nil && *req.IsPresencial
-	if isPresencial && (req.TimeFrom == nil || req.TimeTo == nil || req.Location == nil) {
+	// El horario (time_from/time_to) es independiente del kind y de
+	// is_presencial: una asincrónica puede llevar ventana horaria igual que
+	// una presencial, y una "other" presencial también la necesita. Lo único
+	// que sigue atado es la otra dirección: is_presencial: true exige los
+	// dos horarios Y la ubicación (más abajo). Por eso la ventana se valida
+	// sola, antes de mirar is_presencial — half-especificada (solo desde o
+	// solo hasta) es inválida para cualquier kind/presencial, porque un
+	// endpoint del rango sin el otro no tiene ningún significado.
+	if (req.TimeFrom == nil) != (req.TimeTo == nil) {
 		return ErrCalendarFieldMismatch
 	}
-	if isPresencial {
+	if req.TimeFrom != nil && req.TimeTo != nil {
 		from, err := time.Parse("15:04", *req.TimeFrom)
 		if err != nil {
 			return ErrCalendarInvalidTimeFormat
@@ -494,9 +501,15 @@ func (s *calendarService) validateDayFields(req calendar.CalendarDayRequest, cur
 		if err != nil {
 			return ErrCalendarInvalidTimeFormat
 		}
+		// to > from estricto: [from, to) semiabierto, mismos horarios se
+		// rechazan (una ventana de duración cero no es una ventana).
 		if !to.After(from) {
 			return ErrCalendarInvalidTimeRange
 		}
+	}
+	isPresencial := req.IsPresencial != nil && *req.IsPresencial
+	if isPresencial && (req.TimeFrom == nil || req.TimeTo == nil || req.Location == nil) {
+		return ErrCalendarFieldMismatch
 	}
 	return nil
 }
@@ -509,8 +522,10 @@ func (s *calendarService) buildRow(ctx *gin.Context, groupID int64, date time.Ti
 	case string(constants.GroupCalendarDayKindCancelled):
 		row.CancelledReason = req.CancelledReason
 	}
-	if req.IsPresencial != nil && *req.IsPresencial {
-		row.IsPresencial = true
+	// El horario se guarda si vino, sin importar is_presencial: una
+	// asincrónica con ventana horaria la conserva igual que una presencial.
+	// validateDayFields ya garantizó que los dos vienen juntos o ninguno.
+	if req.TimeFrom != nil && req.TimeTo != nil {
 		parsedFrom, err := time.Parse("15:04", *req.TimeFrom)
 		if err != nil {
 			return nil, fmt.Errorf("time_from debe tener formato HH:MM")
@@ -521,6 +536,9 @@ func (s *calendarService) buildRow(ctx *gin.Context, groupID int64, date time.Ti
 		}
 		row.TimeFrom = &parsedFrom
 		row.TimeTo = &parsedTo
+	}
+	if req.IsPresencial != nil && *req.IsPresencial {
+		row.IsPresencial = true
 		locationJSON, err := jsonMarshalLocation(req.Location)
 		if err != nil {
 			return nil, err

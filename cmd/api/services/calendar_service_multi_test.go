@@ -365,3 +365,152 @@ func insertAssignment(dao daos.GroupAssignmentDaoInterface, row *dbs.GroupAssign
 	_, err := dao.InsertMany(nil, []*dbs.GroupAssignment{row})
 	return err
 }
+
+// ---------------------------------------------------------------------------
+// Tarea 13: horario y presencialidad desacoplados. time_from/time_to pueden
+// acompañar a CUALQUIER kind y a cualquier valor de is_presencial — antes
+// is_presencial era la única puerta que habilitaba leer/guardar el horario.
+// Lo que sigue atado es la dirección contraria: is_presencial: true exige
+// los dos horarios Y la ubicación.
+// ---------------------------------------------------------------------------
+
+func newMultiCalendarService() (CalendarServiceInterface, *fakeAssignmentStore) {
+	store := &fakeAssignmentStore{}
+	groupDao, teamDao := multiOwnerDaos(7)
+	svc := NewCalendarService(store.dao(), groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
+	return svc, store
+}
+
+func TestHorario_AsincronaConVentana_OK(t *testing.T) {
+	svc, store := newMultiCalendarService()
+	date := calendarTestDate(2)
+	sessionID := int64(11)
+	presencialFalse := false
+	from, to := "08:00", "09:00"
+
+	resp, err := svc.CreateAssignment(nil, 1, 7, withDate(date, calendar.CalendarDayRequest{
+		Kind: "training", SessionID: &sessionID, IsPresencial: &presencialFalse,
+		TimeFrom: &from, TimeTo: &to,
+	}))
+
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+	rows := store.rowsOn(1, date)
+	require.Len(t, rows, 1)
+	require.NotNil(t, rows[0].TimeFrom)
+	require.NotNil(t, rows[0].TimeTo)
+	assert.Equal(t, "08:00", rows[0].TimeFrom.UTC().Format("15:04"))
+	assert.Equal(t, "09:00", rows[0].TimeTo.UTC().Format("15:04"))
+	assert.False(t, rows[0].IsPresencial)
+}
+
+func TestHorario_OtraActividadPresencial_OK(t *testing.T) {
+	svc, store := newMultiCalendarService()
+	date := calendarTestDate(2)
+	charla := "charla de nutrición"
+	presencial := true
+	from, to := "18:00", "19:30"
+
+	resp, err := svc.CreateAssignment(nil, 1, 7, withDate(date, calendar.CalendarDayRequest{
+		Kind: "other", OtherName: &charla, IsPresencial: &presencial,
+		TimeFrom: &from, TimeTo: &to,
+		Location: &trainingplan.Location{Lat: -31.42, Lng: -64.19, Label: calStrPtr("Pista municipal")},
+	}))
+
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+	rows := store.rowsOn(1, date)
+	require.Len(t, rows, 1)
+	assert.True(t, rows[0].IsPresencial)
+	require.NotNil(t, rows[0].TimeFrom)
+	require.NotNil(t, rows[0].TimeTo)
+	assert.Equal(t, "18:00", rows[0].TimeFrom.UTC().Format("15:04"))
+	assert.Equal(t, "19:30", rows[0].TimeTo.UTC().Format("15:04"))
+	require.NotNil(t, rows[0].Location)
+}
+
+func TestHorario_SoloDesde_422(t *testing.T) {
+	svc, _ := newMultiCalendarService()
+	date := calendarTestDate(2)
+	sessionID := int64(11)
+	from := "08:00"
+
+	_, err := svc.CreateAssignment(nil, 1, 7, withDate(date, calendar.CalendarDayRequest{
+		Kind: "training", SessionID: &sessionID, TimeFrom: &from,
+	}))
+
+	assert.ErrorIs(t, err, ErrCalendarFieldMismatch)
+}
+
+func TestHorario_SoloHasta_422(t *testing.T) {
+	svc, _ := newMultiCalendarService()
+	date := calendarTestDate(2)
+	sessionID := int64(11)
+	to := "09:00"
+
+	_, err := svc.CreateAssignment(nil, 1, 7, withDate(date, calendar.CalendarDayRequest{
+		Kind: "training", SessionID: &sessionID, TimeTo: &to,
+	}))
+
+	assert.ErrorIs(t, err, ErrCalendarFieldMismatch)
+}
+
+func TestHorario_HastaIgualADesde_422(t *testing.T) {
+	svc, _ := newMultiCalendarService()
+	date := calendarTestDate(2)
+	sessionID := int64(11)
+	from, to := "18:00", "18:00"
+
+	_, err := svc.CreateAssignment(nil, 1, 7, withDate(date, calendar.CalendarDayRequest{
+		Kind: "training", SessionID: &sessionID, TimeFrom: &from, TimeTo: &to,
+	}))
+
+	assert.ErrorIs(t, err, ErrCalendarInvalidTimeRange)
+}
+
+func TestHorario_PresencialSinHorario_422(t *testing.T) {
+	svc, _ := newMultiCalendarService()
+	date := calendarTestDate(2)
+	sessionID := int64(11)
+	presencial := true
+
+	_, err := svc.CreateAssignment(nil, 1, 7, withDate(date, calendar.CalendarDayRequest{
+		Kind: "training", SessionID: &sessionID, IsPresencial: &presencial,
+		Location: &trainingplan.Location{Lat: -31.42, Lng: -64.19, Label: calStrPtr("Pista municipal")},
+	}))
+
+	assert.ErrorIs(t, err, ErrCalendarFieldMismatch)
+}
+
+func TestHorario_PresencialSinUbicacion_422(t *testing.T) {
+	svc, _ := newMultiCalendarService()
+	date := calendarTestDate(2)
+	sessionID := int64(11)
+	presencial := true
+	from, to := "18:00", "19:30"
+
+	_, err := svc.CreateAssignment(nil, 1, 7, withDate(date, calendar.CalendarDayRequest{
+		Kind: "training", SessionID: &sessionID, IsPresencial: &presencial,
+		TimeFrom: &from, TimeTo: &to,
+	}))
+
+	assert.ErrorIs(t, err, ErrCalendarFieldMismatch)
+}
+
+func TestHorario_AsincronaSinVentana_OK(t *testing.T) {
+	svc, store := newMultiCalendarService()
+	date := calendarTestDate(2)
+	sessionID := int64(11)
+
+	resp, err := svc.CreateAssignment(nil, 1, 7, withDate(date, calendar.CalendarDayRequest{
+		Kind: "training", SessionID: &sessionID,
+	}))
+
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+	rows := store.rowsOn(1, date)
+	require.Len(t, rows, 1)
+	assert.Nil(t, rows[0].TimeFrom)
+	assert.Nil(t, rows[0].TimeTo)
+	assert.False(t, rows[0].IsPresencial)
+}
