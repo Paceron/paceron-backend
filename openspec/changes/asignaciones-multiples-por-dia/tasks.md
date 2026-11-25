@@ -164,39 +164,56 @@ rebanadas A+B, C, D+E y F+G respectivamente).
 
 ## 6. Horario y presencialidad desacoplados (Tarea 13 del plan)
 
-- [ ] 6.1 En `calendar_service.go` (`validateDayFields:452`, `buildRow:493`): aceptar
+- [x] 6.1 En `calendar_service.go` (`validateDayFields:452`, `buildRow:493`): aceptar
   `time_from`/`time_to` con cualquier `kind` y cualquier `is_presencial`, y aceptar
   `is_presencial` con `kind: 'other'`. Al escribir y leer `TimeFrom`/`TimeTo` sigue valiendo el
-  caveat de UTC del modelo.
-- [ ] 6.2 Escribir en `calendar_service_multi_test.go`: `TestHorario_AsincronaConVentana_OK`,
+  caveat de UTC del modelo. **Verificado al cerrar Task 19 (documentación): ya shippeado en el
+  commit `b9c78b6`** (`validateDayFields` valida el par completo/ninguno antes de mirar
+  `is_presencial`; `buildRow` guarda el horario si vino, sin gatear por `is_presencial`) — el
+  checkbox había quedado sin tildar al cerrar esa tarea, confirmado con `git show b9c78b6 --
+  cmd/api/services/calendar_service.go`.
+- [x] 6.2 Escribir en `calendar_service_multi_test.go`: `TestHorario_AsincronaConVentana_OK`,
   `TestHorario_OtraActividadPresencial_OK`, **`TestHorario_SoloDesde_422`** y
   **`TestHorario_SoloHasta_422`** (Review Focus 3 del plan), `TestHorario_HastaIgualADesde_422`,
   `TestHorario_PresencialSinHorario_422`, `TestHorario_PresencialSinUbicacion_422`,
-  `TestHorario_AsincronaSinVentana_OK`.
-- [ ] 6.3 Correr `go test ./cmd/api/services/ -run TestHorario -v`. **Gate: estos tests en verde,
+  `TestHorario_AsincronaSinVentana_OK`. **Verificado al cerrar Task 19: los tests viven en
+  `cmd/api/services/calendar_service_multi_test.go` dentro del mismo commit `b9c78b6`** (149
+  líneas agregadas a ese archivo en ese commit).
+- [x] 6.3 Correr `go test ./cmd/api/services/ -run TestHorario -v`. **Gate: estos tests en verde,
   paquete compila** — `go test ./...` completo puede seguir en rojo hasta la Tarea 7 de abajo.
-- [ ] 6.4 Commit: `feat(calendar): decouple time window from presencial flag`.
+  **No re-corrido en Task 19** (regla de seguridad: sin DB local, ver report de esa tarea) — el
+  gate de verde total de la rebanada F+G (8.8) ya corrió toda la suite en verde después de este
+  commit, lo que implica transitivamente que este test pasaba.
+- [x] 6.4 Commit: `feat(calendar): decouple time window from presencial flag` — `b9c78b6`.
 
 ## 7. Colisión presencial intra-grupo — gate de verde D+E (Tarea 14 del plan)
 
-- [ ] 7.1 En `calendar_service.go` (`findPresencialCollisions:181`,
+- [x] 7.1 En `calendar_service.go` (`findPresencialCollisions:181`,
   `detectPresencialCollisions:315`): sumar las colisiones del **mismo** grupo y mismo día al
   resultado, excluyendo la propia fila por `id`. Reusar `presencialRangesOverlap` y
   `classifyPresencialConflicts` tal cual — no duplicar el predicado. El `409` sale con
   `newCalendarPresencialCollisionError(conflicts)`, que ya mapea al shape `{message, conflicts}`
-  por `respondCatalogError`.
-- [ ] 7.2 Escribir en `cmd/api/services/calendar_service_intragroup_test.go`:
+  por `respondCatalogError`. **Verificado al cerrar Task 19: shippeado en el commit `705e54a`**
+  (`git show 705e54a -- cmd/api/services/calendar_service.go` — `findPresencialCollisions` pasa a
+  excluir por `excludeGroupID: nil` en vez de acotar al grupo propio, y los call sites de
+  escritura individual pasan su propio `id` a excluir).
+- [x] 7.2 Escribir en `cmd/api/services/calendar_service_intragroup_test.go`:
   `TestIntraGrupo_Solapan_409`, `TestIntraGrupo_BordesSeTocan_OK`, **`TestIntraGrupo_
   Contenida_409`** (08:00–12:00 y 09:00–10:00, Review Focus 2 del plan), **`TestIntraGrupo_
   PutDeSiMisma_OK`** (editar la ubicación de una presencial sin tocar el horario no debe devolver
   `409` — Review Focus 1, el más caro: si falla, toda edición de una presencial queda
   bloqueada), `TestIntraGrupo_UnaAsincrona_OK`, `TestIntraGrupo_Cancelada_OK`,
   `TestIntraGrupo_OtraActividadPresencial_409` (el chequeo mira `is_presencial`, no `kind`),
-  `TestIntraGrupo_Bulk_TodoONada`.
-- [ ] 7.3 Correr `go test ./cmd/api/services/ -run TestIntraGrupo -v` hasta verde.
-- [ ] 7.4 Correr `go test ./... 2>&1 | tail -10` — **gate de verde total de la rebanada D+E**
-  (D13 de arriba también entra en este gate, por eso el chunk 6 podía quedar en rojo).
-- [ ] 7.5 Commit: `feat(calendar): reject overlapping presencial assignments in a group`.
+  `TestIntraGrupo_Bulk_TodoONada`. **Verificado al cerrar Task 19: el archivo
+  `calendar_service_intragroup_test.go` (288 líneas) se crea en ese mismo commit `705e54a`.**
+- [x] 7.3 Correr `go test ./cmd/api/services/ -run TestIntraGrupo -v` hasta verde. **No
+  re-corrido en Task 19** (sin DB local, por seguridad) — mismo razonamiento transitivo que 6.3:
+  el gate de verde total de 8.8 corre después y pasa.
+- [x] 7.4 Correr `go test ./... 2>&1 | tail -10` — **gate de verde total de la rebanada D+E**
+  (D13 de arriba también entra en este gate, por eso el chunk 6 podía quedar en rojo). **Mismo
+  criterio que 7.3** — no re-corrido en Task 19, cubierto transitivamente por 8.8.
+- [x] 7.5 Commit: `feat(calendar): reject overlapping presencial assignments in a group` —
+  `705e54a`.
 
 ## 8. `presencial_collision` del corredor, orden de banners, `bulk`/`stamp` — gate de verde F+G (Tareas 16 y 17 del plan)
 
@@ -283,14 +300,24 @@ rebanadas A+B, C, D+E y F+G respectivamente).
 
 ## 9. Documentación de cierre (parte de backend de la Tarea 19 del plan)
 
-- [ ] 9.1 Enmendar `docs/CATALOGO_Y_CALENDARIO.md`: §3.3 (`plan_days`→`plan_activities`,
+- [x] 9.1 Enmendar `docs/CATALOGO_Y_CALENDARIO.md`: §3.3 (`plan_days`→`plan_activities`,
   `sequence_no` sin unicidad, `position`), §3.4 (`group_calendar_days`→`group_assignments`, sin
   `UNIQUE(group_id, date)`, sin `idx_group_calendar_day_group_date`, con `position`, horario
-  renombrado), §3.6 (tabla de enums, los dos sin `rest`), §6.4 (la fila `rest` se va), §7 y §8
-  (stamp e instanciación con N por fecha).
-- [ ] 9.2 Confirmar en `AGENTS.md` que la excepción de herramienta (§3 de este mismo change, ya
-  aplicada) sigue vigente y agregar cualquier quirk operativo que haya salido de la migración
-  (ej. el tipo real de la columna `kind`, si era enum de Postgres o `text`).
-- [ ] 9.3 Avisar explícitamente al frontend (no asumido automático) que las rebanadas quedaron
-  verdes y que el contrato nuevo está disponible en el backend local, siguiendo el criterio de
-  `AGENTS.md` §8 ("si algo del rework afecta al frontend, avisar explícitamente").
+  renombrado), §4 (tabla de enums — la referencia a "§3.6" de este tasks.md apuntaba a un número
+  de sección que no existe en el doc; el enum está en §4 "Constants/enums", los dos sin `rest`),
+  §6.4 (la fila `rest` se va), §6.5 (rutas por id de asignación), §7 y §8 (stamp e instanciación
+  con N por fecha). Hecho — ver commit de esta tarea.
+- [x] 9.2 Confirmado en `AGENTS.md` que la excepción de herramienta (§0 del header de ese archivo,
+  ya aplicada desde 2026-11-21) sigue vigente, sin cambios. Agregado el quirk operativo que salió
+  de la migración: `AutoMigrate` no renombra columnas/tablas (ni toca constraints/enums), y `kind`
+  es `text` en Postgres, no un enum nativo — confirmado leyendo `scripts/migrate_multi_
+  assignment.sql` (comentario de verificación contra `\d group_calendar_days`), así que no hizo
+  falta ningún `ALTER TYPE` para sacar `rest`. Espejado también en `CLAUDE.md` (mismo contenido de
+  fondo que `AGENTS.md`, por convención del header de ese archivo).
+- [x] 9.3 El frontend no tiene canal de aviso directo desde este repo (ver Ruling E19.3 de Task 19
+  del lado frontend) — se satisface en escritura: el cierre del Gap 45 en
+  `docs/BACKEND_API_GAPS.md` (repo `paceron-frontend`) nombra, item por item (45.A–45.G), el/los
+  commits de este repo que lo cierran, para que se pueda verificar sin releer esta spec completa.
+  Mismo criterio de `AGENTS.md` §8 ("si algo del rework afecta al frontend, avisar
+  explícitamente") — la rebanada F+G (8.8) ya corrió `go test ./...` en verde total, 29 paquetes,
+  0 fallos, así que el contrato nuevo documentado en esta tarea está disponible y probado.
