@@ -57,10 +57,14 @@ func TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts(t *testing.T
 	calendarService := fullCalendarService(db)
 	days, err := calendarService.GetRange(nil, s.ids.groups["group_a_main"], s.ids.users["trainer_1"], rangeStart, rangeEnd)
 	require.NoError(t, err)
-	// 12, no 36: sin kind "rest" cada plan full solo estampa sus
+	// 14, no 36: sin kind "rest" cada plan full solo estampa sus
 	// sequence_no con actividad asignada (design.md §7.3) — ya no una fila
-	// por cada día del rango que cubre.
-	require.Len(t, days, 12)
+	// por cada día del rango que cubre. Las 14 son 12 fechas distintas más
+	// las 2 asignaciones extra que ensureFullMultiAssignmentDay (Tarea 17)
+	// agrega sobre la fecha de sequence_no 20 de full_21_days (hoy-2), que
+	// termina con 3 asignaciones en total — GetRange devuelve una fila por
+	// asignación, no por fecha.
+	require.Len(t, days, 14)
 
 	today := fullCalendarFindDay(t, days, s.now)
 	require.Equal(t, string(constants.GroupCalendarDayKindTraining), today.Kind)
@@ -99,6 +103,30 @@ func TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts(t *testing.T
 	assert.Equal(t, string(constants.GroupCalendarDayKindCancelled), cancelled.Kind)
 	require.NotNil(t, cancelled.CancelledReason)
 	assert.NotEmpty(t, *cancelled.CancelledReason)
+
+	// Tarea 17 (E17.2/8.6): el demo tiene que mostrar de verdad un día con 3
+	// asignaciones, no solo compilar — hoy-2 (sequence_no 20 de full_21_days)
+	// termina con 3 filas tras ensureFullMultiAssignmentDay: el training del
+	// plan más un "other" y un segundo training agregados vía Bulk aditivo.
+	multiDate := s.now.AddDate(0, 0, -2)
+	var multiKinds []string
+	for _, day := range days {
+		if day.Date == fullCalendarDate(multiDate).Format("2006-01-02") {
+			multiKinds = append(multiKinds, day.Kind)
+		}
+	}
+	require.Len(t, multiKinds, 3, "hoy-2 debe tener 3 asignaciones")
+	trainingCount, otherCount := 0, 0
+	for _, kind := range multiKinds {
+		switch kind {
+		case string(constants.GroupCalendarDayKindTraining):
+			trainingCount++
+		case string(constants.GroupCalendarDayKindOther):
+			otherCount++
+		}
+	}
+	assert.Equal(t, 2, trainingCount, "el training del plan + el training agregado por bulk")
+	assert.Equal(t, 1, otherCount, "el other agregado por bulk")
 	// offset 14 cae en sequence_no 14 de full_14_days, que no tiene entrada
 	// en fullTrainingPlanSpecs — sin kind "rest", ese slot queda sin fila
 	// (design.md §7.3): no hay ningún día de calendario para esa fecha.
@@ -107,12 +135,16 @@ func TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts(t *testing.T
 	// full_21_days tiene 6 actividades asignadas (sequence_no 2,5,8,14,17,20),
 	// no 21 filas — sin kind "rest" los demás sequence_no quedan sin fila
 	// (design.md §7.3), así que la cuenta de calendario estampado por este
-	// plan es len(assignments), no days.
+	// plan es len(assignments), no days. 8, no 6: ensureFullMultiAssignmentDay
+	// (Tarea 17) agrega 2 filas más sobre la fecha de sequence_no 20
+	// (hoy-2), backfilleadas con el mismo source_plan_id para que
+	// stampFullPlan las reconozca como propias en la segunda corrida del
+	// seed.
 	var pastCount int64
 	require.NoError(t, db.Model(&dbs.GroupAssignment{}).
 		Where("group_id = ? AND date BETWEEN ? AND ? AND source_plan_id = ?", s.ids.groups["group_a_main"], rangeStart, fullCalendarDate(s.now.AddDate(0, 0, -1)), s.ids.trainingPlans["full_21_days"]).
 		Count(&pastCount).Error)
-	assert.Equal(t, int64(6), pastCount)
+	assert.Equal(t, int64(8), pastCount)
 
 	mainID := s.ids.sessionInstances["today_a_main"]
 	secondaryID := s.ids.sessionInstances["today_a_secondary"]

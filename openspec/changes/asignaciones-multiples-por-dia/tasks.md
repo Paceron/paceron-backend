@@ -223,26 +223,63 @@ rebanadas A+B, C, D+E y F+G respectivamente).
   `TestNextPresencialSession_PrimeraDelDia`. Sumado además `TestMemberCalendar_OtherEsCandidato`
   y, en `calendar_service_administered_test.go`,
   `TestCalendarService_AdministeredCalendar_OtherKindIsCandidate` (regresión del bug de 8.1).
-- [ ] 8.4 En `calendar_service.go` (`Bulk:1526`): agregar una asignación por fecha sin borrar
-  nada. En `Stamp:1312`: `force: true` vacía el día y escribe el del plan; un `sequence_no` sin
-  actividades no genera filas, no cuenta como conflicto y no vacía ese día.
-- [ ] 8.5 Escribir en `cmd/api/services/calendar_service_bulk_additive_test.go`:
+- [x] 8.4 En `calendar_service.go` (línea real `Stamp:1621`/`Bulk:1845` tras los commits
+  previos — la `Bulk:1526`/`Stamp:1312` del plan quedó desactualizada; `detectPresencialCollisions`
+  en `:439`, `findPresencialCollisions` en `:198`): `Bulk` agrega una asignación por fecha sin
+  borrar nada — un `training` sin `session_id` ya NO hereda la instancia de una fila existente
+  (la candidata es siempre nueva, la existente queda en pie; copiar la instancia dejaría dos filas
+  compartiendo un `session_instance_id`), así que entra siempre a la lista de 422, tenga o no
+  contenido previo esa fecha. `kind: cancelled` en `bulk` se rechaza siempre (cancelar es por id,
+  no por lote). `Stamp` con `force: true` sigue vaciando el día y escribiendo el del plan; un
+  `sequence_no` sin actividades no genera filas, no cuenta como conflicto y no vacía ese día (esto
+  ya valía por construcción desde la Tarea 5, confirmado con test, no tocado). **Corrección sobre
+  el plan:** el guard de colisión presencial de `Stamp` ahora SÍ usa `excludeDayIDs` cuando
+  `force: true` (los ids de las filas que el propio `force` está por borrar) — sin esto,
+  re-estampar el mismo plan sobre las mismas fechas con `force` chocaba contra exactamente lo que
+  `force` autoriza a sobreescribir. `Bulk` mantiene `excludeDayIDs: nil`, pero por una razón
+  distinta de la que tenía antes (aditivo: una fila existente que se superpone es colisión
+  intra-grupo genuina, no hay fila propia que auto-excluir porque la candidata siempre es nueva).
+  `conflicts`/`closed` de `Stamp` se dedupean por fecha (antes repetían la misma fecha N veces
+  cuando un `sequence_no` tenía N actividades).
+- [x] 8.5 Escrito en `cmd/api/services/calendar_service_bulk_additive_test.go`:
   `TestBulk_Agrega_NoPisa`, `TestBulk_NoVaciaNada`, `TestStampForce_VaciaYReemplaza`,
-  `TestStampSinForce_Conflicto_409`, `TestStamp_SequenceNoVacio_NoLimpia` (un plan con el día 3
-  vacío, estampado con `force`, deja intacto lo que el grupo tenía ese día), `TestStamp_
-  SequenceNoVacio_NoEsConflicto`.
-- [ ] 8.6 Actualizar `cmd/api/scripts/seed_dashboard.go`, `seed_runner1.go` y
-  `delete_training_data.go`: renombre de tabla (si quedó algo pendiente de la Tarea 1) y, en los
-  dos primeros, **generar** un día con 3 asignaciones y uno con una cancelada — si solo compilan,
-  nadie ve el caso nuevo en el demo.
-- [ ] 8.7 Correr `go test ./cmd/api/services/ -run "TestMemberCalendar|TestNextSession|
-  TestNextPresencial|TestBulk_|TestStamp" -v` hasta verde, después `make demo-reset` y confirmar
-  el día de 3 asignaciones en `GET /groups/{id}/calendar`.
-- [ ] 8.8 Correr `go test ./... 2>&1 | tail -10` — **gate de verde total de la rebanada F+G**, la
-  última del backend.
-- [ ] 8.9 Commit: `feat(calendar): flag member collisions and order banners by time` y
-  `feat(calendar): make bulk additive and clarify stamp force` (dos commits lógicos, como en el
-  plan original).
+  `TestStampSinForce_Conflicto_409`, `TestStamp_SequenceNoVacio_NoLimpia`, `TestStamp_
+  SequenceNoVacio_NoEsConflicto`. **Sumado sobre el plan:** `TestStampForce_
+  NoColisionaConLoQueReemplaza` (séptimo test, mandado por el controller) — re-estampar el mismo
+  plan presencial sobre las mismas fechas con `force` no debe 409 contra lo que reemplaza. El
+  cambio de semántica de `bulk` también rompió 8 tests preexistentes que codificaban el reemplazo
+  viejo (`TestCalendarService_Bulk_FechasDuplicadasEscribenUna`, `TestReferencia_
+  BulkSinSessionIDConservaPorFecha`→reescrito como `...VaSiempreA422_YaNoHeredaInstancia`,
+  `TestReferencia_BulkFechaSinInstanciaRechazaLote`→reescrito como `...RechazaLoteCompleto`, y
+  otros 5) — se corrigieron para afirmar la semántica nueva, no se borraron.
+- [x] 8.6 `cmd/api/scripts/seed_dashboard.go`/`seed_runner1.go`/`delete_training_data.go` como
+  archivos sueltos ya no existen — son paquetes (`cmd/api/scripts/seed_dashboard/`,
+  `seed_runner1/`, `delete_training_data/`) desde la Tarea 1, y el renombre de tabla ya estaba
+  hecho (`go build`/`go vet` ya estaban limpios antes de esta tarea). Lo que quedaba —generar un
+  día con 3 asignaciones y uno con una cancelada, visible en el demo— se hizo en los dos: en
+  `seed_dashboard` (`full_calendar.go#ensureFullMultiAssignmentDay`, vía `Bulk` aditivo real sobre
+  la fecha que `full_21_days` ya dejaba con 1 training, backfillenado `source_plan_id` para no
+  romper la idempotencia de `stampFullPlan`; el día cancelado ya existía de antes,
+  `cancelFullFutureTraining`) y en `seed_runner1` (`apply.go#ensureMultiAssignmentAndCancelledDays`,
+  escritura directa vía GORM —mismo patrón que `ensureCalendarDay`— sobre 2 fechas FUERA de la
+  ventana de 30 días del fixture, porque `ensureCalendarDay`/`inspectPrimaryCalendar` siguen
+  asumiendo una sola fila por fecha DENTRO de esa ventana y relajar esa asunción ahí era un cambio
+  más grande, sin cobertura de test previa). `seed_runner1` no tenía ningún test de integración
+  contra DB real para su pipeline de aplicación (`applyFixtures`); se agregó
+  `apply_multiassignment_test.go` con 2 tests nuevos contra la DB de test real, primeros de ese
+  tipo en el paquete.
+- [x] 8.7 **Corrección sobre el plan:** `make demo-reset` está prohibido para este agente (escribe
+  sobre la base local real del usuario) — la verificación del día de 3 asignaciones y el cancelado
+  se hizo con tests contra la DB de test sancionada (puerto 5433), no contra el demo real:
+  `TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts` (seed_dashboard, asserts
+  explícitos sobre el día hoy-2 con 3 asignaciones) y `TestEnsureMultiAssignmentAndCancelledDays_*`
+  (seed_runner1). `go test ./cmd/api/services/ -run "TestMemberCalendar|TestNextSession|
+  TestNextPresencial|TestBulk_|TestStamp" -v` → verde.
+- [x] 8.8 `go test ./... 2>&1 | tail -10` → verde, 29 paquetes con test, 0 fallos — **gate de verde
+  total de la rebanada F+G**, la última del backend.
+- [x] 8.9 Commits: `feat(calendar): flag member collisions and order banners by time` (Tarea 16,
+  ya mergeado antes de esta tarea) y `feat(calendar): make bulk additive and clarify stamp force`
+  (esta tarea) + un commit aparte para el trabajo de seed scripts (8.6), como en el plan original.
 
 ## 9. Documentación de cierre (parte de backend de la Tarea 19 del plan)
 

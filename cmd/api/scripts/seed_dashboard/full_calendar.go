@@ -60,6 +60,13 @@ func (s *fullSeeder) seedFullCalendar() error {
 	if err := s.ensureFullSameTeamTraining(calendarService, today.AddDate(0, 0, 1), time.Date(0, time.January, 1, 18, 0, 0, 0, time.UTC), time.Date(0, time.January, 1, 20, 0, 0, 0, time.UTC), &location); err != nil {
 		return err
 	}
+	// Tarea 17 (asignaciones-multiples-por-dia): un día con 3 asignaciones
+	// visible en el demo — bulk aditivo (§8.3) le agrega 2 asignaciones más a
+	// la fecha que full_21_days ya dejó con 1 training (sequence_no 20, hoy-2),
+	// sin tocar la que el plan ya escribió.
+	if err := s.ensureFullMultiAssignmentDay(calendarService, today.AddDate(0, 0, -2)); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -267,6 +274,75 @@ func (s *fullSeeder) cancelFullFutureTraining(service services.CalendarServiceIn
 		}
 	}
 	return s.db.Model(&dbs.GroupAssignment{}).Where("id = ?", existing.ID).Update("source_plan_id", s.ids.trainingPlans["full_14_days"]).Error
+}
+
+// ensureFullMultiAssignmentDay deja `date` (del grupo A principal) con 3
+// asignaciones: la que stampFullPlan ya escribió (full_21_days, training
+// async) más 2 agregadas vía Bulk aditivo (Tarea 17, §8.3) — una "other" y un
+// segundo training, también async para no disparar el guard de colisión
+// presencial (D5). Idempotente: si la fecha ya tiene 3 o más filas (una
+// corrida previa de seedCatalogCalendar), no vuelve a agregar — sin este
+// guard, cada corrida sumaría 2 filas más y seedCatalogCalendar dejaría de
+// ser un no-op en la segunda llamada (cubierto por
+// TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts, que corre
+// el seed dos veces y exige las mismas cuentas de tabla).
+func (s *fullSeeder) ensureFullMultiAssignmentDay(service services.CalendarServiceInterface, date time.Time) error {
+	date = fullDate(date)
+	groupID := s.ids.groups["group_a_main"]
+	var existing []dbs.GroupAssignment
+	if err := s.db.Where("group_id = ? AND date = ?", groupID, date).Find(&existing).Error; err != nil {
+		return fmt.Errorf("leer día multi-asignación full: %w", err)
+	}
+	if len(existing) == 0 {
+		return fmt.Errorf("el día %s no tiene ninguna asignación previa de full_21_days para sumar sobre ella", date.Format("2006-01-02"))
+	}
+	if len(existing) >= 3 {
+		return nil
+	}
+	dateStr := date.Format("2006-01-02")
+	otherResp, err := service.Bulk(nil, groupID, s.ids.users["trainer_1"], calendar.BulkRequest{
+		Dates: []string{dateStr}, Kind: string(constants.GroupCalendarDayKindOther),
+		OtherName: strPtr("Movilidad y elongación"),
+	})
+	if err != nil {
+		return fmt.Errorf("bulk aditivo (other) sobre día multi-asignación full: %w", err)
+	}
+	if len(otherResp.Days) != 1 {
+		return fmt.Errorf("bulk aditivo (other) debía agregar exactamente 1 fila, agregó %d", len(otherResp.Days))
+	}
+	sessionID := s.ids.sessions["full_distance"]
+	trainingResp, err := service.Bulk(nil, groupID, s.ids.users["trainer_1"], calendar.BulkRequest{
+		Dates: []string{dateStr}, Kind: string(constants.GroupCalendarDayKindTraining), SessionID: &sessionID,
+	})
+	if err != nil {
+		return fmt.Errorf("bulk aditivo (training) sobre día multi-asignación full: %w", err)
+	}
+	if len(trainingResp.Days) != 1 {
+		return fmt.Errorf("bulk aditivo (training) debía agregar exactamente 1 fila, agregó %d", len(trainingResp.Days))
+	}
+	// stampFullPlan exige que TODA fila del rango que cubre full_21_days
+	// tenga ese source_plan_id (es su propio guard de idempotencia, para
+	// detectar contenido ajeno antes de re-estampar) — sin este backfill, la
+	// segunda corrida de seedCatalogCalendar fallaría ahí con "ya tiene
+	// contenido fuera del plan full", aunque esas 2 filas nuevas sean del
+	// seed full igual que la que el plan escribió.
+	fullPlanID := s.ids.trainingPlans["full_21_days"]
+	if err := s.db.Model(&dbs.GroupAssignment{}).
+		Where("id = ?", otherResp.Days[0].ID).Update("source_plan_id", fullPlanID).Error; err != nil {
+		return fmt.Errorf("marcar source_plan_id de la fila 'other' multi-asignación full: %w", err)
+	}
+	if err := s.db.Model(&dbs.GroupAssignment{}).
+		Where("id = ?", trainingResp.Days[0].ID).Update("source_plan_id", fullPlanID).Error; err != nil {
+		return fmt.Errorf("marcar source_plan_id de la fila 'training' multi-asignación full: %w", err)
+	}
+	var confirm []dbs.GroupAssignment
+	if err := s.db.Where("group_id = ? AND date = ?", groupID, date).Find(&confirm).Error; err != nil {
+		return fmt.Errorf("releer día multi-asignación full: %w", err)
+	}
+	if len(confirm) != 3 {
+		return fmt.Errorf("el día %s debía terminar con 3 asignaciones, tiene %d", dateStr, len(confirm))
+	}
+	return nil
 }
 
 func (s *fullSeeder) ensureFullSameTeamTraining(service services.CalendarServiceInterface, date time.Time, timeFrom, timeTo time.Time, location *trainingplan.Location) error {
