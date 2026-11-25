@@ -200,19 +200,29 @@ rebanadas A+B, C, D+E y F+G respectivamente).
 
 ## 8. `presencial_collision` del corredor, orden de banners, `bulk`/`stamp` — gate de verde F+G (Tareas 16 y 17 del plan)
 
-- [ ] 8.1 En `calendar_service.go` (`MemberCalendar:2194`): poblar
-  `AggregateCalendarDayResponse.PresencialCollision` también ahí, reusando
-  `detectPresencialCollisions` tal cual — lo único que cambia es el conjunto de grupos de entrada
-  (los que el usuario es miembro, no los que administra).
-- [ ] 8.2 En `NextSession:1946` y `NextPresencialSession:2029`: ordenar por `date, time_from NULLS
-  FIRST, position`. El `ORDER BY` va en el DAO, no ordenando en memoria después del fetch — si no,
-  el `LIMIT 1` del banner trae la fila equivocada antes de llegar al sort.
-- [ ] 8.3 Escribir en `cmd/api/services/calendar_service_member_collision_test.go`:
+- [x] 8.1 En `calendar_service.go` (`MemberCalendar`, línea real `:2522` tras los commits previos
+  — la `:2194` del plan quedó desactualizada): poblar `AggregateCalendarDayResponse.
+  PresencialCollision` también ahí. **Corrección sobre el plan**: no se reusa
+  `detectPresencialCollisions` (ese es el guard de ESCRITURA — abre transacción y dispara
+  queries). Se replica el patrón en memoria de `AdministeredCalendar`, extraído a dos helpers
+  compartidos (`groupPresencialByDate`, `collisionsByDayID`) para no duplicar la lógica entre los
+  dos call sites — cero queries extra, mismas 3 queries que ya hacía `MemberCalendar`
+  (confirmado por `TestCalendarService_MemberCalendar_GroupTeamSingleQuery`, que sigue en verde).
+  De paso se corrigió un bug de regresión en el filtro de candidatos de `AdministeredCalendar`
+  (miraba `kind == training` en vez de `is_presencial`, contradiciendo §7.2 de la spec) — ver
+  `TestCalendarService_AdministeredCalendar_OtherKindIsCandidate`.
+- [x] 8.2 En `NextSession`/`FindNextForGroupsByKinds` (línea real `:320` del DAO) y
+  `NextPresencialSession`/`FindNextPresencialForGroups` (línea real `:342` del DAO): ordenar por
+  `date, time_from NULLS FIRST, position, id`. El `ORDER BY` va en el DAO
+  (`group_assignment_dao.go`), no ordenando en memoria después del fetch.
+- [x] 8.3 Escrito en `cmd/api/services/calendar_service_member_collision_test.go`:
   `TestMemberCalendar_ColisionCrossTeam` (`type: "cross_team"`), `TestMemberCalendar_
   SinColision_Ausente`, `TestMemberCalendar_NoBloquea` (responde `200`, nunca `409` — es aviso de
   lectura, no guard de escritura), `TestMemberCalendar_MismoGrupo_NoCuenta` (la Tarea 7 ya lo
   impide al escribir, así que no se reporta), `TestNextSession_SinHorarioPrimero`,
-  `TestNextPresencialSession_PrimeraDelDia`.
+  `TestNextPresencialSession_PrimeraDelDia`. Sumado además `TestMemberCalendar_OtherEsCandidato`
+  y, en `calendar_service_administered_test.go`,
+  `TestCalendarService_AdministeredCalendar_OtherKindIsCandidate` (regresión del bug de 8.1).
 - [ ] 8.4 En `calendar_service.go` (`Bulk:1526`): agregar una asignación por fecha sin borrar
   nada. En `Stamp:1312`: `force: true` vacía el día y escribe el del plan; un `sequence_no` sin
   actividades no genera filas, no cuenta como conflicto y no vacía ese día.

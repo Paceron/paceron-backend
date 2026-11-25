@@ -179,6 +179,35 @@ func TestCalendarService_AdministeredCalendar_CancelledDayNoCollision(t *testing
 	}
 }
 
+// Ruling E16.2 (asignaciones-multiples-por-dia): el filtro de candidatos de
+// AdministeredCalendar mira is_presencial, NO kind — una charla presencial
+// (kind "other") dispara la colisión igual que un training presencial. Antes
+// de este fix el filtro era `d.IsPresencial && d.Kind == "training"`, así
+// que esta prueba habría fallado (ninguna de las dos filas habría entrado a
+// presencialByDate, y el loop de abajo nunca habría visto PresencialCollision
+// no-nil en ninguna de las dos).
+func TestCalendarService_AdministeredCalendar_OtherKindIsCandidate(t *testing.T) {
+	svc, calDao, owner, _, _, gA, _, gC := setupAdministeredCalendar(t)
+
+	date := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)
+	// gA: charla presencial (other) 19:00-20:00.
+	fromOther := time.Date(2026, 10, 5, 19, 0, 0, 0, time.UTC)
+	toOther := time.Date(2026, 10, 5, 20, 0, 0, 0, time.UTC)
+	otherName := "Charla de nutrición"
+	require.NoError(t, insertAssignment(calDao, &dbs.GroupAssignment{GroupID: gA.ID, Date: date, Kind: "other", OtherName: &otherName, IsPresencial: true, TimeFrom: &fromOther, TimeTo: &toOther}))
+	// gC: training presencial 19:30-20:30, de otro equipo.
+	require.NoError(t, insertAssignment(calDao, presencialDay(gC.ID, date, 19, 30, 20, 30)))
+
+	resp, err := svc.AdministeredCalendar(nil, owner.ID, date, date)
+
+	require.NoError(t, err)
+	require.Len(t, resp, 2)
+	for _, item := range resp {
+		require.NotNil(t, item.PresencialCollision, "día del grupo %d (kind %s) debe traer collision", item.GroupID, item.Kind)
+		assert.Equal(t, "cross_team", item.PresencialCollision.Type)
+	}
+}
+
 // El rango filtra: días fuera del rango no aparecen ni colisionan.
 func TestCalendarService_AdministeredCalendar_RangeFilter(t *testing.T) {
 	svc, calDao, owner, _, _, gA, _, gC := setupAdministeredCalendar(t)

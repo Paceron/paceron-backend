@@ -316,7 +316,14 @@ func (d *groupAssignmentDao) FindNextForGroupsByKind(ctx *gin.Context, groupIDs 
 
 // FindNextForGroupsByKinds es el batch de FindNextForGroupsByKind: una sola
 // consulta devuelve como máximo una fila por kind, elegida con el mismo orden
-// determinista que usa el banner (date, time_from, id).
+// determinista que usa el banner (date, time_from NULLS FIRST, position, id).
+//
+// NULLS FIRST (spec §8.5, asignaciones-multiples-por-dia): una asignación sin
+// horario es "en cualquier momento del día", así que se considera ANTES que
+// una con horario fijo el mismo día — al revés del NULLS LAST que traía
+// antes de esta migración (día sin asignación de horario quedaba último).
+// position desempata entre varias sin horario del mismo día (§7.4); id queda
+// como desempate final, determinista.
 func (d *groupAssignmentDao) FindNextForGroupsByKinds(ctx *gin.Context, groupIDs []int64, kinds []string, today time.Time, nowHHMM string) ([]dbs.GroupAssignment, error) {
 	if len(groupIDs) == 0 || len(kinds) == 0 {
 		return nil, nil
@@ -327,7 +334,7 @@ func (d *groupAssignmentDao) FindNextForGroupsByKinds(ctx *gin.Context, groupIDs
 		Where("group_id IN ? AND kind IN ?", groupIDs, kinds).
 		Where("date > ? OR (date = ? AND (is_presencial = ? OR time_from IS NULL OR TO_CHAR(time_from AT TIME ZONE 'UTC', 'HH24:MI') > ?))",
 			today, today, false, nowHHMM).
-		Order("kind ASC, date ASC, time_from ASC NULLS LAST, id ASC").
+		Order("kind ASC, date ASC, time_from ASC NULLS FIRST, position ASC, id ASC").
 		Find(&days).Error
 	if err != nil {
 		return nil, fmt.Errorf("error finding next days by kinds: %w", err)
@@ -348,7 +355,12 @@ func (d *groupAssignmentDao) FindNextPresencialForGroups(ctx *gin.Context, group
 		Where("group_id IN ? AND kind = ? AND is_presencial = ?", groupIDs, string(constants.GroupCalendarDayKindTraining), true).
 		Where("date > ? OR (date = ? AND time_from IS NOT NULL AND TO_CHAR(time_from AT TIME ZONE 'UTC', 'HH24:MI') > ?)",
 			today, today, nowHHMM).
-		Order("date ASC, time_from ASC, id ASC").First(&day).Error
+		// is_presencial = true exige time_from no-nulo (validateDayFields), así
+		// que NULLS FIRST/LAST no cambia nada en la práctica acá — se agrega
+		// igual por coherencia explícita con la regla de §8.5 (date,
+		// time_from NULLS FIRST, position), no porque esta query pueda
+		// recibir un NULL hoy.
+		Order("date ASC, time_from ASC NULLS FIRST, position ASC, id ASC").First(&day).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil

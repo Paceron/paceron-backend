@@ -339,6 +339,100 @@ func presencialCandidates(rows []dbs.GroupAssignment) []dbs.GroupAssignment {
 	return candidates
 }
 
+// groupPresencialByDate agrupa, por fecha (YYYY-MM-DD), las filas candidatas
+// a colisión de lectura: presenciales y no canceladas (D5/Ruling E16.2 — mira
+// is_presencial, no kind, igual que presencialCandidates). La usan
+// AdministeredCalendar y MemberCalendar sobre el mismo conjunto de filas que
+// ya trajeron de FindForGroupsInRange, sin query extra.
+func groupPresencialByDate(days []dbs.GroupAssignment) map[string][]dbs.GroupAssignment {
+	byDate := make(map[string][]dbs.GroupAssignment)
+	for _, d := range days {
+		if d.IsPresencial && d.Kind != string(constants.GroupCalendarDayKindCancelled) {
+			key := d.Date.Format("2006-01-02")
+			byDate[key] = append(byDate[key], d)
+		}
+	}
+	return byDate
+}
+
+// collisionsByDayID calcula, en memoria y sin ninguna query, el
+// presencial_collision de cada fila de `days` que colisiona con otra fila
+// presencial de la misma fecha en el conjunto (design.md D8 /
+// AdministeredCalendar, Ruling E16.1: replicado tal cual para MemberCalendar
+// — misma lógica, el único cambio real entre los dos call sites es qué
+// conjunto de grupos entró en `days` antes de llegar acá).
+//
+// Agrupa por fecha, ordena por horario para reproducir el orden de la query
+// que reemplaza (date, presencial_time_from), corre
+// classifyPresencialConflicts por fecha con ≥2 presenciales, dedupea
+// colisionantes que aparecieron en cross y same a la vez, y recalcula por
+// fila final si el conjunto de colisionantes la deja en "cross_team" (algún
+// colisionante de otro equipo, gana sobre same) o "same_team" (todos del
+// mismo equipo). groupByID/teamNameByID deben cubrir TODOS los group_id que
+// aparecen en `days` — en MemberCalendar eso incluye grupos de equipos y
+// dueños distintos, a diferencia de AdministeredCalendar donde todos
+// comparten dueño.
+func collisionsByDayID(days []dbs.GroupAssignment, groupByID map[int64]dbs.Group, teamNameByID map[int64]string) map[int64]*calendar.PresencialCollision {
+	presencialByDate := groupPresencialByDate(days)
+	for _, presencialDays := range presencialByDate {
+		sort.Slice(presencialDays, func(i, j int) bool {
+			return presencialTimeHHMM(presencialDays[i].TimeFrom) < presencialTimeHHMM(presencialDays[j].TimeFrom)
+		})
+	}
+	collisionByDayID := make(map[int64]*calendar.PresencialCollision)
+	for _, presencialDays := range presencialByDate {
+		if len(presencialDays) < 2 {
+			continue // sin otro día presencial esa fecha no hay colisión posible
+		}
+		cross, same := classifyPresencialConflicts(presencialDays, presencialDays, groupByID, teamNameByID)
+		allConflicts := append(cross, same...)
+		// Dedup: un colisionante puede aparecer en cross y same a la vez
+		// (chocó con candidatos de equipos distintos); queda una fila por
+		// grupo+horario y la clasificación se recalcula por día abajo.
+		uniqueConflicts := make([]calendar.PresencialConflict, 0, len(allConflicts))
+		seenConflict := make(map[string]struct{}, len(allConflicts))
+		for _, c := range allConflicts {
+			key := fmt.Sprintf("%d|%s|%s", c.GroupID, c.PresencialTimeFrom, c.PresencialTimeTo)
+			if _, dup := seenConflict[key]; dup {
+				continue
+			}
+			seenConflict[key] = struct{}{}
+			uniqueConflicts = append(uniqueConflicts, c)
+		}
+		for _, d := range presencialDays {
+			group := groupByID[d.GroupID]
+			dayFrom := presencialTimeHHMM(d.TimeFrom)
+			dayTo := presencialTimeHHMM(d.TimeTo)
+			conflicts := make([]calendar.PresencialConflict, 0, len(uniqueConflicts))
+			isCross := false
+			for _, c := range uniqueConflicts {
+				if c.GroupID == d.GroupID {
+					continue
+				}
+				if !presencialRangesOverlap(dayFrom, dayTo, c.PresencialTimeFrom, c.PresencialTimeTo) {
+					continue
+				}
+				conflicts = append(conflicts, c)
+				if c.TeamID != group.TeamID {
+					isCross = true
+				}
+			}
+			if len(conflicts) == 0 {
+				continue
+			}
+			collisionType := "same_team"
+			if isCross {
+				collisionType = "cross_team"
+			}
+			collisionByDayID[d.ID] = &calendar.PresencialCollision{
+				Type:      collisionType,
+				Conflicts: conflicts,
+			}
+		}
+	}
+	return collisionByDayID
+}
+
 // detectPresencialCollisions corre findPresencialCollisions solo si hay
 // candidatos, derivando las fechas de ellos. Devuelve cross (bloqueantes) y
 // same (warnings) ya clasificados.
@@ -2425,6 +2519,14 @@ func (s *calendarService) trainingBannerItem(day dbs.GroupAssignment, groupNames
 // los grupos con membresía activa del usuario en el rango, ordenados por
 // fecha, con group_name/team_name resueltos server-side en una sola consulta
 // con JOIN groups→teams (sin N+1).
+//
+// Task 16 (asignaciones-multiples-por-dia, spec §9.3): suma
+// presencial_collision sobre el mismo conjunto de filas, en memoria, igual
+// que AdministeredCalendar (collisionsByDayID) — sin ninguna query extra. La
+// diferencia real con AdministeredCalendar es el insumo: acá los grupos
+// pueden pertenecer a equipos de DUEÑOS DISTINTOS (el corredor es miembro,
+// no dueño), así que la colisión puede cruzar entrenadores que no se ven
+// entre sí. Es un aviso de LECTURA — nunca bloquea el 200 de este endpoint.
 func (s *calendarService) MemberCalendar(ctx *gin.Context, userID int64, from, to time.Time) ([]calendar.AggregateCalendarDayResponse, error) {
 	memberships, err := s.groupUserDao.FindByUserID(ctx, userID)
 	if err != nil {
@@ -2453,10 +2555,28 @@ func (s *calendarService) MemberCalendar(ctx *gin.Context, userID int64, from, t
 		customlogger.Error(ctx, "error finding groups for member-calendar", err, customlogger.TagMethod("MemberCalendar"))
 		return nil, fmt.Errorf("error al buscar grupos del usuario")
 	}
-	groupByID := make(map[int64]daos.GroupWithTeamName, len(groups))
+	// groupByIDWithTeamName mantiene el shape original (lookup de
+	// group_name/team_name para el merge de abajo); groupByID/teamNameByID
+	// son la MISMA información reempaquetada en las dos maps que pide
+	// collisionsByDayID (dbs.Group + nombre de equipo por team_id) — sin
+	// ninguna query adicional, solo una adaptación en memoria de lo que
+	// FindWithTeamNameByIDs ya trajo (Ruling E16.1: el único dato distinto
+	// de AdministeredCalendar es qué grupos entraron en `groupIDs` más
+	// arriba — acá los del usuario MIEMBRO, no los que administra, y esos
+	// grupos pueden pertenecer a equipos de dueños distintos).
+	groupByIDWithTeamName := make(map[int64]daos.GroupWithTeamName, len(groups))
+	groupByID := make(map[int64]dbs.Group, len(groups))
+	teamNameByID := make(map[int64]string, len(groups))
 	for _, g := range groups {
-		groupByID[g.ID] = g
+		groupByIDWithTeamName[g.ID] = g
+		groupByID[g.ID] = dbs.Group{ID: g.ID, Name: g.Name, TeamID: g.TeamID}
+		teamNameByID[g.TeamID] = g.TeamName
 	}
+
+	// Colisión cross-equipo entre grupos del corredor (spec §9.3: aviso de
+	// LECTURA, nunca bloqueante) — misma lógica en memoria que
+	// AdministeredCalendar, cero queries extra.
+	collisionByDayID := collisionsByDayID(days, groupByID, teamNameByID)
 
 	// La DAO ordena por fecha; el merge multi-grupo conserva ese orden (los
 	// días de la misma fecha quedan adyacentes, agrupados por grupo). Los
@@ -2470,13 +2590,14 @@ func (s *calendarService) MemberCalendar(ctx *gin.Context, userID int64, from, t
 	responses := make([]calendar.AggregateCalendarDayResponse, len(days))
 	for i, base := range bases {
 		d := days[i]
-		group := groupByID[d.GroupID]
+		group := groupByIDWithTeamName[d.GroupID]
 		responses[i] = calendar.AggregateCalendarDayResponse{
 			CalendarDayResponse: base,
 			GroupID:             group.ID,
 			GroupName:           group.Name,
 			TeamID:              group.TeamID,
 			TeamName:            group.TeamName,
+			PresencialCollision: collisionByDayID[d.ID],
 		}
 	}
 	return responses, nil
@@ -2518,79 +2639,9 @@ func (s *calendarService) AdministeredCalendar(ctx *gin.Context, userID int64, f
 		return []calendar.AggregateCalendarDayResponse{}, nil
 	}
 
-	// Detección de colisiones en lote (design.md D8): las filas ya consultadas
-	// del rango SON los candidatos (ruling del read-path: no hay
-	// excludeDayIDs), así que el cruce por fecha corre en memoria con las
-	// mismas reglas del guard (classifyPresencialConflicts) — una corrida por
-	// fecha con ≥2 presenciales, cero queries extra. El conjunto por fecha es
-	// el mismo que traería la query del helper (mismatch de grupos/fechas
-	// imposible: mismo owner y rango), y se ordena por presencial_time_from
-	// para reproducir el orden de esa query (date, presencial_time_from).
-	// Cancelled nunca participa (kind != training en el filtro) y sin otro
-	// día presencial en la fecha no hay colisión posible.
-	presencialByDate := make(map[string][]dbs.GroupAssignment)
-	for _, d := range days {
-		if d.IsPresencial && d.Kind == string(constants.GroupCalendarDayKindTraining) {
-			key := d.Date.Format("2006-01-02")
-			presencialByDate[key] = append(presencialByDate[key], d)
-		}
-	}
-	for _, presencialDays := range presencialByDate {
-		sort.Slice(presencialDays, func(i, j int) bool {
-			return presencialTimeHHMM(presencialDays[i].TimeFrom) < presencialTimeHHMM(presencialDays[j].TimeFrom)
-		})
-	}
-	collisionByDayID := make(map[int64]*calendar.PresencialCollision)
-	for _, presencialDays := range presencialByDate {
-		if len(presencialDays) < 2 {
-			continue // sin otro día presencial esa fecha no hay colisión posible
-		}
-		cross, same := classifyPresencialConflicts(presencialDays, presencialDays, groupByID, teamNameByID)
-		allConflicts := append(cross, same...)
-		// Dedup: un colisionante puede aparecer en cross y same a la vez
-		// (chocó con candidatos de equipos distintos); queda una fila por
-		// grupo+horario y la clasificación se recalcula por día abajo.
-		uniqueConflicts := make([]calendar.PresencialConflict, 0, len(allConflicts))
-		seenConflict := make(map[string]struct{}, len(allConflicts))
-		for _, c := range allConflicts {
-			key := fmt.Sprintf("%d|%s|%s", c.GroupID, c.PresencialTimeFrom, c.PresencialTimeTo)
-			if _, dup := seenConflict[key]; dup {
-				continue
-			}
-			seenConflict[key] = struct{}{}
-			uniqueConflicts = append(uniqueConflicts, c)
-		}
-		for _, d := range presencialDays {
-			group := groupByID[d.GroupID]
-			dayFrom := presencialTimeHHMM(d.TimeFrom)
-			dayTo := presencialTimeHHMM(d.TimeTo)
-			conflicts := make([]calendar.PresencialConflict, 0, len(uniqueConflicts))
-			isCross := false
-			for _, c := range uniqueConflicts {
-				if c.GroupID == d.GroupID {
-					continue
-				}
-				if !presencialRangesOverlap(dayFrom, dayTo, c.PresencialTimeFrom, c.PresencialTimeTo) {
-					continue
-				}
-				conflicts = append(conflicts, c)
-				if c.TeamID != group.TeamID {
-					isCross = true
-				}
-			}
-			if len(conflicts) == 0 {
-				continue
-			}
-			collisionType := "same_team"
-			if isCross {
-				collisionType = "cross_team"
-			}
-			collisionByDayID[d.ID] = &calendar.PresencialCollision{
-				Type:      collisionType,
-				Conflicts: conflicts,
-			}
-		}
-	}
+	// Detección de colisiones en lote (design.md D8), en memoria sobre las
+	// filas ya consultadas — cero queries extra (ver collisionsByDayID).
+	collisionByDayID := collisionsByDayID(days, groupByID, teamNameByID)
 
 	// Mismo merge que member-calendar: la DAO ordena por fecha; el item lleva
 	// los campos de CalendarDayResponse + nombres embebidos planos, y el
