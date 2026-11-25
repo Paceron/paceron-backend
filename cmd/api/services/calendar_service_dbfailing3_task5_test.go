@@ -79,7 +79,15 @@ func TestDBError_Bulk_TXInstantiateSelectFails(t *testing.T) {
 	assert.Zero(t, instCount, "el rollback no deja instancias")
 }
 
-func TestDBError_Bulk_DeleteSupersededSelectFails(t *testing.T) {
+// TestDBError_Bulk_DeleteSupersededSelectFails cubría el select #3 dentro de
+// la tx de Bulk (HasFeedback de deleteSupersededInstances, disparado por el
+// reemplazo explícito de la fila existente). Tarea 17: bulk pasó a ser
+// aditivo (§8.3) — ya no borra ni reemplaza lo que la fecha ya tenía, así
+// que esa llamada a deleteSupersededInstances (y el select que fallaba)
+// desaparecieron de este código. La cobertura de esa ruta de error sigue
+// viva para Stamp (que SÍ sigue reemplazando con force), en
+// TestDBError_Stamp_DeleteSupersededSelectFails, más abajo en este archivo.
+func TestDBError_Bulk_DeleteSupersededSelectFails_YaNoAplica(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "dberr33")
 	sessionDao := daos.NewSessionInstanceDao(db)
@@ -93,14 +101,21 @@ func TestDBError_Bulk_DeleteSupersededSelectFails(t *testing.T) {
 	dao := daos.NewGroupAssignmentDao(db)
 	d1 := time.Now().AddDate(0, 0, 14)
 	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &inst.ID}))
-	// Orden de SELECTs en la tx: #1 FindByGroupAndDate; #2 First del Upsert de
-	// la DAO; #3 HasFeedback del deleteSuperseded.
+	// El select #3 que antes fallaba (HasFeedback del deleteSuperseded) ya no
+	// existe en la tx de Bulk: con solo 2 selects reales (guard batch +
+	// instantiate), inyectar la falla en el #3 no tiene nada que romper, y
+	// el bulk aditivo debe completar con éxito agregando una fila nueva sin
+	// tocar la existente.
 	failing := testutils.FailingDB(t, db, nthFail("select", 3))
 	svc := NewCalendarService(dao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)
 
-	_, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{d1.Format("2006-01-02")}, Kind: "other", OtherName: calStrPtr("Descanso activo")})
+	resp, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{d1.Format("2006-01-02")}, Kind: "other", OtherName: calStrPtr("Descanso activo")})
 
-	assert.EqualError(t, err, "error al aplicar bulk")
+	require.NoError(t, err)
+	require.Len(t, resp.Days, 1)
+	written, ferr := daos.NewGroupAssignmentDao(db).FindByGroupAndDates(nil, group.ID, []time.Time{d1})
+	require.NoError(t, ferr)
+	require.Len(t, written, 2, "aditivo: la fila existente + la nueva del bulk")
 }
 
 func TestDBError_BulkClear_FailsPuntuales(t *testing.T) {
@@ -371,27 +386,30 @@ func TestDBError_Bulk_UpsertInsertFails(t *testing.T) {
 	assert.EqualError(t, err, "error al aplicar bulk")
 }
 
-// Bulk serva: la lectura de la respuesta detalle falla con falla post-commit.
+// Bulk servía para probar el detalle post-commit sobre un training SIN
+// session_id que heredaba la instancia existente — Tarea 17 (E17.4) sacó esa
+// herencia de bulk (es aditivo: la candidata es siempre nueva, nunca puede
+// heredar la instancia de la fila existente). Se reescribe con un training
+// CON session_id propio, que sigue ejercitando el mismo camino real (el
+// detalle post-commit lee la instancia recién creada por
+// instantiateSessionsBatch) sin depender de un comportamiento que ya no
+// existe.
 func TestDBError_Bulk_RespuestaDetalleFails(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "dbbully")
-	sessionDao := daos.NewSessionInstanceDao(db)
-	exerciseDao := daos.NewExerciseInstanceDao(db)
-	linkDao := daos.NewSessionExerciseInstanceDao(db)
-	inst := &dbs.SessionInstance{Name: "S resp fail"}
-	require.NoError(t, sessionDao.Create(nil, inst))
-	ex := &dbs.ExerciseInstance{Name: "E resp fail", Kind: "running"}
-	require.NoError(t, exerciseDao.Create(nil, ex))
-	require.NoError(t, linkDao.Create(nil, &dbs.SessionExerciseInstance{SessionInstanceID: inst.ID, ExerciseInstanceID: ex.ID, Role: "main"}))
-	dao := daos.NewGroupAssignmentDao(db)
+	session := multiDBSession(t, db, owner.ID, "S resp fail")
 	d1 := time.Now().AddDate(0, 0, 19)
-	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: group.ID, Date: d1, Kind: "training", SessionInstanceID: &inst.ID}))
-	// SELECTs: #1 tx FindByGroupAndDate. Con el upsert batch (D5) el Upsert
-	// ya no hace el First, así que la lectura del detalle falla en select #2.
-	failing := testutils.FailingDB(t, db, nthFail("select", 2))
-	svc := NewCalendarService(dao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)
+	// SELECTs dentro de la tx: #1 guard batch (FindByGroupAndDates); #2, #3,
+	// #4 los tres SELECTs de catálogo dentro de instantiateSessionsBatch
+	// (sesión, ejercicios de sesión, ejercicios). El detalle post-commit
+	// (sessionInstanceResponsesByIds leyendo la instancia recién creada,
+	// "error finding session instances by ids") es el primer SELECT después
+	// del commit — #5 en la cuenta total, ya fuera de la tx (el error no se
+	// envuelve como "error al aplicar bulk" porque el commit ya pasó).
+	failing := testutils.FailingDB(t, db, nthFail("select", 5))
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, failing)
 
-	_, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{d1.Format("2006-01-02")}, Kind: "training"})
+	_, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{d1.Format("2006-01-02")}, Kind: "training", SessionID: &session.ID})
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "error finding session instance")

@@ -1740,14 +1740,25 @@ func (s *calendarService) Stamp(ctx *gin.Context, groupID, callerID int64, req c
 			rows[j] = row
 		}
 
+		// E17.8: dedupe preservando el primer orden de aparición. rows tiene
+		// una fila por ACTIVIDAD del plan, no por fecha — un sequence_no con
+		// N actividades genera N filas de la misma fecha, así que sin dedupe
+		// la misma fecha aparecería repetida N veces en closed/conflicts (ej.
+		// un 409 listando "2026-12-01, 2026-12-01, 2026-12-01" para un día con
+		// 3 actividades).
 		closed := make([]string, 0)
+		closedSeen := make(map[string]bool, len(rows))
 		conflicts := make([]string, 0)
+		conflictsSeen := make(map[string]bool, len(rows))
 		for i, row := range rows {
-			existing := existingByDate[row.Date.Format("2006-01-02")]
-			if closedDayForRequest(existing, &row, time.Now()) {
-				closed = append(closed, row.Date.Format("2006-01-02"))
+			dateStr := row.Date.Format("2006-01-02")
+			existing := existingByDate[dateStr]
+			if closedDayForRequest(existing, &row, time.Now()) && !closedSeen[dateStr] {
+				closedSeen[dateStr] = true
+				closed = append(closed, dateStr)
 			}
-			if existing != nil {
+			if existing != nil && !conflictsSeen[dateStr] {
+				conflictsSeen[dateStr] = true
 				conflicts = append(conflicts, targetDates[i].Format("2006-01-02"))
 			}
 		}
@@ -1764,13 +1775,26 @@ func (s *calendarService) Stamp(ctx *gin.Context, groupID, callerID int64, req c
 		// rechaza el lote completo (rollback) y force NO lo bypassa
 		// (design.md Non-Goals; spec "sin forma de forzar"). Same-team sigue
 		// y viaja como warnings. excludeGroupID: nil (igual que
-		// Create/Update) para no esconder la colisión intra-grupo. Sin
-		// excludeDayIDs a propósito, mismo criterio que bulk: stamp
-		// reemplaza el contenido entero de la fecha (force vacía el día y
-		// escribe el del plan, D9), así que una fila existente que se
-		// superpone es justo lo que D5 rechaza, no una auto-colisión de una
-		// edición.
-		cross, same, derr := s.detectPresencialCollisions(ctx, tx, callerID, nil, nil, presencialCandidates(rows))
+		// Create/Update) para no esconder la colisión intra-grupo.
+		//
+		// excludeDayIDs (E17.9): la detección de colisión corre ANTES del
+		// DeleteByDates de más abajo. Sin exclusión, re-estampar el MISMO
+		// plan sobre las MISMAS fechas con force (un caso real: ajustar un
+		// día del plan y volver a estampar encima) chocaría contra
+		// exactamente las filas que force está a punto de borrar y
+		// reemplazar — un 409 contra algo que la propia operación autoriza a
+		// sobreescribir. Con force, se excluyen los ids de existingDays (las
+		// filas de las fechas objetivo que van a desaparecer); sin force, no
+		// hay nada que excluir porque esa rama ya devolvió el 409 de
+		// conflicto más arriba antes de llegar aquí.
+		var excludeDayIDs []int64
+		if req.Force {
+			excludeDayIDs = make([]int64, 0, len(existingDays))
+			for i := range existingDays {
+				excludeDayIDs = append(excludeDayIDs, existingDays[i].ID)
+			}
+		}
+		cross, same, derr := s.detectPresencialCollisions(ctx, tx, callerID, nil, excludeDayIDs, presencialCandidates(rows))
 		if derr != nil {
 			return derr
 		}
@@ -1877,7 +1901,24 @@ func (s *calendarService) Bulk(ctx *gin.Context, groupID, callerID int64, req ca
 		seen[key] = len(dates)
 		dates = append(dates, date)
 	}
+	// §8.3: bulk es ADITIVO — agrega una asignación a cada fecha listada sin
+	// tocar lo que ya había. Reemplazar es bulk-clear + bulk, dos acciones
+	// explícitas que el frontend ya puede encadenar. Por eso un candidato
+	// training sin session_id NUNCA hereda la instancia de una fila
+	// existente (E17.4): la candidata es una fila NUEVA y la existente queda
+	// en pie, así que copiar session_instance_id dejaría dos filas
+	// compartiendo una instancia — un hazard de datos real, no cosmético.
+	// Cada fecha sin session_id entra siempre a la lista de 422
+	// (newCalendarTrainingWithoutInstanceError), tenga o no contenido previo.
+	// kind cancelled tampoco es alcanzable por bulk (E17.5): cancelar es por
+	// id (PUT de una asignación puntual), y un bulk aditivo que agrega una
+	// cancelada sin antecedente no tiene sentido — se rechaza siempre con
+	// ErrCalendarInvalidCancelTransition, ya no solo cuando la fecha está
+	// vacía.
 	if s.db == nil {
+		if dayReq.Kind == string(constants.GroupCalendarDayKindCancelled) {
+			return calendar.CalendarMutationResponse{}, ErrCalendarInvalidCancelTransition
+		}
 		existing := make([]*dbs.GroupAssignment, len(dates))
 		rows := make([]*dbs.GroupAssignment, len(dates))
 		missing := make([]string, 0)
@@ -1887,25 +1928,16 @@ func (s *calendarService) Bulk(ctx *gin.Context, groupID, callerID int64, req ca
 			if err != nil {
 				return calendar.CalendarMutationResponse{}, err
 			}
-			if dayReq.Kind == string(constants.GroupCalendarDayKindTraining) && dayReq.SessionID == nil &&
-				(existing[i] == nil || existing[i].SessionInstanceID == nil) {
+			if dayReq.Kind == string(constants.GroupCalendarDayKindTraining) && dayReq.SessionID == nil {
 				missing = append(missing, date.Format("2006-01-02"))
 				continue
 			}
-			if err := s.validateDayFields(dayReq, func() string {
-				if existing[i] == nil {
-					return ""
-				}
-				return existing[i].Kind
-			}(), existing[i] != nil && existing[i].SessionInstanceID != nil); err != nil {
+			if err := s.validateDayFields(dayReq, "", false); err != nil {
 				return calendar.CalendarMutationResponse{}, err
 			}
 			rows[i], err = s.buildRow(ctx, groupID, date, dayReq)
 			if err != nil {
 				return calendar.CalendarMutationResponse{}, err
-			}
-			if dayReq.Kind == string(constants.GroupCalendarDayKindTraining) && dayReq.SessionID == nil {
-				rows[i].SessionInstanceID = existing[i].SessionInstanceID
 			}
 		}
 		if len(missing) > 0 {
@@ -1913,29 +1945,18 @@ func (s *calendarService) Bulk(ctx *gin.Context, groupID, callerID int64, req ca
 		}
 		closed := make([]string, 0)
 		for i, date := range dates {
-			if dayReq.Kind != string(constants.GroupCalendarDayKindCancelled) && closedDayForRequest(existing[i], rows[i], time.Now()) {
+			if closedDayForRequest(existing[i], rows[i], time.Now()) {
 				closed = append(closed, date.Format("2006-01-02"))
-			}
-			if dayReq.Kind == string(constants.GroupCalendarDayKindCancelled) && existing[i] == nil {
-				return calendar.CalendarMutationResponse{}, ErrCalendarInvalidCancelTransition
-			}
-			if dayReq.Kind == string(constants.GroupCalendarDayKindCancelled) {
-				rows[i].SessionInstanceID = existing[i].SessionInstanceID
 			}
 		}
 		if len(closed) > 0 {
 			return calendar.CalendarMutationResponse{}, newCalendarClosedDaysError(closed)
 		}
 		responses := make([]calendar.CalendarDayResponse, 0, len(rows))
-		for i, row := range rows {
-			// Reemplazo explícito en lugar del viejo upsert por
-			// (group_id, date): si la fecha ya tenía una asignación, se borra
-			// antes de insertar la nueva.
-			if existing[i] != nil {
-				if err := s.calendarDao.DeleteByID(ctx, existing[i].ID); err != nil {
-					return calendar.CalendarMutationResponse{}, err
-				}
-			}
+		for _, row := range rows {
+			// Aditivo: se agrega la fila nueva, sin borrar nada de lo que la
+			// fecha ya tenía (§8.3) — a diferencia del viejo reemplazo
+			// explícito por (group_id, date).
 			if _, err := s.calendarDao.InsertMany(ctx, []*dbs.GroupAssignment{row}); err != nil {
 				return calendar.CalendarMutationResponse{}, err
 			}
@@ -1951,43 +1972,68 @@ func (s *calendarService) Bulk(ctx *gin.Context, groupID, callerID int64, req ca
 	var sameWarnings []calendar.PresencialConflict
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		txCalendarDao := daos.NewGroupAssignmentDao(tx)
-		// D7: 1 lectura para todas las fechas del lote; los guards de abajo
-		// se evalúan en memoria con el mismo orden y mensajes que la lectura
-		// por fecha.
+		// E17.5: cancelled nunca es alcanzable por bulk — cancelar es por id
+		// (PUT puntual de una asignación), y un bulk aditivo que agregara una
+		// cancelada no tendría antecedente del que colgar. Se rechaza siempre,
+		// no solo cuando la fecha está vacía (antes del cambio a aditivo, el
+		// único camino a cancelled en bulk era reemplazar una fila existente).
+		if dayReq.Kind == string(constants.GroupCalendarDayKindCancelled) {
+			return ErrCalendarInvalidCancelTransition
+		}
+		// D7/E17.6: 1 lectura para todas las fechas del lote, que además sirve
+		// para calcular la position de cada fila nueva (max(position) del día
+		// + 1, 2, ... en memoria) sin una query extra por fecha (D7: el write
+		// path no suma un término lineal). Los guards de abajo se evalúan
+		// sobre el mismo fetch, en memoria.
 		existingDays, err := txCalendarDao.FindByGroupAndDates(ctx, groupID, dates)
 		if err != nil {
 			return err
 		}
-		dayByDate := make(map[string]*dbs.GroupAssignment, len(existingDays))
+		existingByDate := make(map[string][]dbs.GroupAssignment, len(dates))
 		for i := range existingDays {
-			dayByDate[existingDays[i].Date.Format("2006-01-02")] = &existingDays[i]
+			key := existingDays[i].Date.Format("2006-01-02")
+			existingByDate[key] = append(existingByDate[key], existingDays[i])
 		}
-		existing := make([]*dbs.GroupAssignment, len(dates))
+		// existingOne es "alguna fila existente de esa fecha" (para el guard
+		// de día cerrado, que solo necesita una referencia — §9 del diseño,
+		// el cierre es de la fecha, no se deriva de N filas).
+		existingOne := make([]*dbs.GroupAssignment, len(dates))
+		maxPositionByDate := make(map[string]int, len(dates))
 		for i, date := range dates {
-			existing[i] = dayByDate[date.Format("2006-01-02")]
+			key := date.Format("2006-01-02")
+			sameDate := existingByDate[key]
+			if len(sameDate) > 0 {
+				existingOne[i] = &sameDate[0]
+			}
+			max := 0
+			for _, row := range sameDate {
+				if row.Position > max {
+					max = row.Position
+				}
+			}
+			maxPositionByDate[key] = max
 		}
+		// E17.4: bulk es aditivo — cada candidata es una fila NUEVA, la(s)
+		// existente(s) quedan en pie. Un training sin session_id ya no tiene
+		// "la fila existente" de la cual heredar sin crear dos filas
+		// compartiendo una instancia (hazard de datos): entra siempre a la
+		// lista de 422, tenga o no contenido previo esa fecha.
 		missing := make([]string, 0)
 		for i, date := range dates {
-			if dayReq.Kind == string(constants.GroupCalendarDayKindTraining) && dayReq.SessionID == nil &&
-				(existing[i] == nil || existing[i].SessionInstanceID == nil) {
+			if dayReq.Kind == string(constants.GroupCalendarDayKindTraining) && dayReq.SessionID == nil {
 				missing = append(missing, date.Format("2006-01-02"))
 				continue
 			}
-			if err := s.validateDayFields(dayReq, func() string {
-				if existing[i] == nil {
-					return ""
-				}
-				return existing[i].Kind
-			}(), existing[i] != nil && existing[i].SessionInstanceID != nil); err != nil {
+			if err := s.validateDayFields(dayReq, "", false); err != nil {
 				return err
 			}
 			builtRow, err := s.buildRow(ctx, groupID, date, dayReq)
 			if err != nil {
 				return err
 			}
-			if dayReq.Kind == string(constants.GroupCalendarDayKindTraining) && dayReq.SessionID == nil {
-				builtRow.SessionInstanceID = existing[i].SessionInstanceID
-			}
+			key := date.Format("2006-01-02")
+			maxPositionByDate[key]++
+			builtRow.Position = maxPositionByDate[key]
 			rows[i] = *builtRow
 		}
 		if len(missing) > 0 {
@@ -1995,7 +2041,7 @@ func (s *calendarService) Bulk(ctx *gin.Context, groupID, callerID int64, req ca
 		}
 		closed := make([]string, 0)
 		for i := range rows {
-			if dayReq.Kind != string(constants.GroupCalendarDayKindCancelled) && closedDayForRequest(existing[i], &rows[i], time.Now()) {
+			if closedDayForRequest(existingOne[i], &rows[i], time.Now()) {
 				closed = append(closed, dates[i].Format("2006-01-02"))
 			}
 		}
@@ -2007,12 +2053,16 @@ func (s *calendarService) Bulk(ctx *gin.Context, groupID, callerID int64, req ca
 		// rechaza el lote completo con la lista completa de conflictos
 		// (rollback, nada escrito) y force NO lo bypassa. Same-team se
 		// agrega como warnings. excludeGroupID: nil para no esconder la
-		// colisión intra-grupo. Sin excludeDayIDs a propósito (a diferencia
-		// de UpdateAssignment, donde el brief pide self-exclusion explícita
-		// por id): bulk siempre reemplaza el contenido entero de la fecha
-		// (delete+insert), así que "ya había algo ahí que se superpone" es
-		// justo el caso que D5 rechaza — no hay fila propia que auto-excluir
-		// porque la candidata es nueva, no una edición de una fila existente.
+		// colisión intra-grupo. excludeDayIDs: nil, y ahora por una razón
+		// distinta de la de antes (E17.9) — con bulk aditivo, lo que ya
+		// ocupaba la fecha NO se borra, así que una fila existente del mismo
+		// grupo que se superpone en horario con la candidata es una colisión
+		// intra-grupo genuina (dos asignaciones presenciales del mismo grupo,
+		// mismo horario, conviviendo) y D5 tiene que rechazarla igual que
+		// rechazaría crearla una por una con CreateAssignment. No hay fila
+		// propia que auto-excluir: la candidata es siempre nueva, nunca una
+		// edición de una fila existente (ese caso es UpdateAssignment, que sí
+		// usa excludeDayIDs).
 		cross, same, derr := s.detectPresencialCollisions(ctx, tx, callerID, nil, nil, presencialCandidates(rows))
 		if derr != nil {
 			return derr
@@ -2022,21 +2072,14 @@ func (s *calendarService) Bulk(ctx *gin.Context, groupID, callerID int64, req ca
 		}
 		sameWarnings = same
 
-		// D6 (bulk): misma instanciación batch del stamp — una pasada por
-		// tabla del catálogo/instancia para el lote entero. La preservación
-		// de instancia (training sin SessionID) y el keep de cancelled se
-		// resuelven sin insertar nada nuevo.
+		// D6 (bulk, aditivo): instanciación batch para el lote entero. Sin
+		// kind cancelled y sin herencia de instancia (E17.4), todo training
+		// del lote lleva su propio session_id y su propia instancia nueva —
+		// nada que preservar.
 		sessionIDs := make([]*int64, len(rows))
-		preservada := make([]bool, len(rows))
 		for i := range rows {
 			if dayReq.Kind == string(constants.GroupCalendarDayKindTraining) {
-				if dayReq.SessionID == nil {
-					preservada[i] = true
-				} else {
-					sessionIDs[i] = dayReq.SessionID
-				}
-			} else if dayReq.Kind == string(constants.GroupCalendarDayKindCancelled) {
-				rows[i].SessionInstanceID = existing[i].SessionInstanceID
+				sessionIDs[i] = dayReq.SessionID
 			}
 		}
 		newInstanceIDs, err := s.instantiateSessionsBatch(ctx, tx, sessionIDs)
@@ -2052,25 +2095,11 @@ func (s *calendarService) Bulk(ctx *gin.Context, groupID, callerID int64, req ca
 		for i := range rows {
 			rowPointers[i] = &rows[i]
 		}
-		// Mismo reemplazo explícito que el stamp: el upsert por
-		// (group_id, date) ya no existe, así que las asignaciones que ya
-		// ocupaban esas fechas se borran y el lote se inserta. InsertMany
-		// completa id/created_at/updated_at sobre las mismas filas de `rows`.
-		// Igual que el stamp: un solo DELETE por el lote (write path constante).
-		if err := txCalendarDao.DeleteByDates(ctx, groupID, dates); err != nil {
-			return err
-		}
-		superseded := make([]int64, 0, len(rows))
-		for i := range rows {
-			if !preservada[i] && existing[i] != nil && existing[i].SessionInstanceID != nil && dayReq.Kind != string(constants.GroupCalendarDayKindCancelled) {
-				superseded = append(superseded, *existing[i].SessionInstanceID)
-			}
-		}
+		// Aditivo (§8.3): se inserta el lote nuevo sin tocar lo que la fecha
+		// ya tenía — a diferencia del stamp (que sí borra y reemplaza), bulk
+		// ya no hace ningún DeleteByDates. InsertMany completa
+		// id/created_at/updated_at sobre las mismas filas de `rows`.
 		if _, err := txCalendarDao.InsertMany(ctx, rowPointers); err != nil {
-			return err
-		}
-		// D6c: un solo borrado batch de las instancias superadas de todo el lote.
-		if err := s.deleteSupersededInstances(ctx, tx, superseded); err != nil {
 			return err
 		}
 		return nil

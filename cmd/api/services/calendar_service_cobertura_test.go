@@ -265,7 +265,7 @@ func TestCobertura_Mock_BulkEscritura(t *testing.T) {
 		assert.Equal(t, "other", resp.Days[0].Kind)
 	})
 
-	t.Run("other sobre dia existente pasa la validacion", func(t *testing.T) {
+	t.Run("other sobre dia existente se agrega sin tocar la instancia existente", func(t *testing.T) {
 		upsertCalls = 0
 		savedInstanceID = nil
 		svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
@@ -273,19 +273,22 @@ func TestCobertura_Mock_BulkEscritura(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, resp.Days, 1)
 		assert.Equal(t, "other", resp.Days[0].Kind)
-		assert.Nil(t, savedInstanceID, "other no conserva la instancia: solo training sin session_id lo hace")
+		assert.Nil(t, savedInstanceID, "la fila nueva no lleva instancia: bulk es aditivo, no toca la fila existente")
 	})
 
-	t.Run("training sin session_id conserva la instancia", func(t *testing.T) {
+	// Tarea 17 (E17.4): bulk es aditivo — la candidata siempre es una fila
+	// NUEVA y la existente queda en pie, así que un training sin session_id
+	// ya no puede heredar la instancia de la fila existente (copiarla
+	// dejaría dos filas compartiendo un session_instance_id). La fecha entra
+	// siempre a la lista de 422, tenga o no contenido previo esa fecha.
+	t.Run("training sin session_id ya no hereda instancia: siempre 422", func(t *testing.T) {
 		upsertCalls = 0
 		savedInstanceID = nil
 		svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
-		resp, err := svc.Bulk(nil, 1, 7, calendar.BulkRequest{Dates: []string{d2.Format("2006-01-02")}, Kind: "training"})
-		require.NoError(t, err)
-		require.Len(t, resp.Days, 1)
-		assert.Equal(t, "training", resp.Days[0].Kind)
-		require.NotNil(t, savedInstanceID)
-		assert.Equal(t, instanceID, *savedInstanceID)
+		_, err := svc.Bulk(nil, 1, 7, calendar.BulkRequest{Dates: []string{d2.Format("2006-01-02")}, Kind: "training"})
+		require.Error(t, err)
+		assert.ErrorIs(t, err, ErrCalendarTrainingWithoutInstance)
+		assert.Zero(t, upsertCalls, "nada debe escribirse: el lote entero se rechaza")
 	})
 
 	t.Run("upsert de la escritura rompe y propaga el error", func(t *testing.T) {

@@ -228,9 +228,16 @@ func TestCalendarService_Task5_Bulk_MockErrorBranches(t *testing.T) {
 		assert.Contains(t, err.Error(), "fecha inválida en dates")
 	})
 
-	t.Run("cancelar día sin contenido se rechaza por combinación de campos", func(t *testing.T) {
+	// Tarea 17 (E17.5): cancelled ya no es alcanzable por bulk en absoluto —
+	// cancelar es por id (PUT puntual), y un bulk aditivo que agregara una
+	// cancelada no tendría antecedente del que colgar. Se rechaza siempre
+	// con ErrCalendarInvalidCancelTransition, no solo cuando la fecha está
+	// vacía (antes del cambio a aditivo, el único camino a cancelled en
+	// bulk era reemplazar una fila existente, y ahí el 422 salía por
+	// combinación de campos; ahora ni siquiera llega a esa validación).
+	t.Run("cancelar por bulk se rechaza siempre: cancelar es por id, no por lote", func(t *testing.T) {
 		_, err := svc.Bulk(nil, 1, 7, calendar.BulkRequest{Dates: []string{"2999-10-01"}, Kind: "cancelled"})
-		assert.ErrorIs(t, err, ErrCalendarFieldMismatch)
+		assert.ErrorIs(t, err, ErrCalendarInvalidCancelTransition)
 	})
 
 	t.Run("el error lista todas las fechas cerradas", func(t *testing.T) {

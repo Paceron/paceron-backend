@@ -206,11 +206,12 @@ func TestCalendarService_Bulk_BatchWriteQueriesConstantes(t *testing.T) {
 	require.Len(t, resp.Days, 10)
 	t.Logf("bulk 10 días: %d queries", counter)
 	assert.Equal(t, dayQueries, counter, "bulk de 10 días = mismo write path constante (sin término lineal por fecha)")
-	// 5 fijo (el commit del pool de conteo se incrementa aparte): 1 auth
-	// (grupo+owner) + 1 savepoint + 1 lectura de guard batch + 1 DELETE del
-	// lote + 1 InsertMany; días rest sin instancia → el detalle post-commit no
-	// agrega. El DELETE reemplazó al ON CONFLICT del viejo UpsertMany y se
-	// manda siempre (sobre fechas vacías no afecta filas), justamente para que
-	// el write path no tenga un término lineal por fecha.
-	assert.Equal(t, 5, dayQueries, "bulk 3 días: 1 auth + savepoint + guard batch + DELETE + InsertMany")
+	// 4 fijo (el commit del pool de conteo se incrementa aparte): 1 auth
+	// (grupo+owner) + 1 savepoint + 1 lectura de guard batch + 1 InsertMany;
+	// días rest sin instancia → el detalle post-commit no agrega. Sin DELETE
+	// (Tarea 17: bulk pasó a ser aditivo, §8.3 — ya no reemplaza lo que la
+	// fecha tenía, así que no hay nada que borrar antes de insertar), la
+	// cuenta bajó de 5 a 4 respecto de antes, pero sigue siendo constante en
+	// cantidad de fechas, que es la invariante real que este test protege.
+	assert.Equal(t, 4, dayQueries, "bulk 3 días: 1 auth + savepoint + guard batch + InsertMany")
 }

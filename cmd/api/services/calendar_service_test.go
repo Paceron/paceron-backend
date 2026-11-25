@@ -473,19 +473,16 @@ func TestCalendarService_Bulk_Success(t *testing.T) {
 }
 
 // TestCalendarService_Bulk_FechasDuplicadasEscribenUna: la misma fecha dos
-// veces en Dates escribe UNA sola asignación, última ocurrencia gana — misma
-// semántica observable que tenía el viejo ON CONFLICT (group_id, date) DO
-// UPDATE antes de que ese unique se dropeara. Sin dedupe explícito, el write
-// path nuevo (DeleteByDates + InsertMany plano, sin ON CONFLICT) escribiría
-// dos filas silenciosamente para lo que el caller casi seguro quiso como una
-// sola (doble click, bug de un date-picker multi-select). Se prueba contra
-// una fecha que YA tenía una asignación (kind "rest"): si el bulk no
-// dedupeara, la semántica de reemplazo explícito (DeleteByID/DeleteByDates +
-// InsertMany) dejaría viva la fila vieja más dos nuevas en vez de una sola
-// fila "other" — por eso el seed inicial hace que "una sola fila, con el
-// contenido del bulk" sea una aserción real y no solo un conteo.
-// (La semántica definitiva del bulk —aditivo— se define aparte en la Tarea
-// 17; acá solo se restaura el comportamiento de antes para fecha duplicada.)
+// veces en Dates escribe UNA sola asignación NUEVA, última ocurrencia gana
+// para decidir el contenido — sin este dedupe, el write path aditivo (Tarea
+// 17, §8.3: InsertMany sin DeleteByDates) escribiría dos filas nuevas
+// silenciosamente para lo que el caller casi seguro quiso como una sola
+// (doble click, bug de un date-picker multi-select). Se prueba contra una
+// fecha que YA tenía una asignación preexistente: bulk es aditivo, así que
+// esa fila preexistente queda intacta — el resultado final es 2 filas (la
+// vieja + la nueva deduplicada), no 1. Antes del cambio a aditivo (comentario
+// histórico, ya resuelto) este mismo test esperaba que el bulk reemplazara la
+// fila vieja; esa es justo la semántica que la Tarea 17 descartó.
 func TestCalendarService_Bulk_FechasDuplicadasEscribenUna(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	groupDao := daos.NewGroupDao(db)
@@ -502,7 +499,8 @@ func TestCalendarService_Bulk_FechasDuplicadasEscribenUna(t *testing.T) {
 	require.NoError(t, db.Create(group).Error)
 
 	dupDate := time.Date(2099, 11, 1, 0, 0, 0, 0, time.UTC)
-	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: dupDate, Kind: "rest"}))
+	preExisting := &dbs.GroupAssignment{GroupID: group.ID, Date: dupDate, Kind: "other", OtherName: strPtr("preexistente")}
+	require.NoError(t, insertAssignment(calendarDao, preExisting))
 
 	otherName := "Carrera duplicada"
 	resp, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{
@@ -515,10 +513,17 @@ func TestCalendarService_Bulk_FechasDuplicadasEscribenUna(t *testing.T) {
 
 	rows, err := calendarDao.FindByGroupAndRange(nil, group.ID, dupDate, dupDate)
 	require.NoError(t, err)
-	require.Len(t, rows, 1, "la fecha duplicada escribe una sola fila, no dos")
-	assert.Equal(t, "other", rows[0].Kind, "la última ocurrencia (contenido del bulk) ganó, no quedó la fila 'rest' preexistente")
-	require.NotNil(t, rows[0].OtherName)
-	assert.Equal(t, otherName, *rows[0].OtherName)
+	require.Len(t, rows, 2, "aditivo: la fila preexistente + la nueva deduplicada del bulk, ninguna reemplazada")
+	var newRow *dbs.GroupAssignment
+	for i := range rows {
+		if rows[i].ID != preExisting.ID {
+			newRow = &rows[i]
+		}
+	}
+	require.NotNil(t, newRow, "debe haber una fila distinta de la preexistente")
+	assert.Equal(t, "other", newRow.Kind)
+	require.NotNil(t, newRow.OtherName)
+	assert.Equal(t, otherName, *newRow.OtherName, "la última ocurrencia (contenido del bulk) define el contenido de la fila nueva")
 }
 
 func TestCalendarService_BulkClear_Success(t *testing.T) {
