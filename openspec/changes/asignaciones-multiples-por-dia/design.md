@@ -86,7 +86,7 @@ convivencia con las rutas viejas.
 | `time_to` | timestamptz (ver nota) | sí | **renombre de `presencial_time_to`**; ídem |
 | `location` | jsonb | sí | **renombre de `presencial_location`**; `{lat, lng, label?}`; obligatorio si `is_presencial` |
 | `presencial_opened_at` / `presencial_closed_at` | timestamp | sí | conservan nombre y prefijo: son exclusivos de la presencialidad en vivo (Gap 26 del frontend), sin cambio de semántica |
-| `position` | smallint | no | orden dentro del día entre las asignaciones **sin horario** |
+| `position` | bigint | no | orden dentro del día entre las asignaciones **sin horario** |
 | `source_plan_id` | bigint FK → training_plan | sí | informativo, `ON DELETE SET NULL`, sin cambios |
 
 > **Nota sobre `time_from`/`time_to` — el renombre es SOLO de nombre, nunca de tipo.** No son
@@ -110,8 +110,8 @@ convivencia con las rutas viejas.
 |---|---|---|---|
 | `id` | bigint PK | no | nuevo — hoy `plan_days` se direcciona por `(plan_id, sequence_no)` |
 | `plan_id` | bigint FK | no | `ON DELETE CASCADE` |
-| `sequence_no` | smallint | no | 1..`day_count`. **Ya no es único por plan** |
-| `position` | smallint | no | orden dentro del slot |
+| `sequence_no` | bigint | no | 1..`day_count`. **Ya no es único por plan** |
+| `position` | bigint | no | orden dentro del slot |
 | `kind` | enum | no | `training` \| `other`. Sin `rest` y sin `cancelled` (no hay nada que cancelar en una plantilla) |
 | `other_name` | varchar | sí | obligatorio si `kind='other'` |
 | `session_id` | bigint FK → session | sí | obligatorio si `kind='training'`; referencia viva al catálogo |
@@ -127,7 +127,7 @@ convivencia con las rutas viejas.
 
 `UNIQUE(plan_id, sequence_no, position)`.
 
-**`training_plans` gana `day_count` smallint (2..31), autoritativo y mandado por el cliente.** Hoy
+**`training_plans` gana `day_count` bigint (2..31), autoritativo y mandado por el cliente.** Hoy
 la cantidad de días se deriva de las filas (`sequence_no` cubre `1..N` sin huecos). Con slots que
 pueden quedar vacíos eso deja de funcionar: un plan de 7 días con los días 3 y 6 vacíos tiene
 filas solo para 5 `sequence_no`. Sin `day_count` explícito el plan se "acortaría" solo al vaciar
