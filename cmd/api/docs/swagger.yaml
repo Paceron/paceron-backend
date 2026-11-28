@@ -352,10 +352,13 @@ definitions:
         allOf:
         - $ref: '#/definitions/calendar.PresencialCollision'
         description: |-
-          PresencialCollision solo se completa en administered-calendar: días
-          presenciales que se superponen con otro día presencial de otro grupo
-          administrado (member-calendar nunca lo trae). nil = sin colisión,
-          omitido en el JSON.
+          PresencialCollision se completa tanto en administered-calendar como en
+          member-calendar (Task 16, asignaciones-multiples-por-dia, spec §9.3):
+          días presenciales que se superponen con otro día presencial de otro
+          grupo. En administered-calendar los grupos comparten dueño; en
+          member-calendar pueden pertenecer a equipos de dueños distintos — ahí
+          es, además, un aviso de LECTURA, nunca un bloqueo de escritura. nil =
+          sin colisión, omitido en el JSON.
       same_team_warnings:
         description: |-
           SameTeamWarnings solo se completa en la escritura individual (PUT): días
@@ -399,16 +402,16 @@ definitions:
         type: boolean
       kind:
         type: string
-      other_name:
-        type: string
-      presencial_location:
+      location:
         $ref: '#/definitions/trainingplan.Location'
-      presencial_time_from:
-        type: string
-      presencial_time_to:
+      other_name:
         type: string
       session_id:
         type: integer
+      time_from:
+        type: string
+      time_to:
+        type: string
     required:
     - dates
     - kind
@@ -3180,6 +3183,46 @@ definitions:
       message:
         description: Mensaje de confirmación
         type: string
+    type: object
+  team.TeamPreviewMember:
+    properties:
+      group_ids:
+        description: Grupos del equipo a los que pertenece (vacío = ninguno)
+        items:
+          type: integer
+        type: array
+      joined_at:
+        description: Fecha en que se asoció al equipo
+        type: string
+      name:
+        description: Nombre
+        type: string
+      photo_url:
+        description: URL pública de la foto (nil = sin foto)
+        type: string
+      surname:
+        description: Apellido
+        type: string
+      user_id:
+        description: ID del miembro
+        type: integer
+    type: object
+  team.TeamPreviewResponse:
+    properties:
+      groups:
+        description: Grupos activos del equipo
+        items:
+          $ref: '#/definitions/group.GroupResponse'
+        type: array
+      members:
+        description: Roster público
+        items:
+          $ref: '#/definitions/team.TeamPreviewMember'
+        type: array
+      team:
+        allOf:
+        - $ref: '#/definitions/team.TeamResponse'
+        description: Datos del equipo (incluye can_receive_payments)
     type: object
   team.TeamResponse:
     properties:
@@ -9054,6 +9097,40 @@ paths:
       summary: Leaderboard del equipo
       tags:
       - gamification
+  /api/v1/teams/{id}/preview:
+    get:
+      description: Devuelve el equipo, sus grupos y su roster público (nombre, apellido,
+        foto y grupos; sin email, rol ni estado). Solo equipos visibles. Si show_groups_to_runners
+        es false, groups y group_ids vuelven vacíos. Cualquier usuario autenticado
+        puede consultarlo, incluso si no es miembro
+      parameters:
+      - description: Team ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/team.TeamPreviewResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      summary: Vista previa pública de un equipo
+      tags:
+      - teams
   /api/v1/teams/{id}/subscriptions:
     get:
       consumes:

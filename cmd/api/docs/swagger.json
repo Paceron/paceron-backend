@@ -6913,6 +6913,53 @@
                 }
             }
         },
+        "/api/v1/teams/{id}/preview": {
+            "get": {
+                "description": "Devuelve el equipo, sus grupos y su roster público (nombre, apellido, foto y grupos; sin email, rol ni estado). Solo equipos visibles. Si show_groups_to_runners es false, groups y group_ids vuelven vacíos. Cualquier usuario autenticado puede consultarlo, incluso si no es miembro",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "teams"
+                ],
+                "summary": "Vista previa pública de un equipo",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Team ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/team.TeamPreviewResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/teams/{id}/subscriptions": {
             "get": {
                 "description": "Returns the subscription status for all active runners of a team. Only the team owner or an active team trainer can access it.",
@@ -10472,7 +10519,7 @@
                     "type": "integer"
                 },
                 "presencial_collision": {
-                    "description": "PresencialCollision solo se completa en administered-calendar: días\npresenciales que se superponen con otro día presencial de otro grupo\nadministrado (member-calendar nunca lo trae). nil = sin colisión,\nomitido en el JSON.",
+                    "description": "PresencialCollision se completa tanto en administered-calendar como en\nmember-calendar (Task 16, asignaciones-multiples-por-dia, spec §9.3):\ndías presenciales que se superponen con otro día presencial de otro\ngrupo. En administered-calendar los grupos comparten dueño; en\nmember-calendar pueden pertenecer a equipos de dueños distintos — ahí\nes, además, un aviso de LECTURA, nunca un bloqueo de escritura. nil =\nsin colisión, omitido en el JSON.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/calendar.PresencialCollision"
@@ -10542,20 +10589,20 @@
                 "kind": {
                     "type": "string"
                 },
-                "other_name": {
-                    "type": "string"
-                },
-                "presencial_location": {
+                "location": {
                     "$ref": "#/definitions/trainingplan.Location"
                 },
-                "presencial_time_from": {
-                    "type": "string"
-                },
-                "presencial_time_to": {
+                "other_name": {
                     "type": "string"
                 },
                 "session_id": {
                     "type": "integer"
+                },
+                "time_from": {
+                    "type": "string"
+                },
+                "time_to": {
+                    "type": "string"
                 }
             }
         },
@@ -14605,6 +14652,65 @@
                 "message": {
                     "description": "Mensaje de confirmación",
                     "type": "string"
+                }
+            }
+        },
+        "team.TeamPreviewMember": {
+            "type": "object",
+            "properties": {
+                "group_ids": {
+                    "description": "Grupos del equipo a los que pertenece (vacío = ninguno)",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "joined_at": {
+                    "description": "Fecha en que se asoció al equipo",
+                    "type": "string"
+                },
+                "name": {
+                    "description": "Nombre",
+                    "type": "string"
+                },
+                "photo_url": {
+                    "description": "URL pública de la foto (nil = sin foto)",
+                    "type": "string"
+                },
+                "surname": {
+                    "description": "Apellido",
+                    "type": "string"
+                },
+                "user_id": {
+                    "description": "ID del miembro",
+                    "type": "integer"
+                }
+            }
+        },
+        "team.TeamPreviewResponse": {
+            "type": "object",
+            "properties": {
+                "groups": {
+                    "description": "Grupos activos del equipo",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/group.GroupResponse"
+                    }
+                },
+                "members": {
+                    "description": "Roster público",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/team.TeamPreviewMember"
+                    }
+                },
+                "team": {
+                    "description": "Datos del equipo (incluye can_receive_payments)",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/team.TeamResponse"
+                        }
+                    ]
                 }
             }
         },
