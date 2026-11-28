@@ -26,7 +26,7 @@ import (
 
 type mockGamificationDao struct {
 	findMembershipsFn  func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error)
-	findTrainingDaysFn func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupCalendarDay, error)
+	findTrainingDaysFn func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error)
 	findFinishedFn     func(ctx *gin.Context, sessionInstanceIDs []int64, athleteUserID int64) ([]dbs.RunnerSession, error)
 	hasUnseenFn        func(ctx *gin.Context, userID int64, section string) (bool, error)
 	// Escrituras (Task 2: POST seen + trigger de racha).
@@ -46,7 +46,7 @@ func (m *mockGamificationDao) FindActiveGroupMemberships(ctx *gin.Context, userI
 	return nil, nil
 }
 
-func (m *mockGamificationDao) FindTrainingDaysUntil(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupCalendarDay, error) {
+func (m *mockGamificationDao) FindTrainingDaysUntil(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
 	if m.findTrainingDaysFn != nil {
 		return m.findTrainingDaysFn(ctx, groupIDs, until)
 	}
@@ -113,16 +113,16 @@ func fixStreakToday(t *testing.T, y int, m time.Month, day int) {
 // instancias queda una fila sin instancia (training que no puede completarse).
 // El date se parsea en UTC: misma semántica que el scan del driver (design
 // que documenta el TestDateColumnScanProbe del paquete daos).
-func mkTrainingDays(date string, instanceIDs ...int64) []dbs.GroupCalendarDay {
+func mkTrainingDays(date string, instanceIDs ...int64) []dbs.GroupAssignment {
 	var d time.Time
 	d, _ = time.Parse("2006-01-02", date)
 	if len(instanceIDs) == 0 {
-		return []dbs.GroupCalendarDay{{GroupID: 10, Date: d, Kind: "training"}}
+		return []dbs.GroupAssignment{{GroupID: 10, Date: d, Kind: "training"}}
 	}
-	days := make([]dbs.GroupCalendarDay, 0, len(instanceIDs))
+	days := make([]dbs.GroupAssignment, 0, len(instanceIDs))
 	for _, id := range instanceIDs {
 		idCopy := id
-		days = append(days, dbs.GroupCalendarDay{GroupID: 10, Date: d, Kind: "training", SessionInstanceID: &idCopy})
+		days = append(days, dbs.GroupAssignment{GroupID: 10, Date: d, Kind: "training", SessionInstanceID: &idCopy})
 	}
 	return days
 }
@@ -163,8 +163,8 @@ func TestStreakService_DayStatuses(t *testing.T) {
 		findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 			return []dbs.GroupUser{{GroupID: 10}}, nil
 		},
-		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupCalendarDay, error) {
-			var out []dbs.GroupCalendarDay
+		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
+			var out []dbs.GroupAssignment
 			out = append(out, mkTrainingDays("2026-10-10", 101, 102)...)
 			out = append(out, mkTrainingDays("2026-10-09", 103)...)
 			out = append(out, mkTrainingDays("2026-10-08", 104)...)
@@ -205,7 +205,7 @@ func TestStreakService_DiasSinTrainingSkipped(t *testing.T) {
 		findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 			return []dbs.GroupUser{{GroupID: 10}}, nil
 		},
-		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupCalendarDay, error) {
+		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
 			return nil, nil
 		},
 	}
@@ -234,8 +234,8 @@ func TestStreakService_FailedCortaSkippedPasa(t *testing.T) {
 		findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 			return []dbs.GroupUser{{GroupID: 10}}, nil
 		},
-		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupCalendarDay, error) {
-			var out []dbs.GroupCalendarDay
+		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
+			var out []dbs.GroupAssignment
 			out = append(out, mkTrainingDays("2026-10-12", 12)...)
 			out = append(out, mkTrainingDays("2026-10-10", 10)...)
 			out = append(out, mkTrainingDays("2026-10-09", 9)...)
@@ -268,8 +268,8 @@ func TestStreakService_BestNoEsLocalALaVentana(t *testing.T) {
 		findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 			return []dbs.GroupUser{{GroupID: 10}}, nil
 		},
-		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupCalendarDay, error) {
-			var out []dbs.GroupCalendarDay
+		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
+			var out []dbs.GroupAssignment
 			for i := 1; i <= 7; i++ {
 				out = append(out, mkTrainingDays(fmt.Sprintf("2026-09-%02d", i), int64(i))...)
 			}
@@ -314,8 +314,8 @@ func TestStreakService_HistoriaPreMembresiaNoCorta(t *testing.T) {
 		findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 			return []dbs.GroupUser{{GroupID: 10, DateStart: time.Date(2026, 10, 6, 0, 0, 0, 0, time.UTC)}}, nil
 		},
-		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupCalendarDay, error) {
-			var out []dbs.GroupCalendarDay
+		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
+			var out []dbs.GroupAssignment
 			out = append(out, mkTrainingDays("2026-10-02", 2)...)
 			out = append(out, mkTrainingDays("2026-10-04", 4)...)
 			out = append(out, mkTrainingDays("2026-10-05", 5)...)
@@ -354,8 +354,8 @@ func TestStreakService_AltaIncluidaEnLaRacha(t *testing.T) {
 		findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 			return []dbs.GroupUser{{GroupID: 10, DateStart: time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)}}, nil
 		},
-		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupCalendarDay, error) {
-			var out []dbs.GroupCalendarDay
+		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
+			var out []dbs.GroupAssignment
 			out = append(out, mkTrainingDays("2026-10-03", 3)...)
 			out = append(out, mkTrainingDays("2026-10-04", 4)...)
 			out = append(out, mkTrainingDays("2026-10-05", 5)...)
@@ -391,8 +391,8 @@ func TestStreakService_TodayNoCorta(t *testing.T) {
 		findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 			return []dbs.GroupUser{{GroupID: 10}}, nil
 		},
-		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupCalendarDay, error) {
-			var out []dbs.GroupCalendarDay
+		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
+			var out []dbs.GroupAssignment
 			for i := 8; i <= 12; i++ {
 				out = append(out, mkTrainingDays(fmt.Sprintf("2026-10-%02d", i), int64(i))...)
 			}
@@ -451,7 +451,7 @@ func TestStreakService_DBErrorMensajesContractuales(t *testing.T) {
 			findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 				return []dbs.GroupUser{{GroupID: 10}}, nil
 			},
-			findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupCalendarDay, error) {
+			findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
 				return nil, boom
 			},
 		},
@@ -459,7 +459,7 @@ func TestStreakService_DBErrorMensajesContractuales(t *testing.T) {
 			findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 				return []dbs.GroupUser{{GroupID: 10}}, nil
 			},
-			findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupCalendarDay, error) {
+			findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
 				return mkTrainingDays("2026-10-10", 101), nil
 			},
 			findFinishedFn: func(ctx *gin.Context, ids []int64, athleteID int64) ([]dbs.RunnerSession, error) { return nil, boom },
@@ -493,7 +493,7 @@ func seedStreakBatchScene(t *testing.T, db *gorm.DB, tag string, dayCount int, f
 		// fijado en el test (Oct-13), así la ventana los cubre.
 		inst := &dbs.SessionInstance{Name: fmt.Sprintf("streak inst %s %d", tag, i)}
 		require.NoError(t, db.Create(inst).Error)
-		day := dbs.GroupCalendarDay{GroupID: group.ID, Date: time.Date(2026, 9, 1+i, 0, 0, 0, 0, time.UTC), Kind: "training", SessionInstanceID: &inst.ID}
+		day := dbs.GroupAssignment{GroupID: group.ID, Date: time.Date(2026, 9, 1+i, 0, 0, 0, 0, time.UTC), Kind: "training", SessionInstanceID: &inst.ID}
 		require.NoError(t, db.Create(&day).Error)
 		if finishedIndexes[i] {
 			require.NoError(t, db.Create(&dbs.RunnerSession{SessionInstanceID: inst.ID, AthleteUserID: runner.ID, Status: "finished", StartDate: time.Date(2026, 9, 1+i, 6, 0, 0, 0, time.UTC)}).Error)

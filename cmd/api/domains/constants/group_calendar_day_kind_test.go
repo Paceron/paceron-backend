@@ -11,9 +11,18 @@ func TestIsValidGroupCalendarDayKind(t *testing.T) {
 	}
 }
 
+// TestIsValidGroupCalendarDayKind_RestRechazado: rest se eliminó del enum
+// (design.md §7.3, asignaciones-multiples-por-dia) — un día sin filas ya es
+// el descanso, no hace falta un kind para decirlo.
+func TestIsValidGroupCalendarDayKind_RestRechazado(t *testing.T) {
+	if IsValidGroupCalendarDayKind("rest") {
+		t.Error("rest ya no debería ser válido")
+	}
+}
+
 func TestGetValidGroupCalendarDayKinds(t *testing.T) {
 	kinds := GetValidGroupCalendarDayKinds()
-	if len(kinds) != 4 {
-		t.Errorf("esperaba 4 kinds, obtuve %d", len(kinds))
+	if len(kinds) != 3 {
+		t.Errorf("esperaba 3 kinds, obtuve %d", len(kinds))
 	}
 }

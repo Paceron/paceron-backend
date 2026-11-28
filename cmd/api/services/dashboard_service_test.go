@@ -756,7 +756,7 @@ func newDashboardRealScope(t *testing.T, db *gorm.DB, tag string) *dashboardReal
 	date := time.Date(2026, 9, 15, 0, 0, 0, 0, time.UTC)
 	session := &dbs.SessionInstance{Name: "sesion " + tag}
 	require.NoError(t, db.Create(session).Error)
-	require.NoError(t, daos.NewGroupCalendarDayDao(db).Upsert(nil, &dbs.GroupCalendarDay{
+	require.NoError(t, insertAssignment(daos.NewGroupAssignmentDao(db), &dbs.GroupAssignment{
 		GroupID: group.ID, Date: date, Kind: "training", SessionInstanceID: &session.ID,
 	}))
 	require.NoError(t, daos.NewGroupUserDao(db).Create(nil, &dbs.GroupUser{

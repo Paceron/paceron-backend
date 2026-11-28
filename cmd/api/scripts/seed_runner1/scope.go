@@ -148,11 +148,11 @@ func inspectScope(db *gorm.DB, opts options, plan fixturePlan) (*scope, error) {
 func inspectPrimaryCalendar(db *gorm.DB, s *scope, plan fixturePlan) error {
 	first := plan.Days[len(plan.Days)-1].Date
 	last := plan.Days[0].Date
-	var days []dbs.GroupCalendarDay
+	var days []dbs.GroupAssignment
 	if err := db.Where("group_id = ? AND date >= ? AND date <= ?", s.groupID, first, last).Find(&days).Error; err != nil {
 		return fmt.Errorf("leer calendario existente del grupo %d: %w", s.groupID, err)
 	}
-	byDate := make(map[string]dbs.GroupCalendarDay, len(days))
+	byDate := make(map[string]dbs.GroupAssignment, len(days))
 	for _, day := range days {
 		byDate[utcDateInCordoba(day.Date).Format("2006-01-02")] = day
 	}
@@ -184,7 +184,7 @@ func inspectOtherGroups(db *gorm.DB, s *scope, plan fixturePlan) error {
 		if membership.Group.ID == s.groupID {
 			continue
 		}
-		var days []dbs.GroupCalendarDay
+		var days []dbs.GroupAssignment
 		if err := db.Where("group_id = ? AND date >= ? AND date <= ? AND kind = ?",
 			membership.Group.ID, first, last, "training").Find(&days).Error; err != nil {
 			return fmt.Errorf("leer días de training del grupo %d: %w", membership.Group.ID, err)
@@ -253,7 +253,7 @@ func inspectForeignActivity(db *gorm.DB, s *scope, plan fixturePlan) error {
 	}
 
 	attendanceQuery := db.Table("attendances AS att").
-		Joins("JOIN group_calendar_days gcd ON gcd.session_instance_id = att.training_session_id").
+		Joins("JOIN group_assignments gcd ON gcd.session_instance_id = att.training_session_id").
 		Where("att.user_id = ?", s.user.ID)
 	if len(fixtureIDs) > 0 {
 		attendanceQuery = attendanceQuery.Where("att.training_session_id NOT IN ?", fixtureIDs)

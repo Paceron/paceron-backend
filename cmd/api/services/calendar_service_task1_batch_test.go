@@ -36,10 +36,10 @@ func TestCalendarService_Task1_GetRangeParityWithSingleRowDetail(t *testing.T) {
 	session := seedBatchInstance(t, db, "sesion task1", "primero", "segundo")
 	date := time.Now().AddDate(0, 0, 3)
 	instanceID := session.ID
-	require.NoError(t, daos.NewGroupCalendarDayDao(db).Upsert(nil, &dbs.GroupCalendarDay{
+	require.NoError(t, insertAssignment(daos.NewGroupAssignmentDao(db), &dbs.GroupAssignment{
 		GroupID: group.ID, Date: date, Kind: "training", SessionInstanceID: &instanceID,
 	}))
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
 	rangeResp, err := svc.GetRange(nil, group.ID, owner.ID, date, date)
 	require.NoError(t, err)
@@ -62,14 +62,14 @@ func TestCalendarService_Task1_MemberAndAdministeredCalendarDetailBatch(t *testi
 	for i := 0; i < 3; i++ {
 		session := seedBatchInstance(t, db, fmt.Sprintf("sesion agg %d", i), fmt.Sprintf("ejercicio agg %d", i))
 		instanceID := session.ID
-		require.NoError(t, daos.NewGroupCalendarDayDao(db).Upsert(nil, &dbs.GroupCalendarDay{
+		require.NoError(t, insertAssignment(daos.NewGroupAssignmentDao(db), &dbs.GroupAssignment{
 			GroupID: group.ID, Date: base.AddDate(0, 0, i), Kind: "training", SessionInstanceID: &instanceID,
 		}))
 	}
 
 	counter := 0
 	cdb := countingDB(t, db, &counter)
-	countingSvc := NewCalendarService(daos.NewGroupCalendarDayDao(cdb), daos.NewGroupDao(cdb), daos.NewTeamDao(cdb), daos.NewGroupUserDao(cdb), nil, nil, nil, nil, cdb)
+	countingSvc := NewCalendarService(daos.NewGroupAssignmentDao(cdb), daos.NewGroupDao(cdb), daos.NewTeamDao(cdb), daos.NewGroupUserDao(cdb), nil, nil, nil, nil, cdb)
 
 	memberResp, err := countingSvc.MemberCalendar(nil, owner.ID, base, base.AddDate(0, 0, 2))
 	require.NoError(t, err)
@@ -80,7 +80,7 @@ func TestCalendarService_Task1_MemberAndAdministeredCalendarDetailBatch(t *testi
 	require.NoError(t, err)
 	assert.Equal(t, 4, counter, "grupos+equipos (JOIN) + rango + instancias + links/ejercicios")
 
-	rangeResp, err := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db).
+	rangeResp, err := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db).
 		GetRange(nil, group.ID, owner.ID, base, base.AddDate(0, 0, 2))
 	require.NoError(t, err)
 
@@ -98,20 +98,20 @@ func TestCalendarService_Task1_NextSessionBatchNamesAndQueries(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "task1next")
 	require.NoError(t, db.Create(&dbs.GroupUser{GroupID: group.ID, UserID: owner.ID, DateStart: time.Now()}).Error)
-	calendarDao := daos.NewGroupCalendarDayDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
 	future := time.Now().AddDate(0, 0, 5)
 	cancelledSession := seedBatchInstance(t, db, "sesion cancelada task1")
 	trainingSession := seedBatchInstance(t, db, "sesion training task1")
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{
 		GroupID: group.ID, Date: future, Kind: "cancelled", SessionInstanceID: &cancelledSession.ID,
 	}))
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{
 		GroupID: group.ID, Date: future.AddDate(0, 0, 1), Kind: "training", SessionInstanceID: &trainingSession.ID,
 	}))
 
 	counter := 0
 	cdb := countingDB(t, db, &counter)
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(cdb), daos.NewGroupDao(cdb), daos.NewTeamDao(cdb), daos.NewGroupUserDao(cdb), nil, nil, nil, nil, cdb)
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(cdb), daos.NewGroupDao(cdb), daos.NewTeamDao(cdb), daos.NewGroupUserDao(cdb), nil, nil, nil, nil, cdb)
 
 	resp, err := svc.NextSession(nil, owner.ID)
 

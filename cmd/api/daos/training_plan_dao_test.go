@@ -48,11 +48,11 @@ func TestTrainingPlanDao_FindByOwner(t *testing.T) {
 func TestTrainingPlanDao_Delete_CascadesPlanDays(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	planDao := NewTrainingPlanDao(db)
-	dayDao := NewPlanDayDao(db)
+	dayDao := NewPlanActivityDao(db)
 	owner := persistUser(db, "plan-owner-3@test.com", "63000003")
 	p := &dbs.TrainingPlan{OwnerID: owner.ID, Name: "A borrar"}
 	require.NoError(t, planDao.Create(nil, p))
-	require.NoError(t, dayDao.ReplaceForPlan(nil, p.ID, []dbs.PlanDay{
+	require.NoError(t, dayDao.ReplaceForPlan(nil, p.ID, []dbs.PlanActivity{
 		{SequenceNo: 1, Kind: "rest"},
 		{SequenceNo: 2, Kind: "rest"},
 	}))

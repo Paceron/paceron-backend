@@ -64,7 +64,7 @@ func TestDeleteTrainingData_Integration(t *testing.T) {
 	assert.Equal(t, int64(1), res.StreakStates)
 
 	// Lo anterior al 15 sigue intacto.
-	assert.True(t, exists(t, tx, &dbs.GroupCalendarDay{}, "id = ?", fx.dayBefore))
+	assert.True(t, exists(t, tx, &dbs.GroupAssignment{}, "id = ?", fx.dayBefore))
 	assert.True(t, exists(t, tx, &dbs.WorkoutFeedback{}, "id = ?", fx.feedbackBefore))
 	assert.True(t, exists(t, tx, &dbs.WorkoutFeedbackPoint{}, "id = ?", fx.pointBefore))
 	assert.True(t, exists(t, tx, &dbs.Attendance{}, "id = ?", fx.attendanceBefore))
@@ -75,9 +75,9 @@ func TestDeleteTrainingData_Integration(t *testing.T) {
 	// Lo del rango desapareció.
 	assert.False(t, exists(t, tx, &dbs.WorkoutFeedback{}, "id = ?", fx.feedbackInRange))
 	assert.False(t, exists(t, tx, &dbs.WorkoutFeedbackPoint{}, "id = ?", fx.pointInRange))
-	assert.False(t, exists(t, tx, &dbs.GroupCalendarDay{}, "id = ?", fx.dayInRange))
-	assert.False(t, exists(t, tx, &dbs.GroupCalendarDay{}, "id = ?", fx.dayProtected))
-	assert.False(t, exists(t, tx, &dbs.GroupCalendarDay{}, "id = ?", fx.dayNoData))
+	assert.False(t, exists(t, tx, &dbs.GroupAssignment{}, "id = ?", fx.dayInRange))
+	assert.False(t, exists(t, tx, &dbs.GroupAssignment{}, "id = ?", fx.dayProtected))
+	assert.False(t, exists(t, tx, &dbs.GroupAssignment{}, "id = ?", fx.dayNoData))
 	assert.False(t, exists(t, tx, &dbs.SessionInstance{}, "id = ?", fx.instanceInRange))
 	assert.False(t, exists(t, tx, &dbs.ExerciseInstance{}, "id = ?", fx.exerciseInRange))
 	assert.False(t, exists(t, tx, &dbs.SessionExerciseInstance{}, "session_instance_id = ?", fx.instanceInRange))
@@ -234,7 +234,7 @@ func seedInstance(t *testing.T, tx *gorm.DB, label string) (int64, int64) {
 
 func seedDay(t *testing.T, tx *gorm.DB, groupID int64, date time.Time, instanceID int64) int64 {
 	t.Helper()
-	day := dbs.GroupCalendarDay{
+	day := dbs.GroupAssignment{
 		GroupID: groupID, Date: date, Kind: string(constants.GroupCalendarDayKindTraining), SessionInstanceID: &instanceID,
 	}
 	require.NoError(t, tx.Create(&day).Error)

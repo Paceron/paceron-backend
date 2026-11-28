@@ -15,12 +15,12 @@ import (
 // time.Now() real por convención del repo).
 func TestGroupCalendarDayDao_HoyPresencialBordeExactoExcluido(t *testing.T) {
 	db := testutils.SetupTestDB(t)
-	dao := NewGroupCalendarDayDao(db)
+	dao := NewGroupAssignmentDao(db)
 	group := setupCalendarGroup(t, db, "border")
 	today := time.Now().UTC().Truncate(24 * time.Hour)
 
 	// from == nowHHMM (borde exacto) NO cuenta.
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: today, Kind: "training", IsPresencial: true, PresencialTimeFrom: utcTimeToday("12:00"), PresencialTimeTo: utcTimeToday("13:00")}))
+	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: group.ID, Date: today, Kind: "training", IsPresencial: true, TimeFrom: utcTimeToday("12:00"), TimeTo: utcTimeToday("13:00")}))
 
 	found, err := dao.FindNextForGroupsByKind(nil, []int64{group.ID}, "training", today, "12:00")
 	require.NoError(t, err)
@@ -44,7 +44,7 @@ func TestGroupCalendarDayDao_HoyPresencialBordeExactoExcluido(t *testing.T) {
 
 func TestGroupCalendarDayDao_FindNextForGroupsByKind_DesempateMismaFecha(t *testing.T) {
 	db := testutils.SetupTestDB(t)
-	dao := NewGroupCalendarDayDao(db)
+	dao := NewGroupAssignmentDao(db)
 	groupA := setupCalendarGroup(t, db, "tie-a") // id menor
 	groupB := setupCalendarGroup(t, db, "tie-b") // id mayor
 	require.Less(t, groupA.ID, groupB.ID)
@@ -52,8 +52,8 @@ func TestGroupCalendarDayDao_FindNextForGroupsByKind_DesempateMismaFecha(t *test
 	today := time.Now().UTC().Truncate(24 * time.Hour)
 
 	// groupB (id mayor) arranca más temprano: gana por horario aunque pierda por id.
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: groupA.ID, Date: future, Kind: "training", IsPresencial: true, PresencialTimeFrom: utcTimeToday("15:00"), PresencialTimeTo: utcTimeToday("16:00")}))
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: groupB.ID, Date: future, Kind: "training", IsPresencial: true, PresencialTimeFrom: utcTimeToday("09:00"), PresencialTimeTo: utcTimeToday("10:00")}))
+	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: groupA.ID, Date: future, Kind: "training", IsPresencial: true, TimeFrom: utcTimeToday("15:00"), TimeTo: utcTimeToday("16:00")}))
+	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: groupB.ID, Date: future, Kind: "training", IsPresencial: true, TimeFrom: utcTimeToday("09:00"), TimeTo: utcTimeToday("10:00")}))
 
 	found, err := dao.FindNextPresencialForGroups(nil, []int64{groupA.ID, groupB.ID}, today, "00:00")
 	require.NoError(t, err)
@@ -65,8 +65,8 @@ func TestGroupCalendarDayDao_FindNextForGroupsByKind_DesempateMismaFecha(t *test
 	// más temprana elegible.
 	require.NoError(t, dao.DeleteByDates(nil, groupA.ID, []time.Time{future}))
 	require.NoError(t, dao.DeleteByDates(nil, groupB.ID, []time.Time{future}))
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: groupA.ID, Date: future.AddDate(0, 0, 1), Kind: "training", IsPresencial: true, PresencialTimeFrom: utcTimeToday("09:00"), PresencialTimeTo: utcTimeToday("10:00")}))
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: groupB.ID, Date: future.AddDate(0, 0, 1), Kind: "training", IsPresencial: true, PresencialTimeFrom: utcTimeToday("09:00"), PresencialTimeTo: utcTimeToday("10:00")}))
+	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: groupA.ID, Date: future.AddDate(0, 0, 1), Kind: "training", IsPresencial: true, TimeFrom: utcTimeToday("09:00"), TimeTo: utcTimeToday("10:00")}))
+	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: groupB.ID, Date: future.AddDate(0, 0, 1), Kind: "training", IsPresencial: true, TimeFrom: utcTimeToday("09:00"), TimeTo: utcTimeToday("10:00")}))
 
 	found, err = dao.FindNextPresencialForGroups(nil, []int64{groupA.ID, groupB.ID}, today, "23:59")
 	require.NoError(t, err)
@@ -77,7 +77,7 @@ func TestGroupCalendarDayDao_FindNextForGroupsByKind_DesempateMismaFecha(t *test
 
 func TestGroupCalendarDayDao_FindNextForGroupsByKinds(t *testing.T) {
 	db := testutils.SetupTestDB(t)
-	dao := NewGroupCalendarDayDao(db)
+	dao := NewGroupAssignmentDao(db)
 	groupA := setupCalendarGroup(t, db, "kinds-a")
 	groupB := setupCalendarGroup(t, db, "kinds-b")
 	today := time.Now().UTC().Truncate(24 * time.Hour)
@@ -86,18 +86,18 @@ func TestGroupCalendarDayDao_FindNextForGroupsByKinds(t *testing.T) {
 
 	// Training de hoy ya arrancado: no cuenta. El próximo es el de mañana a
 	// las 09:00 (groupB) aunque groupA tenga otro a las 15:00.
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: groupA.ID, Date: today, Kind: "training", IsPresencial: true, PresencialTimeFrom: utcTimeToday("00:00"), PresencialTimeTo: utcTimeToday("23:59")}))
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: groupA.ID, Date: tomorrow, Kind: "training", IsPresencial: true, PresencialTimeFrom: utcTimeToday("15:00"), PresencialTimeTo: utcTimeToday("16:00")}))
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: groupB.ID, Date: tomorrow, Kind: "training", IsPresencial: true, PresencialTimeFrom: utcTimeToday("09:00"), PresencialTimeTo: utcTimeToday("10:00")}))
+	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: groupA.ID, Date: today, Kind: "training", IsPresencial: true, TimeFrom: utcTimeToday("00:00"), TimeTo: utcTimeToday("23:59")}))
+	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: groupA.ID, Date: tomorrow, Kind: "training", IsPresencial: true, TimeFrom: utcTimeToday("15:00"), TimeTo: utcTimeToday("16:00")}))
+	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: groupB.ID, Date: tomorrow, Kind: "training", IsPresencial: true, TimeFrom: utcTimeToday("09:00"), TimeTo: utcTimeToday("10:00")}))
 	// Cancelled de hoy asincrónico: cuenta.
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: groupA.ID, Date: today, Kind: "cancelled"}))
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: groupB.ID, Date: dayAfter, Kind: "cancelled"}))
+	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: groupA.ID, Date: today, Kind: "cancelled"}))
+	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: groupB.ID, Date: dayAfter, Kind: "cancelled"}))
 
 	days, err := dao.FindNextForGroupsByKinds(nil, []int64{groupA.ID, groupB.ID}, []string{"cancelled", "training"}, today, "12:00")
 
 	require.NoError(t, err)
 	require.Len(t, days, 2, "una fila por kind")
-	byKind := make(map[string]dbs.GroupCalendarDay, len(days))
+	byKind := make(map[string]dbs.GroupAssignment, len(days))
 	for _, day := range days {
 		byKind[day.Kind] = day
 	}

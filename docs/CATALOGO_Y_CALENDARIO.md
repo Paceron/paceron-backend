@@ -1,8 +1,8 @@
 # Catálogo de entrenamiento y calendario de grupos
 
-Documento de referencia completo del dominio **catálogo** (`Exercise`, `Session`, `TrainingPlan`) y **calendario** (`GroupCalendarDay`). Cubre modelo de datos, reglas de validación, guards de autorización, endpoints y el mecanismo de instanciación al asignar contenido. Fuente de verdad: el código en `cmd/api/domains/dbs`, `cmd/api/services`, `cmd/api/controllers` — este doc lo resume y explica, no lo reemplaza.
+Documento de referencia completo del dominio **catálogo** (`Exercise`, `Session`, `TrainingPlan`) y **calendario** (`GroupAssignment`, hasta 2026-11-24 `GroupCalendarDay`). Cubre modelo de datos, reglas de validación, guards de autorización, endpoints y el mecanismo de instanciación al asignar contenido. Fuente de verdad: el código en `cmd/api/domains/dbs`, `cmd/api/services`, `cmd/api/controllers` — este doc lo resume y explica, no lo reemplaza.
 
-Origen de las specs: `openspec/changes/catalogo-planes-entrenamiento/`, `openspec/changes/calendario-asignacion-grupos/`, (mecanismo vigente de instanciación) `openspec/changes/asignacion-por-instanciacion/` y (colisión presencial + banners + calendario agregado) `openspec/changes/colisiones-presenciales-y-calendario-agregado/` (`design.md`/`specs/*/spec.md` tienen el detalle de decisión con Given/When/Then; acá va la síntesis operativa).
+Origen de las specs: `openspec/changes/catalogo-planes-entrenamiento/`, `openspec/changes/calendario-asignacion-grupos/`, (mecanismo vigente de instanciación) `openspec/changes/asignacion-por-instanciacion/`, (colisión presencial + banners + calendario agregado) `openspec/changes/colisiones-presenciales-y-calendario-agregado/` y (N asignaciones por día, sin `rest`, horario desacoplado, colisión intra-grupo) `openspec/changes/asignaciones-multiples-por-dia/` (`design.md`/`specs/*/spec.md` tienen el detalle de decisión con Given/When/Then; acá va la síntesis operativa).
 
 ## 1. Relación entre entidades
 
@@ -11,24 +11,26 @@ Exercise (catálogo, reusable) ──┐
                                  ├─< SessionExercise >── Session (catálogo, reusable)
                                  │        (rol: warmup/main/cooldown)
                                  │
-Session ──< PlanDay >── TrainingPlan (template reusable, días 1..N)
+Session ──< PlanActivity >── TrainingPlan (template reusable, días 1..day_count,
+              (N por sequence_no,          day_count autoritativo del cliente)
+               no único)
                                   │
                                   │  POST /groups/{id}/calendar/stamp
-                                  │  (o PUT/bulk de día individual)
+                                  │  (o POST/PUT por id de asignación)
                                   ▼
-                         GroupCalendarDay ──> SessionInstance ──< SessionExerciseInstance >── ExerciseInstance
+                         GroupAssignment ──> SessionInstance ──< SessionExerciseInstance >── ExerciseInstance
                          (calendario REAL de un grupo,      (copias congeladas, inmutables,
-                          una fila por (group_id, date)      separadas del catálogo:
-                          con contenido)                     `session_instances`/
+                          N filas por (group_id, date),      separadas del catálogo:
+                          cada una direccionada por su id)   `session_instances`/
                                                              `session_exercise_instances`/
                                                              `exercise_instances`)
 ```
 
 Puntos clave de esta jerarquía:
 
-- **`Exercise` y `Session` son catálogo reusable de un entrenador (`owner_id`)**, no atado a ningún plan ni calendario. Un mismo `Exercise` puede estar en N `Session`; una misma `Session` puede estar en N `PlanDay` de N planes distintos, y estampada en N días de calendario de N grupos distintos.
-- **`TrainingPlan` es un template** — sus `PlanDay` dicen "día 3 = training con `Session` X, presencial a las 18:00" pero no tiene fecha real. Estampar (`stamp`) es lo que traduce ese template a fechas concretas en `GroupCalendarDay`.
-- **`GroupCalendarDay` es la única entidad con fecha real.** Es dispersa: si no hay fila para `(group_id, date)`, ese día está vacío. Copia físicamente `kind`, `is_presencial`, `presencial_time_from`, `presencial_time_to`, `presencial_location` al momento del stamp (ver §8); el contenido de entrenamiento no lo referencia **ni lo copia en columnas propias** — apunta a `session_instance_id`, una copia congelada creada en el momento de la asignación (ver §8).
+- **`Exercise` y `Session` son catálogo reusable de un entrenador (`owner_id`)**, no atado a ningún plan ni calendario. Un mismo `Exercise` puede estar en N `Session`; una misma `Session` puede estar en N `PlanActivity` de N planes distintos, y estampada en N asignaciones de calendario de N grupos distintos.
+- **`TrainingPlan` es un template** — sus `PlanActivity` dicen "día 3 = training con `Session` X, presencial a las 18:00" pero no tiene fecha real; un `sequence_no` puede tener varias actividades o ninguna. Estampar (`stamp`) es lo que traduce ese template a fechas concretas en `GroupAssignment`.
+- **`GroupAssignment` es la única entidad con fecha real.** Es dispersa: si no hay fila para `(group_id, date)`, ese día está vacío (descanso, sin fila `rest`). Puede haber **N** filas para la misma `(group_id, date)` — ya no hay `UNIQUE` sobre ese par. Copia físicamente `kind`, `is_presencial`, `time_from`, `time_to`, `location` al momento del stamp (ver §8); el contenido de entrenamiento no lo referencia **ni lo copia en columnas propias** — apunta a `session_instance_id`, una copia congelada creada en el momento de la asignación (ver §8).
 
 ## 2. Dónde "viven" los ejercicios de una sesión (aclaración habitual)
 
@@ -73,28 +75,34 @@ Sin reglas cruzadas entre campos — cualquier combinación de opcionales es vá
 
 `session_exercises`: `id`, `session_id` (not null), `exercise_id` (not null), `role` (enum `SessionExerciseRole`: `warmup`/`main`/`cooldown`), `repeat_count` (default 1), `rest_minutes` (default 0). Sin columna de orden explícito — el `id` autoincremental desempata el orden de inserción, que es el orden recibido en el request.
 
-### 3.3 `training_plans` (`TrainingPlan`) + `plan_days` (`PlanDay`)
+### 3.3 `training_plans` (`TrainingPlan`) + `plan_activities` (`PlanActivity`, hasta 2026-11-24 `plan_days`/`PlanDay`)
 
-`training_plans`: `id`, `owner_id`, `name`, `description`, timestamps. **Sin `deleted_at` — borrado físico** (única entidad del dominio catálogo con delete físico; decisión explícita, ver D1 en `catalogo-planes-entrenamiento/design.md`).
+`training_plans`: `id`, `owner_id`, `name`, `description`, `day_count` (`bigint` — Go `int`, ver nota de tipo abajo; rango válido 2..31), timestamps. **Sin `deleted_at` — borrado físico** (única entidad del dominio catálogo con delete físico; decisión explícita, ver D1 en `catalogo-planes-entrenamiento/design.md`). `day_count` es **autoritativo, mandado por el cliente, nunca derivado de las filas** (change `asignaciones-multiples-por-dia`, D del §7.5 de su design): con `sequence_no` ya no único, un plan de 7 días con el día 7 vacío no tiene fila `sequence_no=7` y se "acortaría" solo a 6 si se derivara.
 
-`plan_days`: `id`, `plan_id`, `sequence_no` (1..N sin huecos/repetidos), `kind` (enum `PlanDayKind`: `rest`/`other`/`training`), `other_name`, `session_id`, `default_presencial` (bool, default false), `default_time_from`/`default_time_to` (`time`, nullable, `to > from` si presencial), `default_location` (`jsonb`, nullable — shape `Location{lat,lng,label?}`).
+`plan_activities`: `id` (propio — hasta el rename, la fila se direccionaba por `(plan_id, sequence_no)`), `plan_id`, `sequence_no` (1..`day_count`, **ya no único por plan: puede repetirse y tener huecos**), `position` (`bigint`, orden dentro del slot), `kind` (enum `PlanActivityKind`: `other`/`training` — **sin `rest`**), `other_name`, `session_id`, `default_presencial` (bool, default false), `default_time_from`/`default_time_to` (`timestamptz`, nullable — ver nota de tipo en §3.4, mismas reglas que §6.4: válidos para cualquier `kind`/`default_presencial`), `default_location` (`jsonb`, nullable — shape `Location{lat,lng,label?}`). `UNIQUE(plan_id, sequence_no, position)`.
 
-`default_*` son **informativos para el momento del stamp** — no afectan nada del template en sí, solo se copian a `GroupCalendarDay` cuando se estampa (§7).
+`default_*` son **informativos para el momento del stamp** — no afectan nada del template en sí, solo se copian a `GroupAssignment` cuando se estampa (§7). Un `sequence_no` sin ninguna fila es un día de descanso del plan — "descanso" no tiene representación server-side, es la ausencia (§3.4, §7.3 de la spec de diseño).
 
-### 3.4 `group_calendar_days` (`GroupCalendarDay`)
+### 3.4 `group_assignments` (`GroupAssignment`, hasta 2026-11-24 `group_calendar_days`/`GroupCalendarDay`)
 
-Tabla dispersa: una fila por `(group_id, date)` **con contenido**. `UNIQUE(group_id, date)` vía índice compuesto (`idx_group_calendar_day_group_date`).
+Tabla dispersa: N filas por `(group_id, date)` **con contenido**, cada una direccionada por su propio `id`. **Sin `UNIQUE(group_id, date)`** (eliminado, change `asignaciones-multiples-por-dia`) — el índice que existía con ese nombre (`idx_group_calendar_day_group_date`) se reemplazó por `idx_group_assignments_group_date`, **no único**, sobre `(group_id, date)`.
 
 | Columna | Notas |
 |---|---|
-| `group_id`, `date` | únicos juntos |
-| `kind` | enum `GroupCalendarDayKind`: `rest`/`other`/`training`/`cancelled` (4to valor, `cancelled`, solo existe acá — no tiene sentido en un template) |
+| `group_id`, `date` | ya no únicos juntos — puede haber N filas con la misma `date` |
+| `kind` | enum `GroupAssignmentKind`: `other`/`training`/`cancelled` — **sin `rest`** (3 valores, antes 4) |
 | `other_name`, `session_instance_id`, `cancelled_reason` | según `kind`. `session_instance_id` apunta a `session_instances` (copia congelada, nunca al catálogo) — ver §8. El `training` sigue llegando con `session_id` de catálogo en el **request**, pero el service lo instancia y guarda el ID de la instancia, no el del catálogo |
-| `is_presencial`, `presencial_time_from`, `presencial_time_to`, `presencial_location` | igual shape que `default_*` de `PlanDay`, `to > from` obligatorio si presencial |
+| `is_presencial`, `time_from`, `time_to`, `location` | **renombre sin prefijo `presencial_`** (antes `presencial_time_from`/`presencial_time_to`/`presencial_location`) — ya **no gateados por `kind='training'` ni dependientes de `is_presencial` para existir**: válidos para cualquier `kind` (incluido `other`) y, si `is_presencial=false`, opcionales (ambos o ninguno, `time_to > time_from` estricto); si `is_presencial=true`, los tres siguen obligatorios, igual que antes. `location` mismo shape que `default_location` de `PlanActivity` |
+| `position` | `bigint`, orden entre las asignaciones **sin horario** del mismo día; `max(position)+1` al crear, sin endpoint de reordenamiento |
 | `source_plan_id` | nullable — de qué plan vino este día si fue estampado; se limpia a `null` (no se borra la fila) si el plan origen se borra |
+| `presencial_opened_at`/`presencial_closed_at` | **conservan el prefijo** — apertura/cierre de una sesión presencial en vivo (§8.11, Gap 26), sin cambios de semántica |
 | `created_at`/`updated_at` | |
 
-Sin `deleted_at` — el `DELETE /groups/{id}/calendar/{date}` borra la fila físicamente (vaciar un día = que no exista fila).
+Sin `deleted_at` — el `DELETE /groups/{id}/calendar/{date}` sigue vaciando el día entero (borra todas las filas de esa fecha físicamente); borrar **una** asignación puntual es `DELETE /groups/{id}/calendar/assignments/{id}` (§6.5).
+
+**Nota sobre el tipo de `time_from`/`time_to` — el renombre es solo de nombre, nunca de tipo.** No son columnas `time` de Postgres: son `timestamptz`, igual que antes del renombre (`presencial_time_from`/`_to` ya eran `timestamptz`, con fecha centinela `0000-01-01`, nunca `time`). Ver la nota de UTC de §9.
+
+**Orden dentro del día:** las asignaciones con horario se ordenan por `time_from` (NULLS FIRST para las sin horario, que van siempre antes); a horario igual, por `position`.
 
 ## 4. Constants / enums
 
@@ -104,8 +112,10 @@ Sin `deleted_at` — el `DELETE /groups/{id}/calendar/{date}` borra la fila fís
 | `ExerciseIntensity` | `light`, `moderate`, `vigorous` | `Exercise.intensity` |
 | `MuscleGroup` | `cuadriceps`, `isquiotibiales`, `gemelos`, `gluteos`, `aductores`, `psoas`, `lumbares`, `core` | `Exercise.muscle_group` |
 | `SessionExerciseRole` | `warmup`, `main`, `cooldown` | `SessionExercise.role` |
-| `PlanDayKind` | `rest`, `other`, `training` | `PlanDay.kind` |
-| `GroupCalendarDayKind` | `rest`, `other`, `training`, `cancelled` | `GroupCalendarDay.kind` (superset de `PlanDayKind` + `cancelled`) |
+| `PlanActivityKind` | `other`, `training` | `PlanActivity.kind` (hasta 2026-11-24, `PlanDayKind`: `rest`/`other`/`training` — `rest` eliminado, change `asignaciones-multiples-por-dia`) |
+| `GroupAssignmentKind` | `other`, `training`, `cancelled` | `GroupAssignment.kind` (superset de `PlanActivityKind` + `cancelled`; hasta 2026-11-24, `GroupCalendarDayKind`: `rest`/`other`/`training`/`cancelled` — `rest` eliminado, mismo change) |
+
+**`rest` eliminado de los dos enums y de la base (change `asignaciones-multiples-por-dia`, 2026-11-24).** Un slot/día sin filas **es** descanso — no hay fila marcadora. La migración (`scripts/migrate_multi_assignment.sql`) corrió `DELETE ... WHERE kind = 'rest'` sobre las dos tablas antes de sacar el valor del enum de Go. La columna `kind` es `text` en Postgres, **no un tipo enum nativo** (confirmado con `\d group_assignments` contra una base real) — el enum vive solo en Go (`cmd/api/domains/constants/`) y se valida en el service, así que no hizo falta ningún `ALTER TYPE`; el `DELETE` del paso 1 de la migración alcanzó por sí solo.
 
 ## 5. Guards de autorización
 
@@ -164,41 +174,50 @@ Errores `422` propios: rol faltante (`la sesión debe tener al menos un ejercici
 | DELETE | `/api/v1/training-plans/{id}` | — | `204` (**físico**) | `403`, `404` |
 | POST | `/api/v1/training-plans/{id}/clone` | — | `201` | `403`, `404` |
 
-`TrainingPlanRequest`: `owner_id*`, `name*`, `description`, `days*` (2..31 items). Cada `PlanDayRequest`: `sequence_no*`, `kind*`, `other_name`, `session_id`, `default_presencial`, `default_time_from`/`default_time_to` (`"HH:MM"`, `to > from`), `default_location` (`{lat,lng,label?}`).
+`TrainingPlanRequest`/`TrainingPlanResponse`: `owner_id*`, `name*`, `description`, `day_count*` (2..31, autoritativo — ver §3.3) y `days*`, **anidado desde 2026-11-24** (change `asignaciones-multiples-por-dia`): array de `PlanDaySlot{sequence_no*, activities: []PlanActivityPayload}`. Un `sequence_no` puede omitirse del array o venir con `activities: []` — son equivalentes, los dos significan "este día no tiene actividades" (no hay representación de `rest`). Cada `PlanActivityPayload`: `position*`, `kind*`, `other_name`, `session_id`, `default_presencial`, `default_time_from`/`default_time_to` (`"HH:MM"`, válidos para cualquier `kind`/`default_presencial`, los dos juntos o ninguno, `to > from`), `default_location` (`{lat,lng,label?}`). El `PUT` sigue siendo reemplazo completo del set de actividades del plan — no hay endpoint por actividad.
 
-Errores `422` propios: cantidad de días fuera de 2..31, `sequence_no` con hueco/repetido, `kind` inválido, combinación de campos inválida para el `kind` (ver §6.4), `session_id` inexistente, `default_time_from`/`default_time_to` con formato inválido o `default_time_to` no posterior a `default_time_from`.
+Errores `422` propios: `day_count` fuera de 2..31, algún `sequence_no` fuera de `1..day_count`, `kind` inválido, combinación de campos inválida para el `kind` (ver §6.4), `session_id` inexistente, `default_time_from`/`default_time_to` con formato inválido, uno solo de los dos presente, o `default_time_to` no posterior a `default_time_from`.
 
-### 6.4 Combinación de campos por `kind` (`PlanDay` y `GroupCalendarDay`)
+### 6.4 Combinación de campos por `kind` (`PlanActivity` y `GroupAssignment`)
 
 | `kind` | Requiere | Prohíbe |
 |---|---|---|
 | `training` | `session_id` | `other_name` |
 | `other` | `other_name` | `session_id` |
-| `rest` | — | `other_name`, `session_id` |
-| `cancelled` (solo `GroupCalendarDay`) | `cancelled_reason` | — |
+| `cancelled` (solo `GroupAssignment`) | `cancelled_reason` | — |
 
-Además, en cualquier `kind`: si `is_presencial`/`default_presencial = true` → `presencial_time_from`/`presencial_time_to` (o `default_time_from`/`default_time_to`) y `presencial_location`/`default_location` son obligatorios, con `time_to > time_from` (si no, `422`); si es `false`, todos se limpian a `null`.
+**Sin fila `rest`** (eliminada del enum y de la base, change `asignaciones-multiples-por-dia` — ver §4): un `sequence_no`/fecha sin ninguna actividad/asignación es descanso por ausencia, no por una fila con ese `kind`.
 
-`cancelled` solo se puede aplicar sobre un día que **actualmente** está en `training` (`ErrCalendarInvalidCancelTransition` si no) — es una transición, no un estado inicial.
+Además, en cualquier `kind` (**`is_presencial`/`default_presencial` ya no gateado por `kind='training'`** — también válido para `other`, change `asignaciones-multiples-por-dia`): si `is_presencial`/`default_presencial = true` → `time_from`/`time_to` (o `default_time_from`/`default_time_to`) y `location`/`default_location` son obligatorios, con `time_to > time_from` estricto (si no, `422`); si es `false`, `time_from`/`time_to` pasan a ser **opcionales** (los dos juntos o ninguno — uno solo es `422`) y `location`/`default_location` se limpia a `null`.
+
+`cancelled` solo se puede aplicar sobre una asignación que **actualmente** está en `training` (`ErrCalendarInvalidCancelTransition` si no) — es una transición, no un estado inicial.
 
 ### 6.5 Calendario de grupo
 
+**Direccionamiento por id de asignación, no por fecha (change `asignaciones-multiples-por-dia`, 2026-11-22/25 — commits `8942638`, `c57cced`, `b09bb8e`).** Con N asignaciones por `(group_id, date)`, la fecha dejó de identificar una fila. El viejo `PUT /groups/{id}/calendar/{date}` (upsert por fecha) **se eliminó sin convivencia**; crear es `POST` con `date` en el body, editar/borrar una asignación puntual es por `{assignmentId}`. `DELETE /groups/{id}/calendar/{date}` se conserva tal cual, vaciando el día completo.
+
 | Método | Ruta | Body | Éxito | Errores |
 |---|---|---|---|---|
-| GET | `/api/v1/groups/{id}/calendar?from=&to=` | — | `200` array | `400`, `403` |
-| PUT | `/api/v1/groups/{id}/calendar/{date}` | `CalendarDayRequest` | `200` (upsert) `CalendarDayResponse` + `same_team_warnings` opcional | `400`, `403`, `409` (colisión presencial), `422` (incl. día cerrado) |
-| DELETE | `/api/v1/groups/{id}/calendar/{date}` | — | `204` | `400`, `403`, `422` (día cerrado) |
+| GET | `/api/v1/groups/{id}/calendar?from=&to=` | — | `200` array — **puede devolver varias entradas con la misma `date`** | `400`, `403` |
+| POST | `/api/v1/groups/{id}/calendar` | `CalendarDayRequest` con `date*` | `201` `CalendarDayResponse` + `same_team_warnings` opcional | `400`, `403`, `409` (colisión presencial), `422` (incl. día cerrado) |
+| PUT | `/api/v1/groups/{id}/calendar/assignments/{assignmentId}` | `CalendarDayRequest` sin `date` (no se puede mover de fecha — borrar y crear) | `200` `CalendarDayResponse` + `same_team_warnings` opcional | `400`, `403`, `404` (id inexistente), `409` (colisión presencial), `422` (incl. día cerrado) |
+| DELETE | `/api/v1/groups/{id}/calendar/assignments/{assignmentId}` | — | `204` | `400`, `403`, `404`, `422` (día cerrado) |
+| DELETE | `/api/v1/groups/{id}/calendar/{date}` | — | `204` — vacía **todas** las asignaciones de esa fecha | `400`, `403`, `422` (día cerrado) |
 | POST | `/api/v1/groups/{id}/calendar/stamp` | `StampRequest{plan_id*, start_date*, force?, exclude_dates?}` | `201` wrapper `{days, same_team_warnings?}` | `400`, `403`, `404` (plan), `409` (conflicto de fechas o colisión presencial), `422` (día cerrado o `exclude_dates` con formato inválido) |
-| POST | `/api/v1/groups/{id}/calendar/bulk` | `BulkRequest{dates*, kind*, session_id?, other_name?, is_presencial?, presencial_time_from?, presencial_time_to?, presencial_location?}` | `200` wrapper `{days, same_team_warnings?}` | `400`, `403`, `409` (colisión presencial), `422` (incl. día cerrado con lista de fechas) |
-| POST | `/api/v1/groups/{id}/calendar/bulk-clear` | `BulkClearRequest{dates*}` | `204` | `400`, `403`, `422` (día cerrado, lista de fechas) |
+| POST | `/api/v1/groups/{id}/calendar/bulk` | `BulkRequest{dates*, kind*, session_id?, other_name?, is_presencial?, time_from?, time_to?, location?}` — **aditivo** (§7) | `200` wrapper `{days, same_team_warnings?}` | `400`, `403`, `409` (colisión presencial), `422` (incl. día cerrado con lista de fechas) |
+| POST | `/api/v1/groups/{id}/calendar/bulk-clear` | `BulkClearRequest{dates*}` | `204` — vacía esas fechas completas | `400`, `403`, `422` (día cerrado, lista de fechas) |
 | POST | `/api/v1/groups/{id}/calendar/shift` | `ShiftRequest{from_date*, days*}` | `200` wrapper `{days, same_team_warnings?}` | `400`, `403`, `409` (colisión de fechas o colisión presencial), `422` (día cerrado, lista de fechas) |
 | GET | `/api/v1/users/{id}/next-session` | — | `200` siempre `{next_cancelled, next_training}` | `400`, `403` |
 | GET | `/api/v1/users/{id}/next-presencial-session` | — | `200` / `204` sin próxima | `400`, `403` |
-| GET | `/api/v1/users/{id}/member-calendar?from=&to=` | — | `200` array | `400`, `403` |
+| GET | `/api/v1/users/{id}/member-calendar?from=&to=` | — | `200` array — desde `asignaciones-multiples-por-dia` suma `presencial_collision` igual que `administered-calendar` (§8.8, §9.3) | `400`, `403` |
 | GET | `/api/v1/users/{id}/administered-calendar?from=&to=` | — | `200` array | `400`, `403` |
 | GET | `/api/v1/users/{id}/calendar-summary` | — | `200` array `{group_id,group_name}` | `400`, `403` |
 
-`Stamp`: copia cada `PlanDay` del plan a `start_date + (sequence_no - 1)` días, marcando `source_plan_id`. Sin `force=true`, si alguna fecha destino ya tiene contenido → `409 hay fechas con contenido existente` y no escribe nada.
+`CalendarDayRequest`/`CalendarDayResponse` renombraron sus campos de horario sin prefijo: `TimeFrom`/`TimeTo`/`Location` (antes `PresencialTimeFrom`/`PresencialTimeTo`/`PresencialLocation`), y el response suma `Position int`.
+
+`BulkRequest` sigue aceptando un solo `kind`/contenido por request (se repite la llamada para mezclar `kind`s en el mismo lote de fechas) — **ya no reemplaza, agrega** (§7).
+
+`Stamp`: copia cada `PlanActivity` del plan a `start_date + (sequence_no - 1)` días (N filas por fecha si el `sequence_no` tiene N actividades), marcando `source_plan_id`. Sin `force=true`, si alguna fecha destino ya tiene **al menos una** asignación → `409 hay fechas con contenido existente` y no escribe nada. Un `sequence_no` sin actividades produce **cero filas** para esa fecha — no cuenta como conflicto y, con `force`, no vacía esa fecha del grupo (§7).
 
 Con `exclude_dates` (opcional, array de fechas `YYYY-MM-DD`; change `stamp-exclude-dates`): cada fecha del set que caiga dentro del rango objetivo se salta **por completo** — su fila e instancia quedan intactas, no cuenta para el `409` de conflictos ni para el `422` de día cerrado, y no aparece en la respuesta. `force` sigue aplicando igual sobre las fechas NO excluidas. Una fecha excluida fuera del rango se ignora; formato inválido → `422 ErrCalendarInvalidDate` sin escribir nada; rango totalmente excluido → `201` con `{"days": []}` (wrapper `CalendarMutationResponse`, sin `same_team_warnings`). Omitir el campo o enviar `[]` = comportamiento idéntico al previo.
 
@@ -208,11 +227,15 @@ Con `exclude_dates` (opcional, array de fechas `YYYY-MM-DD`; change `stamp-exclu
 
 ## 7. Stamp — copiado físico, no por referencia
 
-Al estampar (`Stamp`) un plan, cada `GroupCalendarDay` generado copia **por valor** `kind`, `other_name`, `is_presencial`, `presencial_time_from`, `presencial_time_to`, `presencial_location` desde el `PlanDay` correspondiente, y marca `source_plan_id` — no queda ligado a "vivir" del `TrainingPlan`. Por eso:
+Al estampar (`Stamp`) un plan, cada `GroupAssignment` generada copia **por valor** `kind`, `other_name`, `is_presencial`, `time_from`, `time_to`, `location` desde la `PlanActivity` correspondiente, y marca `source_plan_id` — no queda ligada a "vivir" del `TrainingPlan`. Por eso:
 
-- Borrar el `TrainingPlan` origen (`DELETE /training-plans/{id}`) **no** rompe ni borra los días de calendario ya estampados — solo limpia `source_plan_id` a `null` en esas filas (`ClearSourcePlan`, corrido antes del delete físico del plan). El contenido copiado queda intacto.
-- Editar el `TrainingPlan` (sus `PlanDay`) después de estampar **no** propaga nada a calendarios ya estampados — el stamp es una foto en un momento dado, no una referencia viva.
-- Cada día `training` del stamp instancia la `Session` del `PlanDay` (igual que un `PUT` individual, §8) — `session_instance_id` apunta a la copia congelada, nunca al catálogo. Editar la `Session` de catálogo después del stamp no afecta ningún día ya estampado.
+- Borrar el `TrainingPlan` origen (`DELETE /training-plans/{id}`) **no** rompe ni borra las asignaciones de calendario ya estampadas — solo limpia `source_plan_id` a `null` en esas filas (`ClearSourcePlan`, corrido antes del delete físico del plan). El contenido copiado queda intacto.
+- Editar el `TrainingPlan` (sus `PlanActivity`) después de estampar **no** propaga nada a calendarios ya estampados — el stamp es una foto en un momento dado, no una referencia viva.
+- Cada asignación `training` del stamp instancia la `Session` de la `PlanActivity` (igual que un `POST` individual, §8) — `session_instance_id` apunta a la copia congelada, nunca al catálogo. Editar la `Session` de catálogo después del stamp no afecta ninguna asignación ya estampada.
+
+**`force` vacía y reemplaza, nunca fusiona (change `asignaciones-multiples-por-dia`, commit `f228bc5`).** Con `force: true`, cada fecha del rango que ya tenía contenido se vacía por completo (todas sus asignaciones, no solo la "equivalente") y se reescribe con lo que diga el plan para ese `sequence_no`. Fusionar dejaría al entrenador con duplicados silenciosos al reestampar un plan corregido. Un `sequence_no` sin actividades produce cero filas para esa fecha, **no cuenta como conflicto** sin `force`, y **no vacía** esa fecha del grupo con `force` — el plan simplemente no dice nada sobre ese día (`TestCalendarService_Stamp_EmptySlotProducesNoPhantomRow`). El guard de colisión presencial de `Stamp` con `force: true` excluye las propias filas que va a reemplazar (si no, re-estampar el mismo plan sobre las mismas fechas chocaría contra lo que `force` autoriza a sobreescribir).
+
+**`bulk` es aditivo, no reemplaza (mismo commit `f228bc5`).** Agrega una asignación a cada fecha listada sin tocar lo que ya había — reemplazar es `bulk-clear` + `bulk`, dos acciones explícitas. Un `training` sin `session_id` en `bulk` ya **no** hereda la instancia de una fila existente de esa fecha (la candidata siempre es nueva: copiarla dejaría dos filas compartiendo `session_instance_id`) — sin instancia previa que conservar, entra siempre al `422` de "sin instancia", tenga o no contenido previo esa fecha. `kind=cancelled` se rechaza siempre en `bulk` (cancelar es por id, no por lote).
 
 ## 8. Instanciación por asignación — copias congeladas, sin clonado reactivo
 
@@ -230,11 +253,11 @@ Sin `owner_id` (no son catálogo de nadie), sin `deleted_at` ni `updated_at`: un
 
 ### 8.2 Cuándo se crea la instancia (en el `save`, no después)
 
-Al escribir `kind=training` sobre un día (vía `PUT` individual, `bulk`, o `stamp` de un plan), el service (`instantiateSession` en `calendar_service.go`) copia en el momento, dentro de la transacción:
+Al escribir `kind=training` sobre una asignación (vía `POST`/`PUT` por id individual, `bulk`, o `stamp` de un plan), el service (`instantiateSession` en `calendar_service.go`) copia en el momento, dentro de la transacción:
 
 1. `SessionInstance` (copia `name`/`description` de la `Session` de catálogo).
 2. Por cada `SessionExercise` de la sesión: una `ExerciseInstance` (copia completa del `Exercise`) + una `SessionExerciseInstance` que vincula ambos y guarda `role`/`repeat_count`/`rest_minutes`.
-3. `GroupCalendarDay.session_instance_id` apunta a la instancia creada.
+3. `GroupAssignment.session_instance_id` apunta a la instancia creada.
 
 Sin deduplicación: asignar la misma `Session` a 10 días crea 10 instancias independientes (y sus ejercicios, también sin compartir). Edición posterior de la `Session`/`Exercise` de catálogo (`PUT /sessions/{id}`, `PUT /exercises/{id}`) **no toca** ninguna instancia ya creada — no hay divergencia, porque nunca hubo referencia viva.
 
@@ -263,6 +286,8 @@ Pero su rol cambió: de "trigger de clonado" (mecanismo anterior, eliminado) pas
 En operaciones batch (`Stamp`/`Bulk`/`BulkClear`/`Shift`) el guard es **todo-o-nada**: se validan todas las fechas afectadas antes de escribir cualquiera y si alguna está cerrada se rechaza el lote entero con la lista de fechas en conflicto (`el día de calendario está cerrado: 2026-09-19, 2026-09-20`), sin cambios parciales.
 
 **Única excepción: `cancelled`.** La transición a `kind=cancelled` (desde `training`) sigue permitida sobre un día cerrado — cancelar no reinstancia nada: marca `cancelled_reason` y conserva el `session_instance_id` existente como contexto.
+
+**Granularidad con N asignaciones por fecha (change `asignaciones-multiples-por-dia`): la regla no cambia, solo sobre qué se evalúa.** Crear/editar/borrar **una** asignación evalúa su propia `date`. Las operaciones de día o lote (`DELETE .../{date}`, `bulk`, `bulk-clear`, `stamp`, `shift`) evalúan cada fecha afectada, igual que antes, rechazando el lote completo si alguna está cerrada. Como la fecha sigue siendo lo único que define el cierre, no hace falta derivar un "cerrado" de día a partir de N asignaciones.
 
 ### 8.4 Reasignación y borrado de instancia superada
 
@@ -326,10 +351,14 @@ Change `colisiones-presenciales-y-calendario-agregado`. Resuelve: *si dos grupos
 
 #### Reglas de detección (D1/D3)
 
-- **Solo participa `kind=training` con `is_presencial=true`, en ambos lados**: como escritura a validar y como colisionante. Un día `cancelled` (ni async ni `rest`/`other`) nunca bloquea ni genera warning — un cancelado no es un compromiso físico. Cambiar presencial a async, borrar o cancelar nunca dispara la detección.
+- **Participa cualquier `kind` con `is_presencial=true`, en ambos lados** (ya no exclusivo de `training` — change `asignaciones-multiples-por-dia`, commit `b9c78b6`: `is_presencial` dejó de estar gateado por `kind`, así que `other` presencial también entra). Un día `cancelled` nunca bloquea ni genera warning — un cancelado no es un compromiso físico. Cambiar presencial a async, borrar o cancelar nunca dispara la detección. **Sin `rest`** (eliminado): no hay fila de ese `kind` que pueda colisionar.
 - **Overlap medio-abierto, mismo día**: colisionan sii `fromA < toB && fromB < toA` — terminar 09:00 y arrancar 09:00 **no** colisiona.
 - **Alcance**: todos los grupos activos de los equipos cuyo owner es el entrenador que escribe (`teams.owner_id`), cruzados contra lo que se va a escribir. Excluye el grupo escrito (PUT) y las filas movidas por su ID viejo (shift). Dentro de la transacción cuando la escritura es transaccional.
 - **Clasificación por equipo del colisionante vs el del grupo escrito**: equipo distinto → **bloqueante** (409); mismo equipo → **warning** no bloqueante.
+
+#### Colisión intra-grupo, nueva y bloqueante (change `asignaciones-multiples-por-dia`, commit `705e54a`)
+
+Con N asignaciones por `(group_id, date)`, dos presenciales **del mismo grupo y la misma fecha** también pueden superponerse — caso que con una sola fila por día no podía existir. `POST`/`PUT`/`bulk`/`stamp`/`shift` lo rechazan con el mismo `409 {message, conflicts}` de arriba, **sin `force` que lo salve**: mismo predicado medio-abierto (`presencialRangesOverlap`), misma exclusión de `cancelled`, y una asignación **nunca colisiona consigo misma** al editarla (`PUT` excluye su propio `id` del chequeo — `TestIntraGrupo_PutDeSiMisma_OK`). El chequeo mira `is_presencial`, no `kind`: una charla (`other`) presencial y un entrenamiento presencial del mismo grupo colisionan igual que dos `training`.
 
 #### 409 de colisión y `same_team_warnings` (D4)
 
@@ -395,7 +424,7 @@ Reemplaza al array crudo de `CalendarDayResponse` (breaking coordinado con front
 
 Dos lecturas nuevas con el mismo item `AggregateCalendarDayResponse`: los campos de `CalendarDayResponse` embebidos + `group_id`/`group_name`/`team_id`/`team_name` embebidos planos (resueltos server-side, batch de 1 query de groups + 1 de teams). El `group_id` propio sombra al del struct embebido en el JSON (regla de profundidad de `encoding/json` — los dos son el mismo valor).
 
-- **`GET /api/v1/users/{id}/member-calendar?from=&to=`** — días de calendario de **todos los grupos con membresía activa** del usuario (membresías expiradas o soft-deleted fuera), merge ordenado por fecha. `200` con array (vacío si no hay). **Nunca trae `presencial_collision`.**
+- **`GET /api/v1/users/{id}/member-calendar?from=&to=`** — días de calendario de **todos los grupos con membresía activa** del usuario (membresías expiradas o soft-deleted fuera), merge ordenado por fecha. `200` con array (vacío si no hay). **Hasta 2026-11-25 nunca traía `presencial_collision`; desde el change `asignaciones-multiples-por-dia` (commit `0230b6d`, Gap 45.F) sí lo trae**, mismo shape que `administered-calendar` de abajo — resuelve el caso del corredor miembro de dos grupos de dueños distintos con presenciales superpuestas (§9.3 de la spec de diseño). Es **aviso de lectura, nunca bloqueo**: el `GET` no responde `409` por esto, a diferencia del guard de escritura intra-grupo de §8.7.
 - **`GET /api/v1/users/{id}/administered-calendar?from=&to=`** — días de **todos los grupos administrados** por el usuario (owner de los equipos), mismo shape y orden. Cada día presencial que superpone con otro día presencial de otro grupo administrado trae:
 
 ```json

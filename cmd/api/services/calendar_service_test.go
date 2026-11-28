@@ -21,58 +21,93 @@ import (
 )
 
 type mockGroupCalendarDao struct {
-	upsertFn                   func(ctx *gin.Context, day *dbs.GroupCalendarDay) error
-	findByGroupAndDateFn       func(ctx *gin.Context, groupID int64, date time.Time) (*dbs.GroupCalendarDay, error)
-	findByGroupAndRangeFn      func(ctx *gin.Context, groupID int64, from, to time.Time) ([]dbs.GroupCalendarDay, error)
-	findForGroupsInRangeFn     func(ctx *gin.Context, groupIDs []int64, from, to time.Time) ([]dbs.GroupCalendarDay, error)
-	findPresencialForGroupsFn  func(ctx *gin.Context, groupIDs []int64, dates []time.Time) ([]dbs.GroupCalendarDay, error)
+	// writeFn intercepta la escritura de UNA fila, sea inserción o update: los
+	// tests que solo capturan "la fila guardada" no necesitan distinguirlas.
+	writeFn                    func(ctx *gin.Context, day *dbs.GroupAssignment) error
+	insertManyFn               func(ctx *gin.Context, rows []*dbs.GroupAssignment) ([]*dbs.GroupAssignment, error)
+	updateByIDFn               func(ctx *gin.Context, row *dbs.GroupAssignment) error
+	getByIDFn                  func(ctx *gin.Context, id int64) (*dbs.GroupAssignment, error)
+	maxPositionFn              func(ctx *gin.Context, groupID int64, date time.Time) (int, error)
+	deleteByIDFn               func(ctx *gin.Context, id int64) error
+	findByGroupAndDateFn       func(ctx *gin.Context, groupID int64, date time.Time) (*dbs.GroupAssignment, error)
+	findByGroupAndRangeFn      func(ctx *gin.Context, groupID int64, from, to time.Time) ([]dbs.GroupAssignment, error)
+	findForGroupsInRangeFn     func(ctx *gin.Context, groupIDs []int64, from, to time.Time) ([]dbs.GroupAssignment, error)
+	findPresencialForGroupsFn  func(ctx *gin.Context, groupIDs []int64, dates []time.Time) ([]dbs.GroupAssignment, error)
 	deleteFn                   func(ctx *gin.Context, groupID int64, date time.Time) error
 	deleteByDatesFn            func(ctx *gin.Context, groupID int64, dates []time.Time) error
-	findNextForGroupsByKindFn  func(ctx *gin.Context, groupIDs []int64, kind string, today time.Time, nowHHMM string) (*dbs.GroupCalendarDay, error)
-	findNextForGroupsByKindsFn func(ctx *gin.Context, groupIDs []int64, kinds []string, today time.Time, nowHHMM string) ([]dbs.GroupCalendarDay, error)
-	findNextPresencialFn       func(ctx *gin.Context, groupIDs []int64, today time.Time, nowHHMM string) (*dbs.GroupCalendarDay, error)
+	findNextForGroupsByKindFn  func(ctx *gin.Context, groupIDs []int64, kind string, today time.Time, nowHHMM string) (*dbs.GroupAssignment, error)
+	findNextForGroupsByKindsFn func(ctx *gin.Context, groupIDs []int64, kinds []string, today time.Time, nowHHMM string) ([]dbs.GroupAssignment, error)
+	findNextPresencialFn       func(ctx *gin.Context, groupIDs []int64, today time.Time, nowHHMM string) (*dbs.GroupAssignment, error)
 	clearSourcePlanFn          func(ctx *gin.Context, planID int64) error
 	updateDatesForShiftFn      func(ctx *gin.Context, groupID int64, oldDate, newDate time.Time) error
-	findBySessionInstanceIDFn  func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupCalendarDay, error)
-	findWithTeamOwnerFn        func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupCalendarDay, *int64, error)
-	setPresencialOpenedAtFn    func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupCalendarDay, bool, error)
-	setPresencialClosedAtFn    func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupCalendarDay, bool, error)
+	findBySessionInstanceIDFn  func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, error)
+	findWithTeamOwnerFn        func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, *int64, error)
+	setPresencialOpenedAtFn    func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupAssignment, bool, error)
+	setPresencialClosedAtFn    func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupAssignment, bool, error)
 }
 
-func (m *mockGroupCalendarDao) Upsert(ctx *gin.Context, day *dbs.GroupCalendarDay) error {
-	if m.upsertFn != nil {
-		return m.upsertFn(ctx, day)
+func (m *mockGroupCalendarDao) InsertMany(ctx *gin.Context, rows []*dbs.GroupAssignment) ([]*dbs.GroupAssignment, error) {
+	if m.insertManyFn != nil {
+		return m.insertManyFn(ctx, rows)
 	}
-	day.ID = 1
+	for i, row := range rows {
+		if m.writeFn != nil {
+			if err := m.writeFn(ctx, row); err != nil {
+				return nil, err
+			}
+		}
+		if row.ID == 0 {
+			row.ID = int64(i + 1)
+		}
+	}
+	return rows, nil
+}
+func (m *mockGroupCalendarDao) UpdateByID(ctx *gin.Context, row *dbs.GroupAssignment) error {
+	if m.updateByIDFn != nil {
+		return m.updateByIDFn(ctx, row)
+	}
+	if m.writeFn != nil {
+		return m.writeFn(ctx, row)
+	}
 	return nil
 }
-func (m *mockGroupCalendarDao) UpsertMany(_ *gin.Context, days []*dbs.GroupCalendarDay) ([]daos.GroupCalendarDayUpsertResult, error) {
-	results := make([]daos.GroupCalendarDayUpsertResult, 0, len(days))
-	for i, day := range days {
-		day.ID = int64(i + 1)
-		results = append(results, daos.GroupCalendarDayUpsertResult{ID: day.ID})
+func (m *mockGroupCalendarDao) GetByID(ctx *gin.Context, id int64) (*dbs.GroupAssignment, error) {
+	if m.getByIDFn != nil {
+		return m.getByIDFn(ctx, id)
 	}
-	return results, nil
+	return nil, nil
 }
-func (m *mockGroupCalendarDao) FindByGroupAndDate(ctx *gin.Context, groupID int64, date time.Time) (*dbs.GroupCalendarDay, error) {
+func (m *mockGroupCalendarDao) MaxPosition(ctx *gin.Context, groupID int64, date time.Time) (int, error) {
+	if m.maxPositionFn != nil {
+		return m.maxPositionFn(ctx, groupID, date)
+	}
+	return 0, nil
+}
+func (m *mockGroupCalendarDao) DeleteByID(ctx *gin.Context, id int64) error {
+	if m.deleteByIDFn != nil {
+		return m.deleteByIDFn(ctx, id)
+	}
+	return nil
+}
+func (m *mockGroupCalendarDao) FindByGroupAndDate(ctx *gin.Context, groupID int64, date time.Time) (*dbs.GroupAssignment, error) {
 	if m.findByGroupAndDateFn != nil {
 		return m.findByGroupAndDateFn(ctx, groupID, date)
 	}
 	return nil, nil
 }
-func (m *mockGroupCalendarDao) FindByGroupAndRange(ctx *gin.Context, groupID int64, from, to time.Time) ([]dbs.GroupCalendarDay, error) {
+func (m *mockGroupCalendarDao) FindByGroupAndRange(ctx *gin.Context, groupID int64, from, to time.Time) ([]dbs.GroupAssignment, error) {
 	if m.findByGroupAndRangeFn != nil {
 		return m.findByGroupAndRangeFn(ctx, groupID, from, to)
 	}
 	return nil, nil
 }
-func (m *mockGroupCalendarDao) FindForGroupsInRange(ctx *gin.Context, groupIDs []int64, from, to time.Time) ([]dbs.GroupCalendarDay, error) {
+func (m *mockGroupCalendarDao) FindForGroupsInRange(ctx *gin.Context, groupIDs []int64, from, to time.Time) ([]dbs.GroupAssignment, error) {
 	if m.findForGroupsInRangeFn != nil {
 		return m.findForGroupsInRangeFn(ctx, groupIDs, from, to)
 	}
 	return nil, nil
 }
-func (m *mockGroupCalendarDao) FindPresencialForGroupsInRange(ctx *gin.Context, groupIDs []int64, dates []time.Time) ([]dbs.GroupCalendarDay, error) {
+func (m *mockGroupCalendarDao) FindPresencialForGroupsInRange(ctx *gin.Context, groupIDs []int64, dates []time.Time) ([]dbs.GroupAssignment, error) {
 	if m.findPresencialForGroupsFn != nil {
 		return m.findPresencialForGroupsFn(ctx, groupIDs, dates)
 	}
@@ -91,17 +126,17 @@ func (m *mockGroupCalendarDao) DeleteByDates(ctx *gin.Context, groupID int64, da
 	}
 	return nil
 }
-func (m *mockGroupCalendarDao) FindNextForGroupsByKind(ctx *gin.Context, groupIDs []int64, kind string, today time.Time, nowHHMM string) (*dbs.GroupCalendarDay, error) {
+func (m *mockGroupCalendarDao) FindNextForGroupsByKind(ctx *gin.Context, groupIDs []int64, kind string, today time.Time, nowHHMM string) (*dbs.GroupAssignment, error) {
 	if m.findNextForGroupsByKindFn != nil {
 		return m.findNextForGroupsByKindFn(ctx, groupIDs, kind, today, nowHHMM)
 	}
 	return nil, nil
 }
-func (m *mockGroupCalendarDao) FindNextForGroupsByKinds(ctx *gin.Context, groupIDs []int64, kinds []string, today time.Time, nowHHMM string) ([]dbs.GroupCalendarDay, error) {
+func (m *mockGroupCalendarDao) FindNextForGroupsByKinds(ctx *gin.Context, groupIDs []int64, kinds []string, today time.Time, nowHHMM string) ([]dbs.GroupAssignment, error) {
 	if m.findNextForGroupsByKindsFn != nil {
 		return m.findNextForGroupsByKindsFn(ctx, groupIDs, kinds, today, nowHHMM)
 	}
-	var days []dbs.GroupCalendarDay
+	var days []dbs.GroupAssignment
 	for _, kind := range kinds {
 		if m.findNextForGroupsByKindFn == nil {
 			continue
@@ -117,7 +152,7 @@ func (m *mockGroupCalendarDao) FindNextForGroupsByKinds(ctx *gin.Context, groupI
 	return days, nil
 }
 
-func (m *mockGroupCalendarDao) FindNextPresencialForGroups(ctx *gin.Context, groupIDs []int64, today time.Time, nowHHMM string) (*dbs.GroupCalendarDay, error) {
+func (m *mockGroupCalendarDao) FindNextPresencialForGroups(ctx *gin.Context, groupIDs []int64, today time.Time, nowHHMM string) (*dbs.GroupAssignment, error) {
 	if m.findNextPresencialFn != nil {
 		return m.findNextPresencialFn(ctx, groupIDs, today, nowHHMM)
 	}
@@ -135,32 +170,32 @@ func (m *mockGroupCalendarDao) UpdateDatesForShift(ctx *gin.Context, groupID int
 	}
 	return nil
 }
-func (m *mockGroupCalendarDao) UpdateDatesForShiftBatch(_ *gin.Context, _ int64, _ []daos.GroupCalendarDayShift) error {
+func (m *mockGroupCalendarDao) UpdateDatesForShiftBatch(_ *gin.Context, _ int64, _ []daos.GroupAssignmentShift) error {
 	return nil
 }
-func (m *mockGroupCalendarDao) FindBySessionInstanceID(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupCalendarDay, error) {
+func (m *mockGroupCalendarDao) FindBySessionInstanceID(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, error) {
 	if m.findBySessionInstanceIDFn != nil {
 		return m.findBySessionInstanceIDFn(ctx, sessionInstanceID)
 	}
 	return nil, nil
 }
-func (m *mockGroupCalendarDao) FindWithTeamOwnerBySessionInstanceID(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupCalendarDay, *int64, error) {
+func (m *mockGroupCalendarDao) FindWithTeamOwnerBySessionInstanceID(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, *int64, error) {
 	if m.findWithTeamOwnerFn != nil {
 		return m.findWithTeamOwnerFn(ctx, sessionInstanceID)
 	}
 	day, err := m.FindBySessionInstanceID(ctx, sessionInstanceID)
 	return day, nil, err
 }
-func (m *mockGroupCalendarDao) FindByGroupAndDates(_ *gin.Context, _ int64, _ []time.Time) ([]dbs.GroupCalendarDay, error) {
+func (m *mockGroupCalendarDao) FindByGroupAndDates(_ *gin.Context, _ int64, _ []time.Time) ([]dbs.GroupAssignment, error) {
 	return nil, nil
 }
-func (m *mockGroupCalendarDao) SetPresencialOpenedAt(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupCalendarDay, bool, error) {
+func (m *mockGroupCalendarDao) SetPresencialOpenedAt(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupAssignment, bool, error) {
 	if m.setPresencialOpenedAtFn != nil {
 		return m.setPresencialOpenedAtFn(ctx, dayID, at)
 	}
 	return nil, false, nil
 }
-func (m *mockGroupCalendarDao) SetPresencialClosedAt(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupCalendarDay, bool, error) {
+func (m *mockGroupCalendarDao) SetPresencialClosedAt(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupAssignment, bool, error) {
 	if m.setPresencialClosedAtFn != nil {
 		return m.setPresencialClosedAtFn(ctx, dayID, at)
 	}
@@ -203,7 +238,7 @@ func TestCalendarService_GetRange_ForbiddenForOutsider(t *testing.T) {
 	assert.ErrorIs(t, err, ErrCalendarForbidden)
 }
 
-func TestCalendarService_UpsertDay_NonOwnerForbidden(t *testing.T) {
+func TestCalendarService_CreateAssignment_NonOwnerForbidden(t *testing.T) {
 	groupDao := &mockGroupDao{findWithTeamOwnerByIDFn: func(ctx *gin.Context, id int64) (*daos.GroupWithTeamOwner, error) {
 		ownerID := int64(7)
 		return &daos.GroupWithTeamOwner{ID: id, TeamID: 1, OwnerID: &ownerID}, nil
@@ -213,12 +248,12 @@ func TestCalendarService_UpsertDay_NonOwnerForbidden(t *testing.T) {
 	}}
 	svc := NewCalendarService(&mockGroupCalendarDao{}, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 
-	_, err := svc.UpsertDay(nil, 1, 99, time.Now(), calendar.CalendarDayRequest{Kind: "rest"})
+	_, err := svc.CreateAssignment(nil, 1, 99, withDate(time.Now(), calendar.CalendarDayRequest{Kind: "rest"}))
 
 	assert.ErrorIs(t, err, ErrCalendarForbidden)
 }
 
-func TestCalendarService_UpsertDay_OtherRequiresOtherName(t *testing.T) {
+func TestCalendarService_CreateAssignment_OtherRequiresOtherName(t *testing.T) {
 	groupDao := &mockGroupDao{findWithTeamOwnerByIDFn: func(ctx *gin.Context, id int64) (*daos.GroupWithTeamOwner, error) {
 		ownerID := int64(7)
 		return &daos.GroupWithTeamOwner{ID: id, TeamID: 1, OwnerID: &ownerID}, nil
@@ -228,12 +263,12 @@ func TestCalendarService_UpsertDay_OtherRequiresOtherName(t *testing.T) {
 	}}
 	svc := NewCalendarService(&mockGroupCalendarDao{}, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 
-	_, err := svc.UpsertDay(nil, 1, 7, time.Now(), calendar.CalendarDayRequest{Kind: "other"})
+	_, err := svc.CreateAssignment(nil, 1, 7, withDate(time.Now(), calendar.CalendarDayRequest{Kind: "other"}))
 
 	assert.ErrorIs(t, err, ErrCalendarFieldMismatch)
 }
 
-func TestCalendarService_UpsertDay_CancelFromRestRejected(t *testing.T) {
+func TestCalendarService_CreateAssignment_CancelFromRestRejected(t *testing.T) {
 	groupDao := &mockGroupDao{findWithTeamOwnerByIDFn: func(ctx *gin.Context, id int64) (*daos.GroupWithTeamOwner, error) {
 		ownerID := int64(7)
 		return &daos.GroupWithTeamOwner{ID: id, TeamID: 1, OwnerID: &ownerID}, nil
@@ -241,18 +276,18 @@ func TestCalendarService_UpsertDay_CancelFromRestRejected(t *testing.T) {
 	teamDao := &mockTeamDao{findByIDFn: func(ctx *gin.Context, id int64) (*dbs.Team, error) {
 		return &dbs.Team{ID: id, OwnerID: 7}, nil
 	}}
-	calDao := &mockGroupCalendarDao{findByGroupAndDateFn: func(ctx *gin.Context, groupID int64, date time.Time) (*dbs.GroupCalendarDay, error) {
-		return &dbs.GroupCalendarDay{GroupID: groupID, Date: date, Kind: "rest"}, nil
+	calDao := &mockGroupCalendarDao{findByGroupAndDateFn: func(ctx *gin.Context, groupID int64, date time.Time) (*dbs.GroupAssignment, error) {
+		return &dbs.GroupAssignment{GroupID: groupID, Date: date, Kind: "rest"}, nil
 	}}
 	svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 	reason := "lluvia"
 
-	_, err := svc.UpsertDay(nil, 1, 7, time.Now(), calendar.CalendarDayRequest{Kind: "cancelled", CancelledReason: &reason})
+	_, err := svc.CreateAssignment(nil, 1, 7, withDate(time.Now(), calendar.CalendarDayRequest{Kind: "cancelled", CancelledReason: &reason}))
 
 	assert.ErrorIs(t, err, ErrCalendarInvalidCancelTransition)
 }
 
-func TestCalendarService_UpsertDay_CancelFromTrainingAccepted(t *testing.T) {
+func TestCalendarService_UpdateAssignment_CancelFromTrainingAccepted(t *testing.T) {
 	groupDao := &mockGroupDao{findWithTeamOwnerByIDFn: func(ctx *gin.Context, id int64) (*daos.GroupWithTeamOwner, error) {
 		ownerID := int64(7)
 		return &daos.GroupWithTeamOwner{ID: id, TeamID: 1, OwnerID: &ownerID}, nil
@@ -261,19 +296,21 @@ func TestCalendarService_UpsertDay_CancelFromTrainingAccepted(t *testing.T) {
 		return &dbs.Team{ID: id, OwnerID: 7}, nil
 	}}
 	sessionID := int64(3)
-	calDao := &mockGroupCalendarDao{findByGroupAndDateFn: func(ctx *gin.Context, groupID int64, date time.Time) (*dbs.GroupCalendarDay, error) {
-		return &dbs.GroupCalendarDay{GroupID: groupID, Date: date, Kind: "training", SessionInstanceID: &sessionID}, nil
+	// cancelled solo es alcanzable EDITANDO una asignación que está en
+	// training: por eso el caso vive en UpdateAssignment, no en la creación.
+	calDao := &mockGroupCalendarDao{getByIDFn: func(ctx *gin.Context, id int64) (*dbs.GroupAssignment, error) {
+		return &dbs.GroupAssignment{ID: id, GroupID: 1, Date: time.Now(), Kind: "training", SessionInstanceID: &sessionID}, nil
 	}}
 	svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 	reason := "lluvia"
 
-	resp, err := svc.UpsertDay(nil, 1, 7, time.Now(), calendar.CalendarDayRequest{Kind: "cancelled", CancelledReason: &reason})
+	resp, err := svc.UpdateAssignment(nil, 55, 7, calendar.CalendarDayRequest{Kind: "cancelled", CancelledReason: &reason})
 
 	require.NoError(t, err)
 	assert.Equal(t, "cancelled", resp.Kind)
 }
 
-func TestCalendarService_DeleteDay_NonOwnerForbidden(t *testing.T) {
+func TestCalendarService_ClearDay_NonOwnerForbidden(t *testing.T) {
 	groupDao := &mockGroupDao{findWithTeamOwnerByIDFn: func(ctx *gin.Context, id int64) (*daos.GroupWithTeamOwner, error) {
 		ownerID := int64(7)
 		return &daos.GroupWithTeamOwner{ID: id, TeamID: 1, OwnerID: &ownerID}, nil
@@ -283,7 +320,7 @@ func TestCalendarService_DeleteDay_NonOwnerForbidden(t *testing.T) {
 	}}
 	svc := NewCalendarService(&mockGroupCalendarDao{}, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 
-	err := svc.DeleteDay(nil, 1, 99, time.Now())
+	err := svc.ClearDay(nil, 1, 99, time.Now())
 
 	assert.ErrorIs(t, err, ErrCalendarForbidden)
 }
@@ -298,9 +335,9 @@ func TestCalendarService_Stamp_Success(t *testing.T) {
 	teamDao := daos.NewTeamDao(db)
 	groupUserDao := daos.NewGroupUserDao(db)
 	trainingPlanDao := daos.NewTrainingPlanDao(db)
-	planDayDao := daos.NewPlanDayDao(db)
-	calendarDao := daos.NewGroupCalendarDayDao(db)
-	svc := NewCalendarService(calendarDao, groupDao, teamDao, groupUserDao, nil, trainingPlanDao, planDayDao, nil, db)
+	planActivityDao := daos.NewPlanActivityDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
+	svc := NewCalendarService(calendarDao, groupDao, teamDao, groupUserDao, nil, trainingPlanDao, planActivityDao, nil, db)
 
 	owner := &dbs.User{Name: "Test", Surname: "Owner", Email: "calendar-stamp-owner@test.com", DNI: "50000100", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
 	require.NoError(t, db.Create(owner).Error)
@@ -317,8 +354,8 @@ func TestCalendarService_Stamp_Success(t *testing.T) {
 	plan := &dbs.TrainingPlan{OwnerID: owner.ID, Name: "Plan stamp"}
 	require.NoError(t, db.Create(plan).Error)
 	sessionID := session.ID
-	planDays := []dbs.PlanDay{
-		{PlanID: plan.ID, SequenceNo: 1, Kind: "rest"},
+	planDays := []dbs.PlanActivity{
+		{PlanID: plan.ID, SequenceNo: 1, Kind: "other", OtherName: strPtr("Descanso activo")},
 		{PlanID: plan.ID, SequenceNo: 2, Kind: "training", SessionID: &sessionID},
 	}
 	require.NoError(t, db.Create(&planDays).Error)
@@ -331,6 +368,61 @@ func TestCalendarService_Stamp_Success(t *testing.T) {
 	stampedDays, err := calendarDao.FindByGroupAndRange(nil, group.ID, time.Date(2099, 10, 1, 0, 0, 0, 0, time.UTC), time.Date(2099, 10, 2, 0, 0, 0, 0, time.UTC))
 	require.NoError(t, err)
 	assert.Len(t, stampedDays, 2, "las 2 filas del plan deben haber quedado commiteadas por la transacción")
+}
+
+// TestCalendarService_Stamp_EmptySlotProducesNoPhantomRow: la pregunta
+// central de la Tarea 9 (ver task-9-brief.md). Un plan de day_count:3 con
+// actividad SOLO en sequence_no 2 (1 y 3 quedan sin ninguna fila de
+// PlanActivity, el ex "rest") debe estampar EXACTAMENTE 1 fila de
+// calendario — nunca una fila fantasma de algún otro kind para los
+// sequence_no vacíos. Stamp.idx/targetDates/rows se construyen iterando
+// sobre `planDays` (las filas reales de PlanActivity, ver calendar_service.go
+// Stamp) — un slot sin fila nunca entra a esos arrays, así que no hay forma
+// de que produzca contenido.
+func TestCalendarService_Stamp_EmptySlotProducesNoPhantomRow(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	groupDao := daos.NewGroupDao(db)
+	teamDao := daos.NewTeamDao(db)
+	groupUserDao := daos.NewGroupUserDao(db)
+	trainingPlanDao := daos.NewTrainingPlanDao(db)
+	planActivityDao := daos.NewPlanActivityDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
+	svc := NewCalendarService(calendarDao, groupDao, teamDao, groupUserDao, nil, trainingPlanDao, planActivityDao, nil, db)
+
+	owner := &dbs.User{Name: "Test", Surname: "Owner", Email: "calendar-stamp-emptyslot@test.com", DNI: "50000103", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
+	require.NoError(t, db.Create(owner).Error)
+	team := &dbs.Team{Name: "Equipo stamp empty slot", MaxMembers: 10, OwnerID: owner.ID}
+	require.NoError(t, db.Create(team).Error)
+	group := &dbs.Group{Name: "Grupo stamp empty slot", TeamID: team.ID, IsMain: true}
+	require.NoError(t, db.Create(group).Error)
+
+	plan := &dbs.TrainingPlan{OwnerID: owner.ID, Name: "Plan con slot vacio", DayCount: 3}
+	require.NoError(t, db.Create(plan).Error)
+	// Solo sequence_no 2 tiene fila — 1 y 3 quedan sin ninguna actividad.
+	planDays := []dbs.PlanActivity{
+		{PlanID: plan.ID, SequenceNo: 2, Kind: "other", OtherName: strPtr("Elongación")},
+	}
+	require.NoError(t, db.Create(&planDays).Error)
+
+	resp, err := svc.Stamp(nil, group.ID, owner.ID, calendar.StampRequest{PlanID: plan.ID, StartDate: "2099-11-01"})
+
+	require.NoError(t, err)
+	require.Len(t, resp.Days, 1, "day_count:3 con una sola actividad estampa exactamente 1 fila, no 3")
+	assert.Equal(t, "2099-11-02", resp.Days[0].Date, "sequence_no 2 cae en start+1")
+
+	stampedDays, err := calendarDao.FindByGroupAndRange(nil, group.ID,
+		time.Date(2099, 11, 1, 0, 0, 0, 0, time.UTC), time.Date(2099, 11, 3, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	require.Len(t, stampedDays, 1, "ninguna fila fantasma para los sequence_no 1 y 3, vacíos")
+	assert.Equal(t, "2099-11-02", stampedDays[0].Date.Format("2006-01-02"))
+
+	day1, err := calendarDao.FindByGroupAndDate(nil, group.ID, time.Date(2099, 11, 1, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	assert.Nil(t, day1, "sequence_no 1 vacío no genera ninguna fila para start")
+
+	day3, err := calendarDao.FindByGroupAndDate(nil, group.ID, time.Date(2099, 11, 3, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	assert.Nil(t, day3, "sequence_no 3 vacío no genera ninguna fila para start+2")
 }
 
 func TestCalendarService_Stamp_PlanFromOtherOwnerForbidden(t *testing.T) {
@@ -360,7 +452,7 @@ func TestCalendarService_Bulk_Success(t *testing.T) {
 	groupDao := daos.NewGroupDao(db)
 	teamDao := daos.NewTeamDao(db)
 	groupUserDao := daos.NewGroupUserDao(db)
-	calendarDao := daos.NewGroupCalendarDayDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
 	svc := NewCalendarService(calendarDao, groupDao, teamDao, groupUserDao, nil, nil, nil, nil, db)
 
 	owner := &dbs.User{Name: "Test", Surname: "Owner", Email: "calendar-bulk-owner@test.com", DNI: "50000101", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
@@ -370,7 +462,7 @@ func TestCalendarService_Bulk_Success(t *testing.T) {
 	group := &dbs.Group{Name: "Grupo bulk", TeamID: team.ID, IsMain: true}
 	require.NoError(t, db.Create(group).Error)
 
-	resp, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{"2099-10-01", "2099-10-02"}, Kind: "rest"})
+	resp, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{"2099-10-01", "2099-10-02"}, Kind: "other", OtherName: strPtr("Descanso activo")})
 
 	require.NoError(t, err)
 	assert.Len(t, resp.Days, 2)
@@ -380,16 +472,23 @@ func TestCalendarService_Bulk_Success(t *testing.T) {
 	assert.Len(t, rows, 2, "las 2 fechas del bulk deben haber quedado commiteadas por la transacción")
 }
 
-// TestCalendarService_Bulk_FechasDuplicadasGanaLaUltima: la misma fecha dos
-// veces en Dates no puede romper el upsert batch ("ON CONFLICT DO UPDATE
-// command cannot affect row a second time"). Con kind training las dos
-// ocurrencias instancian contenido distinto y gana la ÚLTIMA escritura.
-func TestCalendarService_Bulk_FechasDuplicadasGanaLaUltima(t *testing.T) {
+// TestCalendarService_Bulk_FechasDuplicadasEscribenUna: la misma fecha dos
+// veces en Dates escribe UNA sola asignación NUEVA, última ocurrencia gana
+// para decidir el contenido — sin este dedupe, el write path aditivo (Tarea
+// 17, §8.3: InsertMany sin DeleteByDates) escribiría dos filas nuevas
+// silenciosamente para lo que el caller casi seguro quiso como una sola
+// (doble click, bug de un date-picker multi-select). Se prueba contra una
+// fecha que YA tenía una asignación preexistente: bulk es aditivo, así que
+// esa fila preexistente queda intacta — el resultado final es 2 filas (la
+// vieja + la nueva deduplicada), no 1. Antes del cambio a aditivo (comentario
+// histórico, ya resuelto) este mismo test esperaba que el bulk reemplazara la
+// fila vieja; esa es justo la semántica que la Tarea 17 descartó.
+func TestCalendarService_Bulk_FechasDuplicadasEscribenUna(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	groupDao := daos.NewGroupDao(db)
 	teamDao := daos.NewTeamDao(db)
 	groupUserDao := daos.NewGroupUserDao(db)
-	calendarDao := daos.NewGroupCalendarDayDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
 	svc := NewCalendarService(calendarDao, groupDao, teamDao, groupUserDao, nil, nil, nil, nil, db)
 
 	owner := &dbs.User{Name: "Test", Surname: "Owner", Email: "calendar-bulk-dup-owner@test.com", DNI: "50000102", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
@@ -398,28 +497,33 @@ func TestCalendarService_Bulk_FechasDuplicadasGanaLaUltima(t *testing.T) {
 	require.NoError(t, db.Create(team).Error)
 	group := &dbs.Group{Name: "Grupo bulk dup", TeamID: team.ID, IsMain: true}
 	require.NoError(t, db.Create(group).Error)
-	exercise := &dbs.Exercise{OwnerID: owner.ID, Name: "Ejercicio bulk dup", Kind: "running"}
-	require.NoError(t, db.Create(exercise).Error)
-	session := &dbs.Session{OwnerID: owner.ID, Name: "Sesión bulk dup"}
-	require.NoError(t, db.Create(session).Error)
-	require.NoError(t, db.Create(&dbs.SessionExercise{SessionID: session.ID, ExerciseID: exercise.ID, Role: "main"}).Error)
 
-	sessionID := session.ID
-	resp, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: []string{"2099-11-01", "2099-11-01"}, Kind: "training", SessionID: &sessionID})
+	dupDate := time.Date(2099, 11, 1, 0, 0, 0, 0, time.UTC)
+	preExisting := &dbs.GroupAssignment{GroupID: group.ID, Date: dupDate, Kind: "other", OtherName: strPtr("preexistente")}
+	require.NoError(t, insertAssignment(calendarDao, preExisting))
+
+	otherName := "Carrera duplicada"
+	resp, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{
+		Dates: []string{"2099-11-01", "2099-11-01"}, Kind: "other", OtherName: &otherName,
+	})
 
 	require.NoError(t, err)
-	require.Len(t, resp.Days, 2)
-	require.NotNil(t, resp.Days[0].SessionInstance)
-	require.NotNil(t, resp.Days[1].SessionInstance)
-	assert.NotEqual(t, resp.Days[0].SessionInstance.ID, resp.Days[1].SessionInstance.ID, "cada ocurrencia instanció su propia sesión")
-	assert.Equal(t, "training", resp.Days[0].Kind)
-	assert.Equal(t, "training", resp.Days[1].Kind)
+	require.Len(t, resp.Days, 1, "una sola fecha deduplicada en la respuesta, no dos")
+	assert.Equal(t, "other", resp.Days[0].Kind)
 
-	rows, err := calendarDao.FindByGroupAndRange(nil, group.ID, time.Date(2099, 11, 1, 0, 0, 0, 0, time.UTC), time.Date(2099, 11, 1, 0, 0, 0, 0, time.UTC))
+	rows, err := calendarDao.FindByGroupAndRange(nil, group.ID, dupDate, dupDate)
 	require.NoError(t, err)
-	require.Len(t, rows, 1, "una fila física por fecha, no un 500 del ON CONFLICT")
-	require.NotNil(t, rows[0].SessionInstanceID)
-	assert.Equal(t, resp.Days[1].SessionInstance.ID, *rows[0].SessionInstanceID, "la fila quedó con la instancia de la última escritura")
+	require.Len(t, rows, 2, "aditivo: la fila preexistente + la nueva deduplicada del bulk, ninguna reemplazada")
+	var newRow *dbs.GroupAssignment
+	for i := range rows {
+		if rows[i].ID != preExisting.ID {
+			newRow = &rows[i]
+		}
+	}
+	require.NotNil(t, newRow, "debe haber una fila distinta de la preexistente")
+	assert.Equal(t, "other", newRow.Kind)
+	require.NotNil(t, newRow.OtherName)
+	assert.Equal(t, otherName, *newRow.OtherName, "la última ocurrencia (contenido del bulk) define el contenido de la fila nueva")
 }
 
 func TestCalendarService_BulkClear_Success(t *testing.T) {
@@ -452,7 +556,7 @@ func TestCalendarService_Shift_NoCollision(t *testing.T) {
 	groupDao := daos.NewGroupDao(db)
 	teamDao := daos.NewTeamDao(db)
 	groupUserDao := daos.NewGroupUserDao(db)
-	calendarDao := daos.NewGroupCalendarDayDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
 	svc := NewCalendarService(calendarDao, groupDao, teamDao, groupUserDao, nil, nil, nil, nil, db)
 
 	owner := &dbs.User{Name: "Test", Surname: "Owner", Email: "calendar-shift-owner@test.com", DNI: "50000102", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
@@ -463,7 +567,7 @@ func TestCalendarService_Shift_NoCollision(t *testing.T) {
 	require.NoError(t, db.Create(group).Error)
 
 	fromDate, _ := time.Parse("2006-01-02", "2099-10-01")
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: fromDate, Kind: "rest"}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: fromDate, Kind: "rest"}))
 
 	resp, err := svc.Shift(nil, group.ID, owner.ID, calendar.ShiftRequest{FromDate: "2099-10-01", Days: 2})
 
@@ -491,12 +595,12 @@ func TestCalendarService_Stamp_ConflictWithoutForce(t *testing.T) {
 	planDao := &mockTrainingPlanDao{findByIDFn: func(ctx *gin.Context, id int64) (*dbs.TrainingPlan, error) {
 		return &dbs.TrainingPlan{ID: id, OwnerID: 7}, nil
 	}}
-	dayDao := &mockPlanDayDao{findByPlanFn: func(ctx *gin.Context, planID int64) ([]dbs.PlanDay, error) {
-		return []dbs.PlanDay{{SequenceNo: 1, Kind: "rest"}}, nil
+	dayDao := &mockPlanDayDao{findByPlanFn: func(ctx *gin.Context, planID int64) ([]dbs.PlanActivity, error) {
+		return []dbs.PlanActivity{{SequenceNo: 1, Kind: "other", OtherName: strPtr("Descanso activo")}}, nil
 	}}
 	occupiedDate, _ := time.Parse("2006-01-02", "2099-10-01")
-	calDao := &mockGroupCalendarDao{findByGroupAndRangeFn: func(ctx *gin.Context, groupID int64, from, to time.Time) ([]dbs.GroupCalendarDay, error) {
-		return []dbs.GroupCalendarDay{{GroupID: groupID, Date: occupiedDate, Kind: "rest"}}, nil
+	calDao := &mockGroupCalendarDao{findByGroupAndRangeFn: func(ctx *gin.Context, groupID int64, from, to time.Time) ([]dbs.GroupAssignment, error) {
+		return []dbs.GroupAssignment{{GroupID: groupID, Date: occupiedDate, Kind: "rest"}}, nil
 	}}
 	svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, planDao, dayDao, nil, nil)
 
@@ -515,13 +619,13 @@ func TestCalendarService_NextSession_BothBanners(t *testing.T) {
 	nextDate, _ := time.Parse("2006-01-02", "2099-10-10")
 	var capturedKinds []string
 	var capturedToday time.Time
-	calDao := &mockGroupCalendarDao{findNextForGroupsByKindFn: func(ctx *gin.Context, groupIDs []int64, kind string, today time.Time, nowHHMM string) (*dbs.GroupCalendarDay, error) {
+	calDao := &mockGroupCalendarDao{findNextForGroupsByKindFn: func(ctx *gin.Context, groupIDs []int64, kind string, today time.Time, nowHHMM string) (*dbs.GroupAssignment, error) {
 		capturedKinds = append(capturedKinds, kind)
 		capturedToday = today
 		if kind == "cancelled" {
-			return &dbs.GroupCalendarDay{GroupID: 1, Date: nextDate, Kind: "cancelled"}, nil
+			return &dbs.GroupAssignment{GroupID: 1, Date: nextDate, Kind: "cancelled"}, nil
 		}
-		return &dbs.GroupCalendarDay{GroupID: 1, Date: nextDate, Kind: "training"}, nil
+		return &dbs.GroupAssignment{GroupID: 1, Date: nextDate, Kind: "training"}, nil
 	}}
 	svc := NewCalendarService(calDao, groupDao, &mockTeamDao{}, groupUserDao, nil, nil, nil, nil, nil)
 
@@ -554,9 +658,9 @@ func TestCalendarService_NextSession_OnlyTraining(t *testing.T) {
 		return []dbs.Group{{ID: 1, Name: "Grupo 1"}}, nil
 	}}
 	nextDate, _ := time.Parse("2006-01-02", "2099-10-10")
-	calDao := &mockGroupCalendarDao{findNextForGroupsByKindFn: func(ctx *gin.Context, groupIDs []int64, kind string, today time.Time, nowHHMM string) (*dbs.GroupCalendarDay, error) {
+	calDao := &mockGroupCalendarDao{findNextForGroupsByKindFn: func(ctx *gin.Context, groupIDs []int64, kind string, today time.Time, nowHHMM string) (*dbs.GroupAssignment, error) {
 		if kind == "training" {
-			return &dbs.GroupCalendarDay{GroupID: 1, Date: nextDate, Kind: "training", SessionInstanceID: nil}, nil
+			return &dbs.GroupAssignment{GroupID: 1, Date: nextDate, Kind: "training", SessionInstanceID: nil}, nil
 		}
 		return nil, nil
 	}}
@@ -592,7 +696,7 @@ func TestCalendarService_NextSession_NoneReturnsBothNull(t *testing.T) {
 func TestCalendarService_NextSession_FindsTodaysSession(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	groupUserDao := daos.NewGroupUserDao(db)
-	calendarDao := daos.NewGroupCalendarDayDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
 	svc := NewCalendarService(calendarDao, daos.NewGroupDao(db), daos.NewTeamDao(db), groupUserDao, nil, nil, nil, nil, db)
 
 	owner := &dbs.User{Name: "Test", Surname: "Owner", Email: "calendar-nextsession-today@test.com", DNI: "50000103", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
@@ -606,7 +710,7 @@ func TestCalendarService_NextSession_FindsTodaysSession(t *testing.T) {
 
 	now := time.Now()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: today, Kind: "training"}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: today, Kind: "training"}))
 
 	resp, err := svc.NextSession(nil, owner.ID)
 
@@ -622,7 +726,7 @@ func TestCalendarService_NextSession_FindsTodaysSession(t *testing.T) {
 func TestCalendarService_NextSession_InactiveMembershipExcluded(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	groupUserDao := daos.NewGroupUserDao(db)
-	calendarDao := daos.NewGroupCalendarDayDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
 	svc := NewCalendarService(calendarDao, daos.NewGroupDao(db), daos.NewTeamDao(db), groupUserDao, nil, nil, nil, nil, db)
 
 	owner := &dbs.User{Name: "Test", Surname: "Owner", Email: "calendar-nextsession-expired@test.com", DNI: "50000104", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
@@ -636,7 +740,7 @@ func TestCalendarService_NextSession_InactiveMembershipExcluded(t *testing.T) {
 	require.NoError(t, db.Create(groupUser).Error)
 
 	future := time.Now().AddDate(0, 0, 5)
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: future, Kind: "training"}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: future, Kind: "training"}))
 
 	resp, err := svc.NextSession(nil, owner.ID)
 
@@ -652,7 +756,7 @@ func TestCalendarService_NextSession_InactiveMembershipExcluded(t *testing.T) {
 func TestCalendarService_NextSession_SoftDeletedMembershipExcluded(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	groupUserDao := daos.NewGroupUserDao(db)
-	calendarDao := daos.NewGroupCalendarDayDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
 	svc := NewCalendarService(calendarDao, daos.NewGroupDao(db), daos.NewTeamDao(db), groupUserDao, nil, nil, nil, nil, db)
 
 	owner := &dbs.User{Name: "Test", Surname: "Owner", Email: "calendar-nextsession-softdeleted@test.com", DNI: "50000106", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
@@ -666,7 +770,7 @@ func TestCalendarService_NextSession_SoftDeletedMembershipExcluded(t *testing.T)
 	require.NoError(t, db.Delete(groupUser).Error)
 
 	future := time.Now().AddDate(0, 0, 5)
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: future, Kind: "training"}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: future, Kind: "training"}))
 
 	resp, err := svc.NextSession(nil, owner.ID)
 
@@ -682,7 +786,7 @@ func TestCalendarService_NextSession_SoftDeletedMembershipExcluded(t *testing.T)
 func TestCalendarService_NextSession_TodayCounts(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	groupUserDao := daos.NewGroupUserDao(db)
-	calendarDao := daos.NewGroupCalendarDayDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
 	svc := NewCalendarService(calendarDao, daos.NewGroupDao(db), daos.NewTeamDao(db), groupUserDao, nil, nil, nil, nil, db)
 
 	owner := &dbs.User{Name: "Test", Surname: "Owner", Email: "calendar-nextsession-todaycounts@test.com", DNI: "50000105", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
@@ -704,7 +808,9 @@ func TestCalendarService_NextSession_TodayCounts(t *testing.T) {
 	// Caso 1: hoy presencial ya arrancado → no cuenta.
 	startedFrom := utcTimeHHMM("00:00")
 	startedTo := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 0, 0, time.UTC)
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: today, Kind: "training", IsPresencial: true, PresencialTimeFrom: startedFrom, PresencialTimeTo: &startedTo}))
+	seeded, err := calendarDao.InsertMany(nil, []*dbs.GroupAssignment{{GroupID: group.ID, Date: today, Kind: "training", IsPresencial: true, TimeFrom: startedFrom, TimeTo: &startedTo}})
+	require.NoError(t, err)
+	assignmentID := seeded[0].ID
 	resp, err := svc.NextSession(nil, owner.ID)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -713,7 +819,10 @@ func TestCalendarService_NextSession_TodayCounts(t *testing.T) {
 	// Caso 2: hoy presencial por arrancar → cuenta.
 	pendingFrom := utcTimeHHMM("23:59")
 	pendingTo := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 0, 0, time.UTC)
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: today, Kind: "training", IsPresencial: true, PresencialTimeFrom: pendingFrom, PresencialTimeTo: &pendingTo}))
+	// Se reescribe LA MISMA asignación (antes lo hacía el upsert por
+	// (group_id, date)): insertar otra dejaría el día con las dos y el caso
+	// dejaría de ser "hoy es presencial por arrancar".
+	require.NoError(t, calendarDao.UpdateByID(nil, &dbs.GroupAssignment{ID: assignmentID, GroupID: group.ID, Date: today, Kind: "training", IsPresencial: true, TimeFrom: pendingFrom, TimeTo: &pendingTo}))
 	resp, err = svc.NextSession(nil, owner.ID)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -723,7 +832,7 @@ func TestCalendarService_NextSession_TodayCounts(t *testing.T) {
 	assert.True(t, resp.NextTraining.IsPresencial)
 
 	// Caso 3: hoy asincrónico → cuenta.
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: today, Kind: "training"}))
+	require.NoError(t, calendarDao.UpdateByID(nil, &dbs.GroupAssignment{ID: assignmentID, GroupID: group.ID, Date: today, Kind: "training"}))
 	resp, err = svc.NextSession(nil, owner.ID)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -733,7 +842,7 @@ func TestCalendarService_NextSession_TodayCounts(t *testing.T) {
 }
 
 // utcTimeHHMM arma un *time.Time de HOY a la HH:MM dada, en UTC (convención
-// de persistencia de los horarios presenciales, ver dbs.GroupCalendarDay).
+// de persistencia de los horarios presenciales, ver dbs.GroupAssignment).
 func utcTimeHHMM(hhmm string) *time.Time {
 	hm, err := time.Parse("15:04", hhmm)
 	if err != nil {
@@ -750,7 +859,7 @@ func utcTimeHHMM(hhmm string) *time.Time {
 func TestCalendarService_NextPresencialSession_NearestAcrossTeams(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	groupUserDao := daos.NewGroupUserDao(db)
-	calendarDao := daos.NewGroupCalendarDayDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
 	svc := NewCalendarService(calendarDao, daos.NewGroupDao(db), daos.NewTeamDao(db), groupUserDao, nil, nil, nil, nil, db)
 
 	owner := &dbs.User{Name: "Test", Surname: "Owner", Email: "calendar-nextpresencial-multiteam@test.com", DNI: "50000107", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
@@ -765,10 +874,10 @@ func TestCalendarService_NextPresencialSession_NearestAcrossTeams(t *testing.T) 
 	require.NoError(t, db.Create(groupB).Error)
 
 	far := time.Now().AddDate(0, 0, 7)
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: groupA.ID, Date: far, Kind: "training", IsPresencial: true, PresencialTimeFrom: utcTimeHHMM("09:00"), PresencialTimeTo: utcTimeHHMM("10:00")}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: groupA.ID, Date: far, Kind: "training", IsPresencial: true, TimeFrom: utcTimeHHMM("09:00"), TimeTo: utcTimeHHMM("10:00")}))
 	near := time.Now().AddDate(0, 0, 2)
 	location := `{"lat":-31.4,"lng":-64.2,"label":"pista"}`
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: groupB.ID, Date: near, Kind: "training", IsPresencial: true, PresencialTimeFrom: utcTimeHHMM("08:00"), PresencialTimeTo: utcTimeHHMM("09:00"), PresencialLocation: &location}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: groupB.ID, Date: near, Kind: "training", IsPresencial: true, TimeFrom: utcTimeHHMM("08:00"), TimeTo: utcTimeHHMM("09:00"), Location: &location}))
 
 	resp, err := svc.NextPresencialSession(nil, owner.ID)
 
@@ -796,9 +905,9 @@ func TestCalendarService_NextPresencialSession_OnlyTrainingPresencial(t *testing
 	teamDao := &mockTeamDao{findByIDsFn: func(ctx *gin.Context, ids []int64) ([]dbs.Team, error) {
 		return []dbs.Team{{ID: 10, Name: "Equipo 10"}, {ID: 11, Name: "Equipo 11"}}, nil
 	}}
-	calDao := &mockGroupCalendarDao{findNextPresencialFn: func(ctx *gin.Context, groupIDs []int64, today time.Time, nowHHMM string) (*dbs.GroupCalendarDay, error) {
+	calDao := &mockGroupCalendarDao{findNextPresencialFn: func(ctx *gin.Context, groupIDs []int64, today time.Time, nowHHMM string) (*dbs.GroupAssignment, error) {
 		requestedGroupIDs = groupIDs
-		return &dbs.GroupCalendarDay{GroupID: 2, Date: today.AddDate(0, 0, 1), Kind: "training", IsPresencial: true}, nil
+		return &dbs.GroupAssignment{GroupID: 2, Date: today.AddDate(0, 0, 1), Kind: "training", IsPresencial: true}, nil
 	}}
 	svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 
@@ -831,7 +940,7 @@ func TestCalendarService_NextPresencialSession_NoGroupsReturnsNil(t *testing.T) 
 func TestCalendarService_NextPresencialSession_TodayCounts(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	groupUserDao := daos.NewGroupUserDao(db)
-	calendarDao := daos.NewGroupCalendarDayDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
 	svc := NewCalendarService(calendarDao, daos.NewGroupDao(db), daos.NewTeamDao(db), groupUserDao, nil, nil, nil, nil, db)
 
 	owner := &dbs.User{Name: "Test", Surname: "Owner", Email: "calendar-nextpresencial-todaycounts@test.com", DNI: "50000108", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
@@ -851,7 +960,7 @@ func TestCalendarService_NextPresencialSession_TodayCounts(t *testing.T) {
 	// Caso 1: hoy presencial ya arrancado → no cuenta.
 	startedFrom := utcTimeHHMM("00:00")
 	startedTo := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 0, 0, time.UTC)
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: today, Kind: "training", IsPresencial: true, PresencialTimeFrom: startedFrom, PresencialTimeTo: &startedTo}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: today, Kind: "training", IsPresencial: true, TimeFrom: startedFrom, TimeTo: &startedTo}))
 	resp, err := svc.NextPresencialSession(nil, owner.ID)
 	require.NoError(t, err)
 	assert.Nil(t, resp, "hoy presencial ya arrancado no cuenta")
@@ -859,7 +968,7 @@ func TestCalendarService_NextPresencialSession_TodayCounts(t *testing.T) {
 	// Caso 2: hoy presencial por arrancar → cuenta.
 	pendingFrom := utcTimeHHMM("23:59")
 	pendingTo := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 0, 0, time.UTC)
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: today, Kind: "training", IsPresencial: true, PresencialTimeFrom: pendingFrom, PresencialTimeTo: &pendingTo}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: today, Kind: "training", IsPresencial: true, TimeFrom: pendingFrom, TimeTo: &pendingTo}))
 	resp, err = svc.NextPresencialSession(nil, owner.ID)
 	require.NoError(t, err)
 	require.NotNil(t, resp, "hoy presencial por arrancar cuenta")
@@ -867,8 +976,8 @@ func TestCalendarService_NextPresencialSession_TodayCounts(t *testing.T) {
 
 	// Caso 3: el presencial futuro más cercano pierde contra el de hoy; un
 	// async y un cancelled en la misma fecha no desplazan al candidato válido.
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: future, Kind: "training"}))
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: today.AddDate(0, 0, 1), Kind: "cancelled", IsPresencial: true, PresencialTimeFrom: pendingFrom, PresencialTimeTo: &pendingTo}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: future, Kind: "training"}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: today.AddDate(0, 0, 1), Kind: "cancelled", IsPresencial: true, TimeFrom: pendingFrom, TimeTo: &pendingTo}))
 	resp, err = svc.NextPresencialSession(nil, owner.ID)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -893,9 +1002,9 @@ func TestCalendarService_MemberCalendar_MergesBothGroups(t *testing.T) {
 	to, _ := time.Parse("2006-01-02", "2099-10-31")
 	d1, _ := time.Parse("2006-01-02", "2099-10-05")
 	d2, _ := time.Parse("2006-01-02", "2099-10-06")
-	calDao := &mockGroupCalendarDao{findForGroupsInRangeFn: func(ctx *gin.Context, groupIDs []int64, from, to time.Time) ([]dbs.GroupCalendarDay, error) {
+	calDao := &mockGroupCalendarDao{findForGroupsInRangeFn: func(ctx *gin.Context, groupIDs []int64, from, to time.Time) ([]dbs.GroupAssignment, error) {
 		capturedGroupIDs = groupIDs
-		return []dbs.GroupCalendarDay{
+		return []dbs.GroupAssignment{
 			{GroupID: 1, Date: d1, Kind: "training"},
 			{GroupID: 2, Date: d2, Kind: "rest"},
 		}, nil
@@ -953,7 +1062,7 @@ func TestCalendarService_MemberCalendar_NoMembershipsReturnsEmptySlice(t *testin
 func TestCalendarService_MemberCalendar_TwoGroupsSameRange(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	groupUserDao := daos.NewGroupUserDao(db)
-	calendarDao := daos.NewGroupCalendarDayDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
 	svc := NewCalendarService(calendarDao, daos.NewGroupDao(db), daos.NewTeamDao(db), groupUserDao, nil, nil, nil, nil, db)
 
 	owner := &dbs.User{Name: "Test", Surname: "Owner", Email: "member-calendar-owner@test.com", DNI: "50000109", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
@@ -979,9 +1088,9 @@ func TestCalendarService_MemberCalendar_TwoGroupsSameRange(t *testing.T) {
 	inRange := time.Now().AddDate(0, 0, 3)
 	inRange2 := time.Now().AddDate(0, 0, 4)
 	outOfRange := time.Now().AddDate(0, 0, 40)
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: groupA.ID, Date: inRange, Kind: "training"}))
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: groupB.ID, Date: inRange2, Kind: "rest"}))
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: groupOther.ID, Date: inRange, Kind: "training"}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: groupA.ID, Date: inRange, Kind: "training"}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: groupB.ID, Date: inRange2, Kind: "rest"}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: groupOther.ID, Date: inRange, Kind: "training"}))
 
 	from := time.Now().AddDate(0, 0, 1)
 	to := time.Now().AddDate(0, 0, 10)
@@ -1006,7 +1115,7 @@ func TestCalendarService_MemberCalendar_TwoGroupsSameRange(t *testing.T) {
 func TestCalendarService_MemberCalendar_EmptyRangePostgres(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	groupUserDao := daos.NewGroupUserDao(db)
-	calendarDao := daos.NewGroupCalendarDayDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
 	svc := NewCalendarService(calendarDao, daos.NewGroupDao(db), daos.NewTeamDao(db), groupUserDao, nil, nil, nil, nil, db)
 
 	owner := &dbs.User{Name: "Test", Surname: "Owner", Email: "member-calendar-empty@test.com", DNI: "50000111", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
@@ -1016,7 +1125,7 @@ func TestCalendarService_MemberCalendar_EmptyRangePostgres(t *testing.T) {
 	group := &dbs.Group{Name: "Grupo member-cal empty", TeamID: team.ID, IsMain: true}
 	require.NoError(t, db.Create(group).Error)
 	require.NoError(t, db.Create(&dbs.GroupUser{GroupID: group.ID, UserID: owner.ID, DateStart: time.Now()}).Error)
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: time.Now().AddDate(0, 0, 60), Kind: "training"}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: time.Now().AddDate(0, 0, 60), Kind: "training"}))
 
 	resp, err := svc.MemberCalendar(nil, owner.ID, time.Now().AddDate(0, 0, 1), time.Now().AddDate(0, 0, 10))
 
@@ -1040,7 +1149,7 @@ func TestCalendarService_CalendarSummary_ListsGroups(t *testing.T) {
 	assert.Len(t, resp, 2)
 }
 
-func TestCalendarService_DeleteDay_OwnerSuccess(t *testing.T) {
+func TestCalendarService_ClearDay_OwnerSuccess(t *testing.T) {
 	groupDao := &mockGroupDao{findWithTeamOwnerByIDFn: func(ctx *gin.Context, id int64) (*daos.GroupWithTeamOwner, error) {
 		ownerID := int64(7)
 		return &daos.GroupWithTeamOwner{ID: id, TeamID: 1, OwnerID: &ownerID}, nil
@@ -1055,13 +1164,13 @@ func TestCalendarService_DeleteDay_OwnerSuccess(t *testing.T) {
 	}}
 	svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 
-	err := svc.DeleteDay(nil, 1, 7, time.Now())
+	err := svc.ClearDay(nil, 1, 7, time.Now())
 
 	require.NoError(t, err)
 	assert.True(t, deleted)
 }
 
-func TestCalendarService_DeleteDay_DaoErrorWrapped(t *testing.T) {
+func TestCalendarService_ClearDay_DaoErrorWrapped(t *testing.T) {
 	groupDao := &mockGroupDao{findWithTeamOwnerByIDFn: func(ctx *gin.Context, id int64) (*daos.GroupWithTeamOwner, error) {
 		ownerID := int64(7)
 		return &daos.GroupWithTeamOwner{ID: id, TeamID: 1, OwnerID: &ownerID}, nil
@@ -1074,13 +1183,13 @@ func TestCalendarService_DeleteDay_DaoErrorWrapped(t *testing.T) {
 	}}
 	svc := NewCalendarService(calDao, groupDao, teamDao, &mockGroupUserDao{}, nil, nil, nil, nil, nil)
 
-	err := svc.DeleteDay(nil, 1, 7, time.Now())
+	err := svc.ClearDay(nil, 1, 7, time.Now())
 
 	require.Error(t, err)
 	assert.NotErrorIs(t, err, ErrCalendarForbidden)
 }
 
-func TestCalendarService_UpsertDay_PresencialSuccessRoundTrip(t *testing.T) {
+func TestCalendarService_CreateAssignment_PresencialSuccessRoundTrip(t *testing.T) {
 	groupDao := &mockGroupDao{findWithTeamOwnerByIDFn: func(ctx *gin.Context, id int64) (*daos.GroupWithTeamOwner, error) {
 		ownerID := int64(7)
 		return &daos.GroupWithTeamOwner{ID: id, TeamID: 1, OwnerID: &ownerID}, nil
@@ -1093,24 +1202,24 @@ func TestCalendarService_UpsertDay_PresencialSuccessRoundTrip(t *testing.T) {
 	timeFrom := "18:30"
 	timeTo := "19:30"
 	req := calendar.CalendarDayRequest{
-		Kind: "rest", IsPresencial: &isPresencial, PresencialTimeFrom: &timeFrom, PresencialTimeTo: &timeTo,
-		PresencialLocation: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
+		Kind: "other", OtherName: strPtr("Descanso activo"), IsPresencial: &isPresencial, TimeFrom: &timeFrom, TimeTo: &timeTo,
+		Location: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
 	}
 
-	resp, err := svc.UpsertDay(nil, 1, 7, time.Now().AddDate(0, 0, 1), req)
+	resp, err := svc.CreateAssignment(nil, 1, 7, withDate(time.Now().AddDate(0, 0, 1), req))
 
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	assert.True(t, resp.IsPresencial)
-	require.NotNil(t, resp.PresencialTimeFrom)
-	assert.Equal(t, "18:30", *resp.PresencialTimeFrom)
-	require.NotNil(t, resp.PresencialTimeTo)
-	assert.Equal(t, "19:30", *resp.PresencialTimeTo)
-	require.NotNil(t, resp.PresencialLocation)
-	assert.Equal(t, -34.6, resp.PresencialLocation.Lat)
+	require.NotNil(t, resp.TimeFrom)
+	assert.Equal(t, "18:30", *resp.TimeFrom)
+	require.NotNil(t, resp.TimeTo)
+	assert.Equal(t, "19:30", *resp.TimeTo)
+	require.NotNil(t, resp.Location)
+	assert.Equal(t, -34.6, resp.Location.Lat)
 }
 
-func TestCalendarService_UpsertDay_PresencialInvalidTimeFormat(t *testing.T) {
+func TestCalendarService_CreateAssignment_PresencialInvalidTimeFormat(t *testing.T) {
 	groupDao := &mockGroupDao{findWithTeamOwnerByIDFn: func(ctx *gin.Context, id int64) (*daos.GroupWithTeamOwner, error) {
 		ownerID := int64(7)
 		return &daos.GroupWithTeamOwner{ID: id, TeamID: 1, OwnerID: &ownerID}, nil
@@ -1123,16 +1232,16 @@ func TestCalendarService_UpsertDay_PresencialInvalidTimeFormat(t *testing.T) {
 	timeFrom := "not-a-time"
 	timeTo := "19:30"
 	req := calendar.CalendarDayRequest{
-		Kind: "rest", IsPresencial: &isPresencial, PresencialTimeFrom: &timeFrom, PresencialTimeTo: &timeTo,
-		PresencialLocation: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
+		Kind: "other", OtherName: strPtr("Descanso activo"), IsPresencial: &isPresencial, TimeFrom: &timeFrom, TimeTo: &timeTo,
+		Location: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
 	}
 
-	_, err := svc.UpsertDay(nil, 1, 7, time.Now(), req)
+	_, err := svc.CreateAssignment(nil, 1, 7, withDate(time.Now(), req))
 
 	require.Error(t, err)
 }
 
-func TestCalendarService_UpsertDay_PresencialTimeToBeforeFrom(t *testing.T) {
+func TestCalendarService_CreateAssignment_PresencialTimeToBeforeFrom(t *testing.T) {
 	groupDao := &mockGroupDao{findWithTeamOwnerByIDFn: func(ctx *gin.Context, id int64) (*daos.GroupWithTeamOwner, error) {
 		ownerID := int64(7)
 		return &daos.GroupWithTeamOwner{ID: id, TeamID: 1, OwnerID: &ownerID}, nil
@@ -1145,11 +1254,11 @@ func TestCalendarService_UpsertDay_PresencialTimeToBeforeFrom(t *testing.T) {
 	timeFrom := "19:30"
 	timeTo := "18:30"
 	req := calendar.CalendarDayRequest{
-		Kind: "rest", IsPresencial: &isPresencial, PresencialTimeFrom: &timeFrom, PresencialTimeTo: &timeTo,
-		PresencialLocation: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
+		Kind: "other", OtherName: strPtr("Descanso activo"), IsPresencial: &isPresencial, TimeFrom: &timeFrom, TimeTo: &timeTo,
+		Location: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
 	}
 
-	_, err := svc.UpsertDay(nil, 1, 7, time.Now(), req)
+	_, err := svc.CreateAssignment(nil, 1, 7, withDate(time.Now(), req))
 
 	assert.ErrorIs(t, err, ErrCalendarInvalidTimeRange)
 }
@@ -1204,7 +1313,7 @@ func TestCalendarService_Task6_SessionInstanceDetail_SingleFindByID(t *testing.T
 
 	queries := make([]string, 0, 8)
 	sess := recordingDB(t, db, &queries)
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(sess), daos.NewGroupDao(sess), daos.NewTeamDao(sess), daos.NewGroupUserDao(sess), nil, nil, nil, nil, sess)
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(sess), daos.NewGroupDao(sess), daos.NewTeamDao(sess), daos.NewGroupUserDao(sess), nil, nil, nil, nil, sess)
 
 	resp, err := svc.SessionInstanceDetail(nil, f.instDay.ID, f.athlete.ID)
 	require.NoError(t, err)
@@ -1223,7 +1332,7 @@ func TestCalendarService_Task6_SessionInstanceDetail_SingleFindByID(t *testing.T
 
 // Task 6.2: UpsertDay instancia en batch; el número de round trips no crece
 // con la cantidad de ejercicios de la sesión de catálogo.
-func TestCalendarService_Task6_UpsertDay_BatchQueriesConstantes(t *testing.T) {
+func TestCalendarService_Task6_CreateAssignment_BatchQueriesConstantes(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "t6up")
 	exercise := &dbs.Exercise{OwnerID: owner.ID, Name: "t6 ex", Kind: "running"}
@@ -1242,12 +1351,12 @@ func TestCalendarService_Task6_UpsertDay_BatchQueriesConstantes(t *testing.T) {
 	counter := 0
 	counting := txCountingDB(t, db, &counter)
 	svc := NewCalendarService(
-		daos.NewGroupCalendarDayDao(counting), daos.NewGroupDao(counting), daos.NewTeamDao(counting),
+		daos.NewGroupAssignmentDao(counting), daos.NewGroupDao(counting), daos.NewTeamDao(counting),
 		daos.NewGroupUserDao(counting), nil, nil, nil, nil, counting,
 	)
 
 	dateSmall := time.Now().AddDate(0, 0, 60)
-	resp, err := svc.UpsertDay(nil, group.ID, owner.ID, dateSmall, calendar.CalendarDayRequest{Kind: "training", SessionID: &small.ID})
+	resp, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(dateSmall, calendar.CalendarDayRequest{Kind: "training", SessionID: &small.ID}))
 	require.NoError(t, err)
 	require.NotNil(t, resp.SessionInstance)
 	require.Len(t, resp.SessionInstance.Exercises, 1)
@@ -1255,7 +1364,7 @@ func TestCalendarService_Task6_UpsertDay_BatchQueriesConstantes(t *testing.T) {
 
 	counter = 0
 	dateBig := time.Now().AddDate(0, 0, 61)
-	resp, err = svc.UpsertDay(nil, group.ID, owner.ID, dateBig, calendar.CalendarDayRequest{Kind: "training", SessionID: &big.ID})
+	resp, err = svc.CreateAssignment(nil, group.ID, owner.ID, withDate(dateBig, calendar.CalendarDayRequest{Kind: "training", SessionID: &big.ID}))
 	require.NoError(t, err)
 	require.NotNil(t, resp.SessionInstance)
 	require.Len(t, resp.SessionInstance.Exercises, 3)
@@ -1266,7 +1375,7 @@ func TestCalendarService_Task6_UpsertDay_BatchQueriesConstantes(t *testing.T) {
 
 // Task 6.2 + D10: reasignar un día borra la instancia superada, salvo que un
 // feedback activo la proteja (integración real de UpsertDay con el batch).
-func TestCalendarService_Task6_UpsertDay_PreservesSupersededWithFeedback(t *testing.T) {
+func TestCalendarService_Task6_CreateAssignment_PreservesSupersededWithFeedback(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "t6d10")
 	protected := createSupersededInstance(t, db, "t6 protegida", "ex protegido")
@@ -1275,12 +1384,12 @@ func TestCalendarService_Task6_UpsertDay_PreservesSupersededWithFeedback(t *test
 
 	date := time.Now().AddDate(0, 0, 70)
 	oldID := protected.instance.ID
-	require.NoError(t, daos.NewGroupCalendarDayDao(db).Upsert(nil, &dbs.GroupCalendarDay{
+	require.NoError(t, insertAssignment(daos.NewGroupAssignmentDao(db), &dbs.GroupAssignment{
 		GroupID: group.ID, Date: date, Kind: "training", SessionInstanceID: &oldID,
 	}))
 
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
-	resp, err := svc.UpsertDay(nil, group.ID, owner.ID, date, calendar.CalendarDayRequest{Kind: "training", SessionID: &session.ID})
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
+	resp, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(date, calendar.CalendarDayRequest{Kind: "training", SessionID: &session.ID}))
 	require.NoError(t, err)
 	require.NotNil(t, resp.SessionInstance)
 	assert.NotEqual(t, oldID, resp.SessionInstance.ID, "el día apunta a la instancia nueva")
@@ -1294,17 +1403,17 @@ func TestCalendarService_Task6_UpsertDay_PreservesSupersededWithFeedback(t *test
 func TestCalendarService_Task6_Shift_BatchQueriesConstantes(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "t6shift")
-	setupDao := daos.NewGroupCalendarDayDao(db)
+	setupDao := daos.NewGroupAssignmentDao(db)
 
 	base := time.Now().AddDate(0, 0, 80)
 	for i := 0; i < 2; i++ {
-		require.NoError(t, setupDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: base.AddDate(0, 0, i), Kind: "rest"}))
+		require.NoError(t, insertAssignment(setupDao, &dbs.GroupAssignment{GroupID: group.ID, Date: base.AddDate(0, 0, i), Kind: "rest"}))
 	}
 
 	counter := 0
 	counting := txCountingDB(t, db, &counter)
 	svc := NewCalendarService(
-		daos.NewGroupCalendarDayDao(counting), daos.NewGroupDao(counting), daos.NewTeamDao(counting),
+		daos.NewGroupAssignmentDao(counting), daos.NewGroupDao(counting), daos.NewTeamDao(counting),
 		daos.NewGroupUserDao(counting), nil, nil, nil, nil, counting,
 	)
 
@@ -1315,7 +1424,7 @@ func TestCalendarService_Task6_Shift_BatchQueriesConstantes(t *testing.T) {
 
 	secondBase := base.AddDate(0, 0, 10)
 	for i := 0; i < 5; i++ {
-		require.NoError(t, setupDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: secondBase.AddDate(0, 0, i), Kind: "rest"}))
+		require.NoError(t, insertAssignment(setupDao, &dbs.GroupAssignment{GroupID: group.ID, Date: secondBase.AddDate(0, 0, i), Kind: "rest"}))
 	}
 	counter = 0
 	resp, err = svc.Shift(nil, group.ID, owner.ID, calendar.ShiftRequest{FromDate: secondBase.Format("2006-01-02"), Days: 1})

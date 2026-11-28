@@ -1,11 +1,16 @@
 package constants
 
-// GroupCalendarDayKind extiende PlanDayKind con un 4to valor, cancelled,
+// GroupCalendarDayKind extiende PlanActivityKind con un 3er valor, cancelled,
 // que no tiene sentido en un template (solo existe en el calendario real).
+//
+// Sin "rest" (design.md §7.3, asignaciones-multiples-por-dia): un día de
+// descanso ya no tiene ninguna representación server-side — ni fila
+// centinela, ni booleano, ni marcador. Un día sin asignaciones ES el
+// descanso; "Descanso" es una etiqueta que pone el frontend del plan cuando
+// un slot no tiene actividades, no un kind que viaje a la base.
 type GroupCalendarDayKind string
 
 const (
-	GroupCalendarDayKindRest      GroupCalendarDayKind = "rest"
 	GroupCalendarDayKindOther     GroupCalendarDayKind = "other"
 	GroupCalendarDayKindTraining  GroupCalendarDayKind = "training"
 	GroupCalendarDayKindCancelled GroupCalendarDayKind = "cancelled"
@@ -13,7 +18,6 @@ const (
 
 func GetValidGroupCalendarDayKinds() []string {
 	return []string{
-		string(GroupCalendarDayKindRest),
 		string(GroupCalendarDayKindOther),
 		string(GroupCalendarDayKindTraining),
 		string(GroupCalendarDayKindCancelled),

@@ -13,9 +13,12 @@ type AggregateCalendarDayResponse struct {
 	TeamID    int64  `json:"team_id"`
 	TeamName  string `json:"team_name"`
 
-	// PresencialCollision solo se completa en administered-calendar: días
-	// presenciales que se superponen con otro día presencial de otro grupo
-	// administrado (member-calendar nunca lo trae). nil = sin colisión,
-	// omitido en el JSON.
+	// PresencialCollision se completa tanto en administered-calendar como en
+	// member-calendar (Task 16, asignaciones-multiples-por-dia, spec §9.3):
+	// días presenciales que se superponen con otro día presencial de otro
+	// grupo. En administered-calendar los grupos comparten dueño; en
+	// member-calendar pueden pertenecer a equipos de dueños distintos — ahí
+	// es, además, un aviso de LECTURA, nunca un bloqueo de escritura. nil =
+	// sin colisión, omitido en el JSON.
 	PresencialCollision *PresencialCollision `json:"presencial_collision,omitempty"`
 }

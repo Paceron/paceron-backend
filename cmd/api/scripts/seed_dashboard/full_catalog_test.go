@@ -81,7 +81,7 @@ func TestFullSeederStampFullPlan_RejectsCalendarContentOutsideItsPlan(t *testing
 	require.NoError(t, s.seedIdentity())
 	require.NoError(t, s.seedTeams())
 	require.NoError(t, s.seedFullCatalog())
-	occupied := dbs.GroupCalendarDay{
+	occupied := dbs.GroupAssignment{
 		GroupID: s.ids.groups["group_a_main"], Date: fullCalendarDate(s.now.AddDate(0, 0, -21)), Kind: "rest",
 	}
 	require.NoError(t, db.Create(&occupied).Error)

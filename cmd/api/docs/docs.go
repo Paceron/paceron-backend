@@ -12,7 +12,7 @@ const docTemplate = `{
         "termsOfService": "http://swagger.io/terms/",
         "contact": {
             "name": "API Support",
-            "email": "dev@example.com"
+            "email": "dev@paceron.com"
         },
         "license": {
             "name": "MIT",
@@ -37,13 +37,13 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_gamification.AchievementCatalogResponse"
+                            "$ref": "#/definitions/gamification.AchievementCatalogResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -103,31 +103,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_comparison.ComparisonListResponse"
+                            "$ref": "#/definitions/comparison.ComparisonListResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -162,37 +162,37 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_comparison.SessionComparisonResponse"
+                            "$ref": "#/definitions/comparison.SessionComparisonResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -225,7 +225,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_attendance.BulkSaveRequest"
+                            "$ref": "#/definitions/attendance.BulkSaveRequest"
                         }
                     }
                 ],
@@ -233,43 +233,43 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_attendance.BulkSaveResult"
+                            "$ref": "#/definitions/attendance.BulkSaveResult"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -308,25 +308,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_attendance.QRResponse"
+                            "$ref": "#/definitions/attendance.QRResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -370,37 +370,37 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_attendance.SearchResponse"
+                            "$ref": "#/definitions/attendance.SearchResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -446,43 +446,43 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_attendance.SessionAttendanceResponse"
+                            "$ref": "#/definitions/attendance.SessionAttendanceResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "422": {
                         "description": "Unprocessable Entity",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -521,31 +521,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_attendance.RegisterResponse"
+                            "$ref": "#/definitions/attendance.RegisterResponse"
                         }
                     },
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_attendance.RegisterResponse"
+                            "$ref": "#/definitions/attendance.RegisterResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -591,31 +591,31 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -641,7 +641,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_auth.ForgotPasswordRequest"
+                            "$ref": "#/definitions/auth.ForgotPasswordRequest"
                         }
                     }
                 ],
@@ -649,13 +649,13 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_auth.ForgotPasswordResponse"
+                            "$ref": "#/definitions/auth.ForgotPasswordResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -681,7 +681,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_auth.LoginRequest"
+                            "$ref": "#/definitions/auth.LoginRequest"
                         }
                     }
                 ],
@@ -689,25 +689,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_auth.LoginResponse"
+                            "$ref": "#/definitions/auth.LoginResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -733,7 +733,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_auth.LogoutRequest"
+                            "$ref": "#/definitions/auth.LogoutRequest"
                         }
                     }
                 ],
@@ -741,19 +741,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_auth.LogoutResponse"
+                            "$ref": "#/definitions/auth.LogoutResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -782,25 +782,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_services.PermissionsQueryResponse"
+                            "$ref": "#/definitions/services.PermissionsQueryResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -826,7 +826,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_auth.RefreshRequest"
+                            "$ref": "#/definitions/auth.RefreshRequest"
                         }
                     }
                 ],
@@ -834,25 +834,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_auth.RefreshResponse"
+                            "$ref": "#/definitions/auth.RefreshResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -878,7 +878,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_auth.RegisterRequest"
+                            "$ref": "#/definitions/auth.RegisterRequest"
                         }
                     }
                 ],
@@ -886,25 +886,25 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_auth.UserResponse"
+                            "$ref": "#/definitions/auth.UserResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -930,7 +930,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_auth.ResetPasswordRequest"
+                            "$ref": "#/definitions/auth.ResetPasswordRequest"
                         }
                     }
                 ],
@@ -938,19 +938,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_auth.ResetPasswordResponse"
+                            "$ref": "#/definitions/auth.ResetPasswordResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -987,25 +987,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_auth.UserResponse"
+                            "$ref": "#/definitions/auth.UserResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -1034,25 +1034,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_competition.CompetitionDetailResponse"
+                            "$ref": "#/definitions/competition.CompetitionDetailResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -1081,31 +1081,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_competition.CompetitionDetailResponse"
+                            "$ref": "#/definitions/competition.CompetitionDetailResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -1140,31 +1140,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_competition.CompetitionAttemptsResponse"
+                            "$ref": "#/definitions/competition.CompetitionAttemptsResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -1191,31 +1191,31 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_runnersession.MutationResponse"
+                            "$ref": "#/definitions/runnersession.MutationResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -1244,31 +1244,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_competition.CompetitionCancelResponse"
+                            "$ref": "#/definitions/competition.CompetitionCancelResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -1297,31 +1297,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_competition.CompetitionDetailResponse"
+                            "$ref": "#/definitions/competition.CompetitionDetailResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -1353,7 +1353,7 @@ const docTemplate = `{
                         "name": "body",
                         "in": "body",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_competition.RejectRequest"
+                            "$ref": "#/definitions/competition.RejectRequest"
                         }
                     }
                 ],
@@ -1361,31 +1361,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_competition.CompetitionDetailResponse"
+                            "$ref": "#/definitions/competition.CompetitionDetailResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -1411,7 +1411,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.ComparisonsRequest"
+                            "$ref": "#/definitions/dashboard.ComparisonsRequest"
                         }
                     }
                 ],
@@ -1419,31 +1419,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.ComparisonsResponse"
+                            "$ref": "#/definitions/dashboard.ComparisonsResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -1469,7 +1469,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.PeriodsRequest"
+                            "$ref": "#/definitions/dashboard.PeriodsRequest"
                         }
                     }
                 ],
@@ -1477,31 +1477,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.PeriodsResponse"
+                            "$ref": "#/definitions/dashboard.PeriodsResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -1527,7 +1527,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.SessionComparisonRequest"
+                            "$ref": "#/definitions/dashboard.SessionComparisonRequest"
                         }
                     }
                 ],
@@ -1535,37 +1535,37 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.SessionComparisonResponse"
+                            "$ref": "#/definitions/dashboard.SessionComparisonResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -1676,31 +1676,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.SeriesResponse"
+                            "$ref": "#/definitions/dashboard.SeriesResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -1730,25 +1730,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.FiltersResponse"
+                            "$ref": "#/definitions/dashboard.FiltersResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -1902,31 +1902,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.LeaderboardResponse"
+                            "$ref": "#/definitions/dashboard.LeaderboardResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -2046,31 +2046,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.SummaryResponse"
+                            "$ref": "#/definitions/dashboard.SummaryResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -2202,31 +2202,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.TimeseriesResponse"
+                            "$ref": "#/definitions/dashboard.TimeseriesResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -2277,25 +2277,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.RunnerKpisResponse"
+                            "$ref": "#/definitions/dashboard.RunnerKpisResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -2334,25 +2334,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.TrainerHomeKpisResponse"
+                            "$ref": "#/definitions/dashboard.TrainerHomeKpisResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -2382,7 +2382,7 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_exercise.ExerciseResponse"
+                                "$ref": "#/definitions/exercise.ExerciseResponse"
                             }
                         }
                     },
@@ -2412,7 +2412,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_exercise.ExerciseRequest"
+                            "$ref": "#/definitions/exercise.ExerciseRequest"
                         }
                     }
                 ],
@@ -2420,7 +2420,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_exercise.ExerciseResponse"
+                            "$ref": "#/definitions/exercise.ExerciseResponse"
                         }
                     },
                     "400": {
@@ -2454,7 +2454,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_exercise.ExerciseResponse"
+                            "$ref": "#/definitions/exercise.ExerciseResponse"
                         }
                     },
                     "400": {
@@ -2493,7 +2493,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_exercise.ExerciseRequest"
+                            "$ref": "#/definitions/exercise.ExerciseRequest"
                         }
                     }
                 ],
@@ -2501,7 +2501,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_exercise.ExerciseResponse"
+                            "$ref": "#/definitions/exercise.ExerciseResponse"
                         }
                     },
                     "400": {
@@ -2564,7 +2564,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_exercise.ExerciseResponse"
+                            "$ref": "#/definitions/exercise.ExerciseResponse"
                         }
                     },
                     "403": {
@@ -2600,32 +2600,32 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_group.GroupResponse"
+                                "$ref": "#/definitions/group.GroupResponse"
                             }
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -2649,7 +2649,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_group.CreateGroupRequest"
+                            "$ref": "#/definitions/group.CreateGroupRequest"
                         }
                     }
                 ],
@@ -2657,31 +2657,31 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_group.GroupResponse"
+                            "$ref": "#/definitions/group.GroupResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -2720,37 +2720,37 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_attendance.SessionAttendanceListResponse"
+                            "$ref": "#/definitions/attendance.SessionAttendanceListResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -2779,25 +2779,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_group.GroupResponse"
+                            "$ref": "#/definitions/group.GroupResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -2828,7 +2828,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_group.UpdateGroupRequest"
+                            "$ref": "#/definitions/group.UpdateGroupRequest"
                         }
                     }
                 ],
@@ -2836,31 +2836,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_group.GroupResponse"
+                            "$ref": "#/definitions/group.GroupResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -2887,31 +2887,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_group.DeleteGroupResponse"
+                            "$ref": "#/definitions/group.DeleteGroupResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -2955,7 +2955,7 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.CalendarDayResponse"
+                                "$ref": "#/definitions/calendar.CalendarDayResponse"
                             }
                         }
                     },
@@ -2964,6 +2964,166 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden"
+                    }
+                }
+            },
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "calendar"
+                ],
+                "summary": "Crear una asignación en el calendario del grupo",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Group ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Datos de la asignación. date es obligatorio. En kind=training, session_id es opcional: si se omite y el día ya tiene instancia, se conserva sin reinstanciar",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/calendar.CalendarDayRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Incluye same_team_warnings (opcional) si queda presencial y se superpone con grupos del mismo equipo",
+                        "schema": {
+                            "$ref": "#/definitions/calendar.CalendarDayResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "409": {
+                        "description": "Colisión presencial con un grupo de otro equipo (sin forma de forzar)",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.presencialCollisionResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "Día cerrado, o kind=training sin session_id y sin instancia previa que conservar",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/groups/{id}/calendar/assignments/{assignmentId}": {
+            "put": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "calendar"
+                ],
+                "summary": "Editar una asignación del calendario por id",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Group ID (solo para consistencia de la URL anidada; no se valida contra el group_id real de la asignación, ver UpdateAssignment)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Assignment ID",
+                        "name": "assignmentId",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Datos de la asignación. date se ignora: el PUT no mueve una asignación de fecha, para eso se borra y se crea de nuevo",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/calendar.CalendarDayRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Incluye same_team_warnings (opcional) si queda presencial y se superpone con grupos del mismo equipo",
+                        "schema": {
+                            "$ref": "#/definitions/calendar.CalendarDayResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
+                    },
+                    "409": {
+                        "description": "Colisión presencial con un grupo de otro equipo (sin forma de forzar)",
+                        "schema": {
+                            "$ref": "#/definitions/controllers.presencialCollisionResponse"
+                        }
+                    },
+                    "422": {
+                        "description": "Día cerrado, o kind=training sin session_id y sin instancia previa que conservar",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "calendar"
+                ],
+                "summary": "Eliminar una asignación del calendario por id",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Group ID (solo para consistencia de la URL anidada; no se valida contra el group_id real de la asignación, ver DeleteAssignment)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Assignment ID",
+                        "name": "assignmentId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "Bad Request"
+                    },
+                    "403": {
+                        "description": "Forbidden"
+                    },
+                    "404": {
+                        "description": "Not Found"
                     }
                 }
             }
@@ -2994,7 +3154,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.BulkRequest"
+                            "$ref": "#/definitions/calendar.BulkRequest"
                         }
                     }
                 ],
@@ -3002,7 +3162,7 @@ const docTemplate = `{
                     "200": {
                         "description": "Días aplicados (days) + same_team_warnings opcional por superposición same-team",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.CalendarMutationResponse"
+                            "$ref": "#/definitions/calendar.CalendarMutationResponse"
                         }
                     },
                     "400": {
@@ -3014,7 +3174,7 @@ const docTemplate = `{
                     "409": {
                         "description": "Colisión presencial con otro equipo en alguna fecha: se rechaza el lote completo (all-or-nothing)",
                         "schema": {
-                            "$ref": "#/definitions/cmd_api_controllers.presencialCollisionResponse"
+                            "$ref": "#/definitions/controllers.presencialCollisionResponse"
                         }
                     },
                     "422": {
@@ -3049,7 +3209,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.BulkClearRequest"
+                            "$ref": "#/definitions/calendar.BulkClearRequest"
                         }
                     }
                 ],
@@ -3095,7 +3255,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.ShiftRequest"
+                            "$ref": "#/definitions/calendar.ShiftRequest"
                         }
                     }
                 ],
@@ -3103,7 +3263,7 @@ const docTemplate = `{
                     "200": {
                         "description": "Días corridos (days) + same_team_warnings opcional por superposición same-team en las fechas nuevas",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.CalendarMutationResponse"
+                            "$ref": "#/definitions/calendar.CalendarMutationResponse"
                         }
                     },
                     "400": {
@@ -3115,7 +3275,7 @@ const docTemplate = `{
                     "409": {
                         "description": "Fecha destino ocupada, o colisión presencial con otro equipo en las fechas nuevas (rollback completo)",
                         "schema": {
-                            "$ref": "#/definitions/cmd_api_controllers.presencialCollisionResponse"
+                            "$ref": "#/definitions/controllers.presencialCollisionResponse"
                         }
                     },
                     "422": {
@@ -3150,7 +3310,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.StampRequest"
+                            "$ref": "#/definitions/calendar.StampRequest"
                         }
                     }
                 ],
@@ -3158,7 +3318,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Días estampados (days) + same_team_warnings opcional por superposición same-team",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.CalendarMutationResponse"
+                            "$ref": "#/definitions/calendar.CalendarMutationResponse"
                         }
                     },
                     "400": {
@@ -3173,7 +3333,7 @@ const docTemplate = `{
                     "409": {
                         "description": "Fechas ocupadas sin force, o colisión presencial con otro equipo (force no la bypassa)",
                         "schema": {
-                            "$ref": "#/definitions/cmd_api_controllers.presencialCollisionResponse"
+                            "$ref": "#/definitions/controllers.presencialCollisionResponse"
                         }
                     },
                     "422": {
@@ -3186,74 +3346,11 @@ const docTemplate = `{
             }
         },
         "/api/v1/groups/{id}/calendar/{date}": {
-            "put": {
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "calendar"
-                ],
-                "summary": "Crear o actualizar un día en el calendario",
-                "parameters": [
-                    {
-                        "type": "integer",
-                        "description": "Group ID",
-                        "name": "id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "string",
-                        "description": "Fecha (YYYY-MM-DD)",
-                        "name": "date",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "description": "Datos del día. En kind=training, session_id es opcional: si se omite y el día ya tiene instancia, se conserva sin reinstanciar",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.CalendarDayRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Incluye same_team_warnings (opcional) si queda presencial y se superpone con grupos del mismo equipo",
-                        "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.CalendarDayResponse"
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request"
-                    },
-                    "403": {
-                        "description": "Forbidden"
-                    },
-                    "409": {
-                        "description": "Colisión presencial con un grupo de otro equipo (sin forma de forzar)",
-                        "schema": {
-                            "$ref": "#/definitions/cmd_api_controllers.presencialCollisionResponse"
-                        }
-                    },
-                    "422": {
-                        "description": "Día cerrado, o kind=training sin session_id y sin instancia previa que conservar",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                }
-            },
             "delete": {
                 "tags": [
                     "calendar"
                 ],
-                "summary": "Eliminar un día del calendario",
+                "summary": "Vaciar un día del calendario (borra todas sus asignaciones)",
                 "parameters": [
                     {
                         "type": "integer",
@@ -3311,32 +3408,32 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_groupuser.GroupUserResponse"
+                                "$ref": "#/definitions/groupuser.GroupUserResponse"
                             }
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -3372,31 +3469,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_groupuser.RemoveGroupUserResponse"
+                            "$ref": "#/definitions/groupuser.RemoveGroupUserResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -3418,14 +3515,14 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_invitation.InvitationResponse"
+                                "$ref": "#/definitions/invitation.InvitationResponse"
                             }
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -3454,31 +3551,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_invitation.InvitationResponse"
+                            "$ref": "#/definitions/invitation.InvitationResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -3507,37 +3604,37 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_invitation.RespondInvitationResponse"
+                            "$ref": "#/definitions/invitation.RespondInvitationResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -3566,37 +3663,37 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_invitation.RespondInvitationResponse"
+                            "$ref": "#/definitions/invitation.RespondInvitationResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -3617,7 +3714,7 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_joinrequest.JoinRequestResponse"
+                                "$ref": "#/definitions/joinrequest.JoinRequestResponse"
                             }
                         }
                     }
@@ -3637,7 +3734,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_joinrequest.PendingCountResponse"
+                            "$ref": "#/definitions/joinrequest.PendingCountResponse"
                         }
                     }
                 }
@@ -3665,19 +3762,19 @@ const docTemplate = `{
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -3708,19 +3805,19 @@ const docTemplate = `{
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -3751,19 +3848,19 @@ const docTemplate = `{
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -3799,19 +3896,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_mpconnect.AuthURLResponse"
+                            "$ref": "#/definitions/mpconnect.AuthURLResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -3850,7 +3947,7 @@ const docTemplate = `{
                     "200": {
                         "description": "Solo si no hay URLs de retorno configuradas",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_mpconnect.CallbackResponse"
+                            "$ref": "#/definitions/mpconnect.CallbackResponse"
                         }
                     },
                     "302": {
@@ -3885,19 +3982,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_mpconnect.StatusResponse"
+                            "$ref": "#/definitions/mpconnect.StatusResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -3923,7 +4020,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_mpconnect.DeauthWebhookRequest"
+                            "$ref": "#/definitions/mpconnect.DeauthWebhookRequest"
                         }
                     }
                 ],
@@ -3940,19 +4037,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -3978,7 +4075,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.ProcessPaymentRequest"
+                            "$ref": "#/definitions/payment.ProcessPaymentRequest"
                         }
                     }
                 ],
@@ -3986,37 +4083,37 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.PaymentResponse"
+                            "$ref": "#/definitions/payment.PaymentResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4076,25 +4173,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.HistoryPaymentsResponse"
+                            "$ref": "#/definitions/payment.HistoryPaymentsResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4123,25 +4220,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.MPPaymentStatusResponse"
+                            "$ref": "#/definitions/payment.MPPaymentStatusResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4167,7 +4264,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.CreatePreferenceRequest"
+                            "$ref": "#/definitions/payment.CreatePreferenceRequest"
                         }
                     }
                 ],
@@ -4175,31 +4272,31 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.CreatePreferenceResponse"
+                            "$ref": "#/definitions/payment.CreatePreferenceResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4263,25 +4360,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.ReceivedPaymentsResponse"
+                            "$ref": "#/definitions/payment.ReceivedPaymentsResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4315,25 +4412,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.ReceivedSummaryResponse"
+                            "$ref": "#/definitions/payment.ReceivedSummaryResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4359,7 +4456,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.TestCardTokenRequest"
+                            "$ref": "#/definitions/payment.TestCardTokenRequest"
                         }
                     }
                 ],
@@ -4367,19 +4464,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.TestCardTokenResponse"
+                            "$ref": "#/definitions/payment.TestCardTokenResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4411,19 +4508,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.UpcomingPaymentsResponse"
+                            "$ref": "#/definitions/payment.UpcomingPaymentsResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4449,7 +4546,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.WebhookNotification"
+                            "$ref": "#/definitions/payment.WebhookNotification"
                         }
                     }
                 ],
@@ -4466,13 +4563,13 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4501,25 +4598,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.PaymentResponse"
+                            "$ref": "#/definitions/payment.PaymentResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4541,14 +4638,14 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_permission.PermissionResponse"
+                                "$ref": "#/definitions/permission.PermissionResponse"
                             }
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4572,7 +4669,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_permission.CreatePermissionRequest"
+                            "$ref": "#/definitions/permission.CreatePermissionRequest"
                         }
                     }
                 ],
@@ -4580,25 +4677,25 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_permission.PermissionResponse"
+                            "$ref": "#/definitions/permission.PermissionResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4627,19 +4724,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_permission.PermissionResponse"
+                            "$ref": "#/definitions/permission.PermissionResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4668,19 +4765,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_permission.PermissionResponse"
+                            "$ref": "#/definitions/permission.PermissionResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4711,7 +4808,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_permission.UpdatePermissionRequest"
+                            "$ref": "#/definitions/permission.UpdatePermissionRequest"
                         }
                     }
                 ],
@@ -4719,31 +4816,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_permission.PermissionResponse"
+                            "$ref": "#/definitions/permission.PermissionResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4770,19 +4867,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_permission.DeletePermissionResponse"
+                            "$ref": "#/definitions/permission.DeletePermissionResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4805,13 +4902,13 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_platformsettings.MarketplaceFeeResponse"
+                            "$ref": "#/definitions/platformsettings.MarketplaceFeeResponse"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4835,7 +4932,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_platformsettings.UpdateMarketplaceFeeRequest"
+                            "$ref": "#/definitions/platformsettings.UpdateMarketplaceFeeRequest"
                         }
                     }
                 ],
@@ -4843,31 +4940,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_platformsettings.MarketplaceFeeResponse"
+                            "$ref": "#/definitions/platformsettings.MarketplaceFeeResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4893,7 +4990,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_pushtoken.RegisterPushTokenRequest"
+                            "$ref": "#/definitions/pushtoken.RegisterPushTokenRequest"
                         }
                     }
                 ],
@@ -4901,19 +4998,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_pushtoken.RegisterPushTokenResponse"
+                            "$ref": "#/definitions/pushtoken.RegisterPushTokenResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4935,14 +5032,14 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_role.RoleResponse"
+                                "$ref": "#/definitions/role.RoleResponse"
                             }
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -4966,7 +5063,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_role.CreateRoleRequest"
+                            "$ref": "#/definitions/role.CreateRoleRequest"
                         }
                     }
                 ],
@@ -4974,25 +5071,25 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_role.RoleResponse"
+                            "$ref": "#/definitions/role.RoleResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -5021,19 +5118,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_role.RoleResponse"
+                            "$ref": "#/definitions/role.RoleResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -5062,19 +5159,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_role.RoleResponse"
+                            "$ref": "#/definitions/role.RoleResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -5105,7 +5202,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_role.UpdateRoleRequest"
+                            "$ref": "#/definitions/role.UpdateRoleRequest"
                         }
                     }
                 ],
@@ -5113,31 +5210,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_role.RoleResponse"
+                            "$ref": "#/definitions/role.RoleResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -5164,19 +5261,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_role.DeleteRoleResponse"
+                            "$ref": "#/definitions/role.DeleteRoleResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -5205,7 +5302,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_instance.SessionInstanceResponse"
+                            "$ref": "#/definitions/instance.SessionInstanceResponse"
                         }
                     },
                     "401": {
@@ -5252,25 +5349,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.SearchResponse"
+                            "$ref": "#/definitions/workoutfeedback.SearchResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -5305,31 +5402,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_sessionmessage.MessagesListResponse"
+                            "$ref": "#/definitions/sessionmessage.MessagesListResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -5360,7 +5457,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_sessionmessage.SendMessageRequest"
+                            "$ref": "#/definitions/sessionmessage.SendMessageRequest"
                         }
                     }
                 ],
@@ -5368,31 +5465,31 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_sessionmessage.SessionMessageResponse"
+                            "$ref": "#/definitions/sessionmessage.SessionMessageResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -5429,25 +5526,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_runnersession.RunnerSessionListResponse"
+                            "$ref": "#/definitions/runnersession.RunnerSessionListResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -5478,7 +5575,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_runnersession.CreateRunnerSessionRequest"
+                            "$ref": "#/definitions/runnersession.CreateRunnerSessionRequest"
                         }
                     }
                 ],
@@ -5486,43 +5583,43 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_runnersession.MutationResponse"
+                            "$ref": "#/definitions/runnersession.MutationResponse"
                         }
                     },
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_runnersession.MutationResponse"
+                            "$ref": "#/definitions/runnersession.MutationResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "code: session_closed | session_not_opened (sesión presencial)",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -5553,7 +5650,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_runnersession.RunnerStatusRequest"
+                            "$ref": "#/definitions/runnersession.RunnerStatusRequest"
                         }
                     }
                 ],
@@ -5561,31 +5658,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_runnersession.MutationResponse"
+                            "$ref": "#/definitions/runnersession.MutationResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -5615,7 +5712,7 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_session.SessionResponse"
+                                "$ref": "#/definitions/session.SessionResponse"
                             }
                         }
                     },
@@ -5645,7 +5742,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_session.SessionRequest"
+                            "$ref": "#/definitions/session.SessionRequest"
                         }
                     }
                 ],
@@ -5653,7 +5750,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_session.SessionResponse"
+                            "$ref": "#/definitions/session.SessionResponse"
                         }
                     },
                     "400": {
@@ -5690,7 +5787,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_session.SessionResponse"
+                            "$ref": "#/definitions/session.SessionResponse"
                         }
                     },
                     "400": {
@@ -5729,7 +5826,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_session.SessionRequest"
+                            "$ref": "#/definitions/session.SessionRequest"
                         }
                     }
                 ],
@@ -5737,7 +5834,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_session.SessionResponse"
+                            "$ref": "#/definitions/session.SessionResponse"
                         }
                     },
                     "400": {
@@ -5803,7 +5900,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_session.SessionResponse"
+                            "$ref": "#/definitions/session.SessionResponse"
                         }
                     },
                     "403": {
@@ -5829,13 +5926,13 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_teamconfiguration.TeamConfiguration"
+                            "$ref": "#/definitions/teamconfiguration.TeamConfiguration"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -5871,20 +5968,20 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_team.TeamResponse"
+                                "$ref": "#/definitions/team.TeamResponse"
                             }
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -5908,7 +6005,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_team.CreateTeamRequest"
+                            "$ref": "#/definitions/team.CreateTeamRequest"
                         }
                     }
                 ],
@@ -5916,25 +6013,25 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_team.TeamResponse"
+                            "$ref": "#/definitions/team.TeamResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -5992,19 +6089,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_team.TeamSearchResponse"
+                            "$ref": "#/definitions/team.TeamSearchResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -6033,25 +6130,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_team.TeamResponse"
+                            "$ref": "#/definitions/team.TeamResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -6082,7 +6179,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_team.UpdateTeamRequest"
+                            "$ref": "#/definitions/team.UpdateTeamRequest"
                         }
                     }
                 ],
@@ -6090,31 +6187,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_team.TeamResponse"
+                            "$ref": "#/definitions/team.TeamResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -6141,31 +6238,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_team.DeleteTeamResponse"
+                            "$ref": "#/definitions/team.DeleteTeamResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -6198,7 +6295,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_team.UpdateTeamAddressRequest"
+                            "$ref": "#/definitions/team.UpdateTeamAddressRequest"
                         }
                     }
                 ],
@@ -6206,31 +6303,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_team.TeamResponse"
+                            "$ref": "#/definitions/team.TeamResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -6271,25 +6368,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_competition.CompetitionsListResponse"
+                            "$ref": "#/definitions/competition.CompetitionsListResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -6320,7 +6417,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_competition.CreateCompetitionRequest"
+                            "$ref": "#/definitions/competition.CreateCompetitionRequest"
                         }
                     }
                 ],
@@ -6328,25 +6425,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_competition.CompetitionDetailResponse"
+                            "$ref": "#/definitions/competition.CompetitionDetailResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -6386,7 +6483,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_groupuser.AddGroupUserRequest"
+                            "$ref": "#/definitions/groupuser.AddGroupUserRequest"
                         }
                     }
                 ],
@@ -6394,37 +6491,37 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_groupuser.GroupUserResponse"
+                            "$ref": "#/definitions/groupuser.GroupUserResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -6472,19 +6569,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -6511,19 +6608,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -6554,32 +6651,32 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_invitation.InvitationResponse"
+                                "$ref": "#/definitions/invitation.InvitationResponse"
                             }
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -6612,7 +6709,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_invitation.InviteRunnerRequest"
+                            "$ref": "#/definitions/invitation.InviteRunnerRequest"
                         }
                     }
                 ],
@@ -6620,37 +6717,37 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_invitation.InviteRunnerResponse"
+                            "$ref": "#/definitions/invitation.InviteRunnerResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -6680,20 +6777,20 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_joinrequest.JoinRequestResponse"
+                                "$ref": "#/definitions/joinrequest.JoinRequestResponse"
                             }
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -6719,25 +6816,25 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_joinrequest.JoinRequestResponse"
+                            "$ref": "#/definitions/joinrequest.JoinRequestResponse"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -6792,31 +6889,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_gamification.LeaderboardResponse"
+                            "$ref": "#/definitions/gamification.LeaderboardResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -6848,37 +6945,37 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_teambio.TeamSubscriptionsResponse"
+                            "$ref": "#/definitions/teambio.TeamSubscriptionsResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -6909,32 +7006,32 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_teamuser.TeamUserResponse"
+                                "$ref": "#/definitions/teamuser.TeamUserResponse"
                             }
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -6965,7 +7062,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_teamuser.AddTeamUserRequest"
+                            "$ref": "#/definitions/teamuser.AddTeamUserRequest"
                         }
                     }
                 ],
@@ -6973,37 +7070,37 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_teamuser.TeamUserResponse"
+                            "$ref": "#/definitions/teamuser.TeamUserResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -7039,37 +7136,37 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_teamuser.RemoveTeamUserResponse"
+                            "$ref": "#/definitions/teamuser.RemoveTeamUserResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Corredor que se va con cuotas sin pagar",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -7099,20 +7196,20 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tier.TierResponse"
+                                "$ref": "#/definitions/tier.TierResponse"
                             }
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -7136,7 +7233,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tier.CreateTierRequest"
+                            "$ref": "#/definitions/tier.CreateTierRequest"
                         }
                     }
                 ],
@@ -7144,31 +7241,31 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tier.TierResponse"
+                            "$ref": "#/definitions/tier.TierResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -7197,19 +7294,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tier.TierResponse"
+                            "$ref": "#/definitions/tier.TierResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -7238,19 +7335,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tier.TierResponse"
+                            "$ref": "#/definitions/tier.TierResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -7281,7 +7378,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tier.UpdateTierRequest"
+                            "$ref": "#/definitions/tier.UpdateTierRequest"
                         }
                     }
                 ],
@@ -7289,31 +7386,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tier.TierResponse"
+                            "$ref": "#/definitions/tier.TierResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -7340,19 +7437,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tier.DeleteTierResponse"
+                            "$ref": "#/definitions/tier.DeleteTierResponse"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -7381,25 +7478,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tierpermission.ListTierPermissionsResponse"
+                            "$ref": "#/definitions/tierpermission.ListTierPermissionsResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -7430,7 +7527,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tierpermission.AssignPermissionRequest"
+                            "$ref": "#/definitions/tierpermission.AssignPermissionRequest"
                         }
                     }
                 ],
@@ -7438,31 +7535,31 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tierpermission.TierPermissionResponse"
+                            "$ref": "#/definitions/tierpermission.TierPermissionResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -7498,25 +7595,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tierpermission.DeleteTierPermissionResponse"
+                            "$ref": "#/definitions/tierpermission.DeleteTierPermissionResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -7546,7 +7643,7 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.TrainingPlanResponse"
+                                "$ref": "#/definitions/trainingplan.TrainingPlanResponse"
                             }
                         }
                     },
@@ -7576,7 +7673,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.TrainingPlanRequest"
+                            "$ref": "#/definitions/trainingplan.TrainingPlanRequest"
                         }
                     }
                 ],
@@ -7584,7 +7681,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.TrainingPlanResponse"
+                            "$ref": "#/definitions/trainingplan.TrainingPlanResponse"
                         }
                     },
                     "400": {
@@ -7621,7 +7718,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.TrainingPlanResponse"
+                            "$ref": "#/definitions/trainingplan.TrainingPlanResponse"
                         }
                     },
                     "400": {
@@ -7660,7 +7757,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.TrainingPlanUpdateRequest"
+                            "$ref": "#/definitions/trainingplan.TrainingPlanUpdateRequest"
                         }
                     }
                 ],
@@ -7668,7 +7765,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.TrainingPlanResponse"
+                            "$ref": "#/definitions/trainingplan.TrainingPlanResponse"
                         }
                     },
                     "400": {
@@ -7734,7 +7831,7 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.TrainingPlanResponse"
+                            "$ref": "#/definitions/trainingplan.TrainingPlanResponse"
                         }
                     },
                     "403": {
@@ -7790,19 +7887,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -7831,19 +7928,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_user.SearchResponse"
+                            "$ref": "#/definitions/user.SearchResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -7882,7 +7979,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_user.UserUpdateRequest"
+                            "$ref": "#/definitions/user.UserUpdateRequest"
                         }
                     }
                 ],
@@ -7890,43 +7987,43 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_user.UserUpdateResponse"
+                            "$ref": "#/definitions/user.UserUpdateResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -7955,31 +8052,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_gamification.UserAchievementsResponse"
+                            "$ref": "#/definitions/gamification.UserAchievementsResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -8024,7 +8121,7 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.AggregateCalendarDayResponse"
+                                "$ref": "#/definitions/calendar.AggregateCalendarDayResponse"
                             }
                         }
                     },
@@ -8130,31 +8227,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.WorkoutFeedbackHistoryResponse"
+                            "$ref": "#/definitions/workoutfeedback.WorkoutFeedbackHistoryResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -8184,7 +8281,7 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.CalendarSummaryItem"
+                                "$ref": "#/definitions/calendar.CalendarSummaryItem"
                             }
                         }
                     },
@@ -8224,7 +8321,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_gamification.SeenRequest"
+                            "$ref": "#/definitions/gamification.SeenRequest"
                         }
                     }
                 ],
@@ -8232,31 +8329,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_gamification.SeenResponse"
+                            "$ref": "#/definitions/gamification.SeenResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -8301,7 +8398,7 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.AggregateCalendarDayResponse"
+                                "$ref": "#/definitions/calendar.AggregateCalendarDayResponse"
                             }
                         }
                     },
@@ -8337,7 +8434,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.NextPresencialSessionResponse"
+                            "$ref": "#/definitions/calendar.NextPresencialSessionResponse"
                         }
                     },
                     "204": {
@@ -8375,7 +8472,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.NextSessionResponse"
+                            "$ref": "#/definitions/calendar.NextSessionResponse"
                         }
                     },
                     "400": {
@@ -8414,7 +8511,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_user.ChangePasswordRequest"
+                            "$ref": "#/definitions/user.ChangePasswordRequest"
                         }
                     }
                 ],
@@ -8422,37 +8519,37 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_user.ChangePasswordResponse"
+                            "$ref": "#/definitions/user.ChangePasswordResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -8509,19 +8606,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -8548,19 +8645,19 @@ const docTemplate = `{
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -8593,7 +8690,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_userrole.AssignRoleRequest"
+                            "$ref": "#/definitions/userrole.AssignRoleRequest"
                         }
                     }
                 ],
@@ -8601,37 +8698,37 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_userrole.UserRoleResponse"
+                            "$ref": "#/definitions/userrole.UserRoleResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -8670,31 +8767,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_userrole.RemoveRoleResponse"
+                            "$ref": "#/definitions/userrole.RemoveRoleResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -8737,37 +8834,37 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tiersubscription.CancelSubscriptionResponse"
+                            "$ref": "#/definitions/tiersubscription.CancelSubscriptionResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -8807,7 +8904,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tiersubscription.ChangeTierRequest"
+                            "$ref": "#/definitions/tiersubscription.ChangeTierRequest"
                         }
                     }
                 ],
@@ -8815,37 +8912,37 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tiersubscription.ChangeTierResponse"
+                            "$ref": "#/definitions/tiersubscription.ChangeTierResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -8874,31 +8971,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_gamification.StampsResponse"
+                            "$ref": "#/definitions/gamification.StampsResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -8931,7 +9028,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_user.StatusChangeRequest"
+                            "$ref": "#/definitions/user.StatusChangeRequest"
                         }
                     }
                 ],
@@ -8939,31 +9036,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_user.UserUpdateResponse"
+                            "$ref": "#/definitions/user.UserUpdateResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -8998,31 +9095,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_gamification.StreaksResponse"
+                            "$ref": "#/definitions/gamification.StreaksResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -9065,31 +9162,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tiersubscription.CurrentSubscriptionResponse"
+                            "$ref": "#/definitions/tiersubscription.CurrentSubscriptionResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -9128,25 +9225,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_teambio.TeamSubscriptionResponse"
+                            "$ref": "#/definitions/teambio.TeamSubscriptionResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -9179,7 +9276,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_userrole.ActivateEntrenadorRequest"
+                            "$ref": "#/definitions/userrole.ActivateEntrenadorRequest"
                         }
                     }
                 ],
@@ -9187,43 +9284,43 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_userrole.UserRoleResponse"
+                            "$ref": "#/definitions/userrole.UserRoleResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -9250,37 +9347,37 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_userrole.RemoveRoleResponse"
+                            "$ref": "#/definitions/userrole.RemoveRoleResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -9372,31 +9469,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.WorkoutFeedbackHistoryResponse"
+                            "$ref": "#/definitions/workoutfeedback.WorkoutFeedbackHistoryResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -9422,7 +9519,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.CreateFeedbackRequest"
+                            "$ref": "#/definitions/workoutfeedback.CreateFeedbackRequest"
                         }
                     }
                 ],
@@ -9430,31 +9527,31 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.MutationResponse"
+                            "$ref": "#/definitions/workoutfeedback.MutationResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -9521,31 +9618,31 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.SearchResponse"
+                            "$ref": "#/definitions/workoutfeedback.SearchResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -9577,25 +9674,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.WorkoutFeedbackResponse"
+                            "$ref": "#/definitions/workoutfeedback.WorkoutFeedbackResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -9626,7 +9723,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.UpdateFeedbackRequest"
+                            "$ref": "#/definitions/workoutfeedback.UpdateFeedbackRequest"
                         }
                     }
                 ],
@@ -9634,37 +9731,37 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.MutationResponse"
+                            "$ref": "#/definitions/workoutfeedback.MutationResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "409": {
                         "description": "Conflict",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -9700,19 +9797,19 @@ const docTemplate = `{
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -9744,25 +9841,25 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.PointsListResponse"
+                            "$ref": "#/definitions/workoutfeedback.PointsListResponse"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -9793,7 +9890,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.CreatePointsRequest"
+                            "$ref": "#/definitions/workoutfeedback.CreatePointsRequest"
                         }
                     }
                 ],
@@ -9801,31 +9898,31 @@ const docTemplate = `{
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.PointsMutationResponse"
+                            "$ref": "#/definitions/workoutfeedback.PointsMutationResponse"
                         }
                     },
                     "400": {
                         "description": "Bad Request",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     },
                     "404": {
                         "description": "Not Found",
                         "schema": {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_apierror.APIError"
+                            "$ref": "#/definitions/apierror.APIError"
                         }
                     }
                 }
@@ -9867,21 +9964,7 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "cmd_api_controllers.presencialCollisionResponse": {
-            "type": "object",
-            "properties": {
-                "conflicts": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.PresencialConflict"
-                    }
-                },
-                "message": {
-                    "type": "string"
-                }
-            }
-        },
-        "simple-arq-golang_cmd_api_domains_apierror.APIError": {
+        "apierror.APIError": {
             "type": "object",
             "properties": {
                 "code": {
@@ -9900,7 +9983,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_attendance.AttendanceSummary": {
+        "attendance.AttendanceSummary": {
             "type": "object",
             "properties": {
                 "attendance_rate_pct": {
@@ -9917,7 +10000,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_attendance.BulkSaveEntryItem": {
+        "attendance.BulkSaveEntryItem": {
             "type": "object",
             "properties": {
                 "user_id": {
@@ -9925,13 +10008,13 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_attendance.BulkSaveRequest": {
+        "attendance.BulkSaveRequest": {
             "type": "object",
             "properties": {
                 "entries": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_attendance.BulkSaveEntryItem"
+                        "$ref": "#/definitions/attendance.BulkSaveEntryItem"
                     }
                 },
                 "team_id": {
@@ -9942,7 +10025,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_attendance.BulkSaveResult": {
+        "attendance.BulkSaveResult": {
             "type": "object",
             "properties": {
                 "created": {
@@ -9953,7 +10036,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_attendance.QRResponse": {
+        "attendance.QRResponse": {
             "type": "object",
             "properties": {
                 "qr_code_base64": {
@@ -9966,7 +10049,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_attendance.RegisterResponse": {
+        "attendance.RegisterResponse": {
             "type": "object",
             "properties": {
                 "group_id": {
@@ -9984,29 +10067,29 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_attendance.SearchResponse": {
+        "attendance.SearchResponse": {
             "type": "object",
             "properties": {
                 "data": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dbs.Attendance"
+                        "$ref": "#/definitions/dbs.Attendance"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_attendance.SessionAttendanceListResponse": {
+        "attendance.SessionAttendanceListResponse": {
             "type": "object",
             "properties": {
                 "sessions": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_attendance.SessionAttendanceOption"
+                        "$ref": "#/definitions/attendance.SessionAttendanceOption"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_attendance.SessionAttendanceOption": {
+        "attendance.SessionAttendanceOption": {
             "type": "object",
             "properties": {
                 "attended_count": {
@@ -10029,24 +10112,24 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_attendance.SessionAttendanceResponse": {
+        "attendance.SessionAttendanceResponse": {
             "type": "object",
             "properties": {
                 "roster": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_attendance.SessionAttendanceRow"
+                        "$ref": "#/definitions/attendance.SessionAttendanceRow"
                     }
                 },
                 "session": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_attendance.SessionInfo"
+                    "$ref": "#/definitions/attendance.SessionInfo"
                 },
                 "summary": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_attendance.AttendanceSummary"
+                    "$ref": "#/definitions/attendance.AttendanceSummary"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_attendance.SessionAttendanceRow": {
+        "attendance.SessionAttendanceRow": {
             "type": "object",
             "properties": {
                 "attendance_id": {
@@ -10072,7 +10155,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_attendance.SessionInfo": {
+        "attendance.SessionInfo": {
             "type": "object",
             "properties": {
                 "date": {
@@ -10088,7 +10171,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "presencial_location": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.Location"
+                    "$ref": "#/definitions/trainingplan.Location"
                 },
                 "presencial_time_from": {
                     "type": "string"
@@ -10107,7 +10190,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_auth.ForgotPasswordRequest": {
+        "auth.ForgotPasswordRequest": {
             "type": "object",
             "required": [
                 "email"
@@ -10118,7 +10201,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_auth.ForgotPasswordResponse": {
+        "auth.ForgotPasswordResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -10126,7 +10209,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_auth.LoginRequest": {
+        "auth.LoginRequest": {
             "type": "object",
             "required": [
                 "email",
@@ -10141,7 +10224,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_auth.LoginResponse": {
+        "auth.LoginResponse": {
             "type": "object",
             "properties": {
                 "access_token": {
@@ -10154,11 +10237,11 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "user": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_auth.UserResponse"
+                    "$ref": "#/definitions/auth.UserResponse"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_auth.LogoutRequest": {
+        "auth.LogoutRequest": {
             "type": "object",
             "required": [
                 "refresh_token"
@@ -10169,7 +10252,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_auth.LogoutResponse": {
+        "auth.LogoutResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -10177,7 +10260,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_auth.RefreshRequest": {
+        "auth.RefreshRequest": {
             "type": "object",
             "required": [
                 "refresh_token"
@@ -10188,7 +10271,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_auth.RefreshResponse": {
+        "auth.RefreshResponse": {
             "type": "object",
             "properties": {
                 "access_token": {
@@ -10202,7 +10285,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_auth.RegisterRequest": {
+        "auth.RegisterRequest": {
             "type": "object",
             "required": [
                 "birth_date",
@@ -10260,7 +10343,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_auth.ResetPasswordRequest": {
+        "auth.ResetPasswordRequest": {
             "type": "object",
             "required": [
                 "code",
@@ -10283,7 +10366,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_auth.ResetPasswordResponse": {
+        "auth.ResetPasswordResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -10291,7 +10374,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_auth.UserResponse": {
+        "auth.UserResponse": {
             "type": "object",
             "properties": {
                 "allow_team_invitations": {
@@ -10356,7 +10439,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_calendar.AggregateCalendarDayResponse": {
+        "calendar.AggregateCalendarDayResponse": {
             "type": "object",
             "properties": {
                 "cancelled_reason": {
@@ -10384,35 +10467,33 @@ const docTemplate = `{
                 "kind": {
                     "type": "string"
                 },
+                "location": {
+                    "$ref": "#/definitions/trainingplan.Location"
+                },
                 "other_name": {
                     "type": "string"
+                },
+                "position": {
+                    "description": "Position ordena las asignaciones de un mismo día entre sí (§7.4): se\nasigna como max(position)+1 del día al crear y no se reordena.",
+                    "type": "integer"
                 },
                 "presencial_collision": {
                     "description": "PresencialCollision solo se completa en administered-calendar: días\npresenciales que se superponen con otro día presencial de otro grupo\nadministrado (member-calendar nunca lo trae). nil = sin colisión,\nomitido en el JSON.",
                     "allOf": [
                         {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.PresencialCollision"
+                            "$ref": "#/definitions/calendar.PresencialCollision"
                         }
                     ]
-                },
-                "presencial_location": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.Location"
-                },
-                "presencial_time_from": {
-                    "type": "string"
-                },
-                "presencial_time_to": {
-                    "type": "string"
                 },
                 "same_team_warnings": {
                     "description": "SameTeamWarnings solo se completa en la escritura individual (PUT): días\npresenciales de grupos del MISMO equipo que se superponen con lo\nguardado. En lecturas y en el wrapper de stamp/bulk/shift queda vacío\n(omitempty = no viaja en el JSON).",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.PresencialConflict"
+                        "$ref": "#/definitions/calendar.PresencialConflict"
                     }
                 },
                 "session_instance": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_instance.SessionInstanceResponse"
+                    "$ref": "#/definitions/instance.SessionInstanceResponse"
                 },
                 "source_plan_id": {
                     "type": "integer"
@@ -10423,12 +10504,18 @@ const docTemplate = `{
                 "team_name": {
                     "type": "string"
                 },
+                "time_from": {
+                    "type": "string"
+                },
+                "time_to": {
+                    "type": "string"
+                },
                 "updated_at": {
                     "type": "string"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_calendar.BulkClearRequest": {
+        "calendar.BulkClearRequest": {
             "type": "object",
             "required": [
                 "dates"
@@ -10442,7 +10529,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_calendar.BulkRequest": {
+        "calendar.BulkRequest": {
             "type": "object",
             "required": [
                 "dates",
@@ -10465,7 +10552,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "presencial_location": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.Location"
+                    "$ref": "#/definitions/trainingplan.Location"
                 },
                 "presencial_time_from": {
                     "type": "string"
@@ -10478,7 +10565,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_calendar.CalendarDayRequest": {
+        "calendar.CalendarDayRequest": {
             "type": "object",
             "required": [
                 "kind"
@@ -10487,30 +10574,34 @@ const docTemplate = `{
                 "cancelled_reason": {
                     "type": "string"
                 },
+                "date": {
+                    "description": "Date es la fecha de la asignación, \"YYYY-MM-DD\". Obligatoria en el POST\nde creación; el PUT no mueve una asignación de fecha (§8.2 del diseño de\nasignaciones múltiples por día) y la ignora si viene. *string (no\nstring) para poder distinguir \"ausente\" de \"vacío\" en esa validación.",
+                    "type": "string"
+                },
                 "is_presencial": {
                     "type": "boolean"
                 },
                 "kind": {
                     "type": "string"
                 },
+                "location": {
+                    "$ref": "#/definitions/trainingplan.Location"
+                },
                 "other_name": {
-                    "type": "string"
-                },
-                "presencial_location": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.Location"
-                },
-                "presencial_time_from": {
-                    "type": "string"
-                },
-                "presencial_time_to": {
                     "type": "string"
                 },
                 "session_id": {
                     "type": "integer"
+                },
+                "time_from": {
+                    "type": "string"
+                },
+                "time_to": {
+                    "type": "string"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_calendar.CalendarDayResponse": {
+        "calendar.CalendarDayResponse": {
             "type": "object",
             "properties": {
                 "cancelled_reason": {
@@ -10535,54 +10626,58 @@ const docTemplate = `{
                 "kind": {
                     "type": "string"
                 },
+                "location": {
+                    "$ref": "#/definitions/trainingplan.Location"
+                },
                 "other_name": {
                     "type": "string"
                 },
-                "presencial_location": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.Location"
-                },
-                "presencial_time_from": {
-                    "type": "string"
-                },
-                "presencial_time_to": {
-                    "type": "string"
+                "position": {
+                    "description": "Position ordena las asignaciones de un mismo día entre sí (§7.4): se\nasigna como max(position)+1 del día al crear y no se reordena.",
+                    "type": "integer"
                 },
                 "same_team_warnings": {
                     "description": "SameTeamWarnings solo se completa en la escritura individual (PUT): días\npresenciales de grupos del MISMO equipo que se superponen con lo\nguardado. En lecturas y en el wrapper de stamp/bulk/shift queda vacío\n(omitempty = no viaja en el JSON).",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.PresencialConflict"
+                        "$ref": "#/definitions/calendar.PresencialConflict"
                     }
                 },
                 "session_instance": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_instance.SessionInstanceResponse"
+                    "$ref": "#/definitions/instance.SessionInstanceResponse"
                 },
                 "source_plan_id": {
                     "type": "integer"
+                },
+                "time_from": {
+                    "type": "string"
+                },
+                "time_to": {
+                    "type": "string"
                 },
                 "updated_at": {
                     "type": "string"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_calendar.CalendarMutationResponse": {
+        "calendar.CalendarMutationResponse": {
             "type": "object",
             "properties": {
                 "days": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.CalendarDayResponse"
+                        "$ref": "#/definitions/calendar.CalendarDayResponse"
                     }
                 },
                 "same_team_warnings": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.PresencialConflict"
+                        "$ref": "#/definitions/calendar.PresencialConflict"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_calendar.CalendarSummaryItem": {
+        "calendar.CalendarSummaryItem": {
             "type": "object",
             "properties": {
                 "group_id": {
@@ -10593,7 +10688,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_calendar.NextPresencialSessionResponse": {
+        "calendar.NextPresencialSessionResponse": {
             "type": "object",
             "properties": {
                 "date": {
@@ -10606,7 +10701,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "presencial_location": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.Location"
+                    "$ref": "#/definitions/trainingplan.Location"
                 },
                 "presencial_time_from": {
                     "type": "string"
@@ -10625,7 +10720,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_calendar.NextSessionBannerItem": {
+        "calendar.NextSessionBannerItem": {
             "type": "object",
             "properties": {
                 "date": {
@@ -10642,18 +10737,18 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_calendar.NextSessionResponse": {
+        "calendar.NextSessionResponse": {
             "type": "object",
             "properties": {
                 "next_cancelled": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.NextSessionBannerItem"
+                    "$ref": "#/definitions/calendar.NextSessionBannerItem"
                 },
                 "next_training": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.NextTrainingBannerItem"
+                    "$ref": "#/definitions/calendar.NextTrainingBannerItem"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_calendar.NextTrainingBannerItem": {
+        "calendar.NextTrainingBannerItem": {
             "type": "object",
             "properties": {
                 "date": {
@@ -10669,7 +10764,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "presencial_location": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.Location"
+                    "$ref": "#/definitions/trainingplan.Location"
                 },
                 "presencial_time_from": {
                     "type": "string"
@@ -10682,13 +10777,13 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_calendar.PresencialCollision": {
+        "calendar.PresencialCollision": {
             "type": "object",
             "properties": {
                 "conflicts": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_calendar.PresencialConflict"
+                        "$ref": "#/definitions/calendar.PresencialConflict"
                     }
                 },
                 "type": {
@@ -10697,7 +10792,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_calendar.PresencialConflict": {
+        "calendar.PresencialConflict": {
             "type": "object",
             "properties": {
                 "date": {
@@ -10726,7 +10821,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_calendar.ShiftRequest": {
+        "calendar.ShiftRequest": {
             "type": "object",
             "required": [
                 "days",
@@ -10742,7 +10837,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_calendar.StampRequest": {
+        "calendar.StampRequest": {
             "type": "object",
             "required": [
                 "plan_id",
@@ -10768,7 +10863,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_comparison.ComparisonListResponse": {
+        "comparison.ComparisonListResponse": {
             "type": "object",
             "properties": {
                 "date_from": {
@@ -10780,15 +10875,15 @@ const docTemplate = `{
                 "sessions": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_comparison.SessionComparisonSummary"
+                        "$ref": "#/definitions/comparison.SessionComparisonSummary"
                     }
                 },
                 "summary": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_comparison.RangeSummary"
+                    "$ref": "#/definitions/comparison.RangeSummary"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_comparison.ExerciseComparison": {
+        "comparison.ExerciseComparison": {
             "type": "object",
             "properties": {
                 "completed_sets": {
@@ -10813,7 +10908,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "planned": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_comparison.PlannedTarget"
+                    "$ref": "#/definitions/comparison.PlannedTarget"
                 },
                 "role": {
                     "type": "string"
@@ -10821,7 +10916,7 @@ const docTemplate = `{
                 "sets": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_comparison.SetComparison"
+                        "$ref": "#/definitions/comparison.SetComparison"
                     }
                 },
                 "skipped_sets": {
@@ -10829,7 +10924,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_comparison.PlannedTarget": {
+        "comparison.PlannedTarget": {
             "type": "object",
             "properties": {
                 "distance_m": {
@@ -10849,7 +10944,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_comparison.RangeSummary": {
+        "comparison.RangeSummary": {
             "type": "object",
             "properties": {
                 "avg_compliance_pct": {
@@ -10867,7 +10962,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_comparison.SessionComparisonResponse": {
+        "comparison.SessionComparisonResponse": {
             "type": "object",
             "properties": {
                 "athlete_user_id": {
@@ -10885,7 +10980,7 @@ const docTemplate = `{
                 "exercises": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_comparison.ExerciseComparison"
+                        "$ref": "#/definitions/comparison.ExerciseComparison"
                     }
                 },
                 "group_id": {
@@ -10922,11 +11017,11 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "totals": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_comparison.SessionTotals"
+                    "$ref": "#/definitions/comparison.SessionTotals"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_comparison.SessionComparisonSummary": {
+        "comparison.SessionComparisonSummary": {
             "type": "object",
             "properties": {
                 "actual_distance_m": {
@@ -10995,7 +11090,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_comparison.SessionTotals": {
+        "comparison.SessionTotals": {
             "type": "object",
             "properties": {
                 "actual_distance_m": {
@@ -11024,7 +11119,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_comparison.SetComparison": {
+        "comparison.SetComparison": {
             "type": "object",
             "properties": {
                 "compliance_pct": {
@@ -11062,7 +11157,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_competition.CompetitionAttemptItem": {
+        "competition.CompetitionAttemptItem": {
             "type": "object",
             "properties": {
                 "compliance_ratio": {
@@ -11091,18 +11186,18 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_competition.CompetitionAttemptsResponse": {
+        "competition.CompetitionAttemptsResponse": {
             "type": "object",
             "properties": {
                 "data": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_competition.CompetitionAttemptItem"
+                        "$ref": "#/definitions/competition.CompetitionAttemptItem"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_competition.CompetitionCancelResponse": {
+        "competition.CompetitionCancelResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -11110,15 +11205,15 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_competition.CompetitionDetailResponse": {
+        "competition.CompetitionDetailResponse": {
             "type": "object",
             "properties": {
                 "data": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_competition.CompetitionResponse"
+                    "$ref": "#/definitions/competition.CompetitionResponse"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_competition.CompetitionResponse": {
+        "competition.CompetitionResponse": {
             "type": "object",
             "properties": {
                 "acceptance_radius_meters": {
@@ -11196,13 +11291,13 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_competition.CompetitionsListResponse": {
+        "competition.CompetitionsListResponse": {
             "type": "object",
             "properties": {
                 "data": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_competition.CompetitionResponse"
+                        "$ref": "#/definitions/competition.CompetitionResponse"
                     }
                 },
                 "has_unseen": {
@@ -11210,7 +11305,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_competition.CreateCompetitionRequest": {
+        "competition.CreateCompetitionRequest": {
             "type": "object",
             "required": [
                 "participants",
@@ -11252,7 +11347,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_competition.RejectRequest": {
+        "competition.RejectRequest": {
             "type": "object",
             "properties": {
                 "reason": {
@@ -11260,7 +11355,21 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.BandCounts": {
+        "controllers.presencialCollisionResponse": {
+            "type": "object",
+            "properties": {
+                "conflicts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/calendar.PresencialConflict"
+                    }
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "dashboard.BandCounts": {
             "type": "object",
             "properties": {
                 "met": {
@@ -11277,7 +11386,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.BestTimeMetSource": {
+        "dashboard.BestTimeMetSource": {
             "type": "object",
             "properties": {
                 "exercise_name": {
@@ -11288,7 +11397,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.ComparisonRow": {
+        "dashboard.ComparisonRow": {
             "type": "object",
             "properties": {
                 "athlete_user_id": {
@@ -11316,14 +11425,14 @@ const docTemplate = `{
                     "type": "number"
                 },
                 "trend": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.Trend"
+                    "$ref": "#/definitions/dashboard.Trend"
                 },
                 "valid_series": {
                     "type": "integer"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.ComparisonsRequest": {
+        "dashboard.ComparisonsRequest": {
             "type": "object",
             "required": [
                 "team_id"
@@ -11378,24 +11487,24 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.ComparisonsResponse": {
+        "dashboard.ComparisonsResponse": {
             "type": "object",
             "properties": {
                 "data_quality": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.DataQuality"
+                    "$ref": "#/definitions/dashboard.DataQuality"
                 },
                 "series": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.ComparisonRow"
+                        "$ref": "#/definitions/dashboard.ComparisonRow"
                     }
                 },
                 "units": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.Units"
+                    "$ref": "#/definitions/dashboard.Units"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.Consistency": {
+        "dashboard.Consistency": {
             "type": "object",
             "properties": {
                 "cv": {
@@ -11403,7 +11512,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.DataQuality": {
+        "dashboard.DataQuality": {
             "type": "object",
             "properties": {
                 "degraded_time": {
@@ -11426,7 +11535,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.DateRange": {
+        "dashboard.DateRange": {
             "type": "object",
             "properties": {
                 "max": {
@@ -11437,7 +11546,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.FiltersAthlete": {
+        "dashboard.FiltersAthlete": {
             "type": "object",
             "properties": {
                 "id": {
@@ -11451,7 +11560,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.FiltersExercise": {
+        "dashboard.FiltersExercise": {
             "type": "object",
             "properties": {
                 "current_target_distance_m": {
@@ -11471,7 +11580,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.FiltersGroup": {
+        "dashboard.FiltersGroup": {
             "type": "object",
             "properties": {
                 "id": {
@@ -11488,17 +11597,17 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.FiltersResponse": {
+        "dashboard.FiltersResponse": {
             "type": "object",
             "properties": {
                 "athletes": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.FiltersAthlete"
+                        "$ref": "#/definitions/dashboard.FiltersAthlete"
                     }
                 },
                 "date_range": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.DateRange"
+                    "$ref": "#/definitions/dashboard.DateRange"
                 },
                 "exercise_types": {
                     "type": "array",
@@ -11509,24 +11618,24 @@ const docTemplate = `{
                 "exercises": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.FiltersExercise"
+                        "$ref": "#/definitions/dashboard.FiltersExercise"
                     }
                 },
                 "groups": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.FiltersGroup"
+                        "$ref": "#/definitions/dashboard.FiltersGroup"
                     }
                 },
                 "teams": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.FiltersTeam"
+                        "$ref": "#/definitions/dashboard.FiltersTeam"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.FiltersTeam": {
+        "dashboard.FiltersTeam": {
             "type": "object",
             "properties": {
                 "id": {
@@ -11537,7 +11646,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.LeaderboardItem": {
+        "dashboard.LeaderboardItem": {
             "type": "object",
             "properties": {
                 "athlete_user_id": {
@@ -11575,16 +11684,16 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.LeaderboardResponse": {
+        "dashboard.LeaderboardResponse": {
             "type": "object",
             "properties": {
                 "data_quality": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.DataQuality"
+                    "$ref": "#/definitions/dashboard.DataQuality"
                 },
                 "items": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.LeaderboardItem"
+                        "$ref": "#/definitions/dashboard.LeaderboardItem"
                     }
                 },
                 "order": {
@@ -11603,11 +11712,11 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "units": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.Units"
+                    "$ref": "#/definitions/dashboard.Units"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.PeriodMetrics": {
+        "dashboard.PeriodMetrics": {
             "type": "object",
             "properties": {
                 "best_time_ms": {
@@ -11636,7 +11745,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.PeriodRange": {
+        "dashboard.PeriodRange": {
             "type": "object",
             "required": [
                 "from",
@@ -11651,7 +11760,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.PeriodsDelta": {
+        "dashboard.PeriodsDelta": {
             "type": "object",
             "properties": {
                 "best_time_pct": {
@@ -11672,7 +11781,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.PeriodsRequest": {
+        "dashboard.PeriodsRequest": {
             "type": "object",
             "required": [
                 "current",
@@ -11680,7 +11789,7 @@ const docTemplate = `{
             ],
             "properties": {
                 "current": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.PeriodRange"
+                    "$ref": "#/definitions/dashboard.PeriodRange"
                 },
                 "distance_from_m": {
                     "description": "El rango de datos acota las series de los DOS períodos por igual: si el\ncurrent y el previous midieran ventanas distintas, el delta compararía dos\ncosas que el usuario no pidió comparar.",
@@ -11708,7 +11817,7 @@ const docTemplate = `{
                     "description": "Previous es opcional: si no viene, el backend lo deriva desplazando current\nhacia atrás exactamente su misma cantidad de días.",
                     "allOf": [
                         {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.PeriodRange"
+                            "$ref": "#/definitions/dashboard.PeriodRange"
                         }
                     ]
                 },
@@ -11726,30 +11835,30 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.PeriodsResponse": {
+        "dashboard.PeriodsResponse": {
             "type": "object",
             "properties": {
                 "current": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.PeriodMetrics"
+                    "$ref": "#/definitions/dashboard.PeriodMetrics"
                 },
                 "data_quality": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.DataQuality"
+                    "$ref": "#/definitions/dashboard.DataQuality"
                 },
                 "delta": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.PeriodsDelta"
+                    "$ref": "#/definitions/dashboard.PeriodsDelta"
                 },
                 "previous": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.PeriodMetrics"
+                    "$ref": "#/definitions/dashboard.PeriodMetrics"
                 },
                 "units": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.Units"
+                    "$ref": "#/definitions/dashboard.Units"
                 },
                 "verdict": {
                     "type": "string"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.RunnerKpisMetrics": {
+        "dashboard.RunnerKpisMetrics": {
             "type": "object",
             "properties": {
                 "average_speed_kph": {
@@ -11775,7 +11884,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.RunnerKpisResponse": {
+        "dashboard.RunnerKpisResponse": {
             "type": "object",
             "properties": {
                 "days_considered": {
@@ -11788,7 +11897,7 @@ const docTemplate = `{
                     "type": "boolean"
                 },
                 "metrics": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.RunnerKpisMetrics"
+                    "$ref": "#/definitions/dashboard.RunnerKpisMetrics"
                 },
                 "period": {
                     "type": "string"
@@ -11809,14 +11918,14 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "units": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.RunnerKpisUnits"
+                    "$ref": "#/definitions/dashboard.RunnerKpisUnits"
                 },
                 "valid_series": {
                     "type": "integer"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.RunnerKpisUnits": {
+        "dashboard.RunnerKpisUnits": {
             "type": "object",
             "properties": {
                 "distance": {
@@ -11830,7 +11939,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.SeriesDetailItem": {
+        "dashboard.SeriesDetailItem": {
             "type": "object",
             "properties": {
                 "active_duration_ms": {
@@ -11888,14 +11997,14 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.SeriesResponse": {
+        "dashboard.SeriesResponse": {
             "type": "object",
             "properties": {
                 "axis": {
                     "type": "string"
                 },
                 "data_quality": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.DataQuality"
+                    "$ref": "#/definitions/dashboard.DataQuality"
                 },
                 "has_target": {
                     "type": "boolean"
@@ -11903,7 +12012,7 @@ const docTemplate = `{
                 "items": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.SeriesDetailItem"
+                        "$ref": "#/definitions/dashboard.SeriesDetailItem"
                     }
                 },
                 "page": {
@@ -11920,11 +12029,11 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "units": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.Units"
+                    "$ref": "#/definitions/dashboard.Units"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.SessionComparisonDelta": {
+        "dashboard.SessionComparisonDelta": {
             "type": "object",
             "properties": {
                 "direction": {
@@ -11941,7 +12050,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.SessionComparisonPoint": {
+        "dashboard.SessionComparisonPoint": {
             "type": "object",
             "properties": {
                 "active_duration_ms": {
@@ -11973,7 +12082,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.SessionComparisonRequest": {
+        "dashboard.SessionComparisonRequest": {
             "type": "object",
             "required": [
                 "a",
@@ -11984,10 +12093,10 @@ const docTemplate = `{
             ],
             "properties": {
                 "a": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.SessionExerciseRef"
+                    "$ref": "#/definitions/dashboard.SessionExerciseRef"
                 },
                 "b": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.SessionExerciseRef"
+                    "$ref": "#/definitions/dashboard.SessionExerciseRef"
                 },
                 "from": {
                     "type": "string"
@@ -12000,24 +12109,24 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.SessionComparisonResponse": {
+        "dashboard.SessionComparisonResponse": {
             "type": "object",
             "properties": {
                 "a": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.SessionComparisonSide"
+                    "$ref": "#/definitions/dashboard.SessionComparisonSide"
                 },
                 "b": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.SessionComparisonSide"
+                    "$ref": "#/definitions/dashboard.SessionComparisonSide"
                 },
                 "delta": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.SessionComparisonDelta"
+                    "$ref": "#/definitions/dashboard.SessionComparisonDelta"
                 },
                 "units": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.SessionComparisonUnits"
+                    "$ref": "#/definitions/dashboard.SessionComparisonUnits"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.SessionComparisonSide": {
+        "dashboard.SessionComparisonSide": {
             "type": "object",
             "properties": {
                 "athlete_name": {
@@ -12030,7 +12139,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "best": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.SessionComparisonPoint"
+                    "$ref": "#/definitions/dashboard.SessionComparisonPoint"
                 },
                 "exercise_id": {
                     "type": "integer"
@@ -12059,7 +12168,7 @@ const docTemplate = `{
                 "series": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.SessionComparisonPoint"
+                        "$ref": "#/definitions/dashboard.SessionComparisonPoint"
                     }
                 },
                 "series_count": {
@@ -12081,11 +12190,11 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "worst": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.SessionComparisonPoint"
+                    "$ref": "#/definitions/dashboard.SessionComparisonPoint"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.SessionComparisonUnits": {
+        "dashboard.SessionComparisonUnits": {
             "type": "object",
             "properties": {
                 "distance": {
@@ -12102,7 +12211,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.SessionExerciseRef": {
+        "dashboard.SessionExerciseRef": {
             "type": "object",
             "required": [
                 "athlete_user_id",
@@ -12125,17 +12234,17 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.SummaryResponse": {
+        "dashboard.SummaryResponse": {
             "type": "object",
             "properties": {
                 "axis": {
                     "type": "string"
                 },
                 "consistency": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.Consistency"
+                    "$ref": "#/definitions/dashboard.Consistency"
                 },
                 "data_quality": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.DataQuality"
+                    "$ref": "#/definitions/dashboard.DataQuality"
                 },
                 "has_target": {
                     "type": "boolean"
@@ -12148,17 +12257,17 @@ const docTemplate = `{
                     "type": "number"
                 },
                 "totals": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.SummaryTotals"
+                    "$ref": "#/definitions/dashboard.SummaryTotals"
                 },
                 "trend": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.Trend"
+                    "$ref": "#/definitions/dashboard.Trend"
                 },
                 "units": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.Units"
+                    "$ref": "#/definitions/dashboard.Units"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.SummaryTotals": {
+        "dashboard.SummaryTotals": {
             "type": "object",
             "properties": {
                 "achieved_speed_kph": {
@@ -12176,7 +12285,7 @@ const docTemplate = `{
                     "description": "BestTimeMetSource dice de qué ejercicio y fecha salió BestTimeMetMs. Null\ncuando no hay tiempo cumplidor.",
                     "allOf": [
                         {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.BestTimeMetSource"
+                            "$ref": "#/definitions/dashboard.BestTimeMetSource"
                         }
                     ]
                 },
@@ -12214,14 +12323,14 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.TimeseriesBucket": {
+        "dashboard.TimeseriesBucket": {
             "type": "object",
             "properties": {
                 "achieved_speed_kph": {
                     "type": "number"
                 },
                 "band_counts": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.BandCounts"
+                    "$ref": "#/definitions/dashboard.BandCounts"
                 },
                 "best_time_ms": {
                     "type": "integer"
@@ -12249,27 +12358,27 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.TimeseriesResponse": {
+        "dashboard.TimeseriesResponse": {
             "type": "object",
             "properties": {
                 "buckets": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.TimeseriesBucket"
+                        "$ref": "#/definitions/dashboard.TimeseriesBucket"
                     }
                 },
                 "data_quality": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.DataQuality"
+                    "$ref": "#/definitions/dashboard.DataQuality"
                 },
                 "granularity": {
                     "type": "string"
                 },
                 "units": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.Units"
+                    "$ref": "#/definitions/dashboard.Units"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.TrainerHomeCollections": {
+        "dashboard.TrainerHomeCollections": {
             "type": "object",
             "properties": {
                 "currency_id": {
@@ -12286,11 +12395,11 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.TrainerHomeKpisResponse": {
+        "dashboard.TrainerHomeKpisResponse": {
             "type": "object",
             "properties": {
                 "collections": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.TrainerHomeCollections"
+                    "$ref": "#/definitions/dashboard.TrainerHomeCollections"
                 },
                 "days_considered": {
                     "type": "integer"
@@ -12305,17 +12414,17 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "sessions": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.TrainerHomeSessions"
+                    "$ref": "#/definitions/dashboard.TrainerHomeSessions"
                 },
                 "structure": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dashboard.TrainerHomeStructure"
+                    "$ref": "#/definitions/dashboard.TrainerHomeStructure"
                 },
                 "to": {
                     "type": "string"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.TrainerHomeSessions": {
+        "dashboard.TrainerHomeSessions": {
             "type": "object",
             "properties": {
                 "presencial_realized": {
@@ -12332,7 +12441,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.TrainerHomeStructure": {
+        "dashboard.TrainerHomeStructure": {
             "type": "object",
             "properties": {
                 "active_runners": {
@@ -12343,7 +12452,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.Trend": {
+        "dashboard.Trend": {
             "type": "object",
             "properties": {
                 "trend_pct": {
@@ -12354,7 +12463,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dashboard.Units": {
+        "dashboard.Units": {
             "type": "object",
             "properties": {
                 "best_time": {
@@ -12380,7 +12489,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dbs.Attendance": {
+        "dbs.Attendance": {
             "type": "object",
             "properties": {
                 "createdAt": {
@@ -12417,7 +12526,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_dbs.IDName": {
+        "dbs.IDName": {
             "type": "object",
             "properties": {
                 "id": {
@@ -12428,7 +12537,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_exercise.ExerciseRequest": {
+        "exercise.ExerciseRequest": {
             "type": "object",
             "required": [
                 "kind",
@@ -12465,7 +12574,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_exercise.ExerciseResponse": {
+        "exercise.ExerciseResponse": {
             "type": "object",
             "properties": {
                 "created_at": {
@@ -12509,18 +12618,18 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_gamification.AchievementCatalogResponse": {
+        "gamification.AchievementCatalogResponse": {
             "type": "object",
             "properties": {
                 "data": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_gamification.AchievementResponse"
+                        "$ref": "#/definitions/gamification.AchievementResponse"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_gamification.AchievementResponse": {
+        "gamification.AchievementResponse": {
             "type": "object",
             "properties": {
                 "description": {
@@ -12549,7 +12658,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_gamification.LeaderboardRecord": {
+        "gamification.LeaderboardRecord": {
             "type": "object",
             "properties": {
                 "achieved_at": {
@@ -12566,24 +12675,24 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_gamification.LeaderboardResponse": {
+        "gamification.LeaderboardResponse": {
             "type": "object",
             "properties": {
                 "record": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_gamification.LeaderboardRecord"
+                    "$ref": "#/definitions/gamification.LeaderboardRecord"
                 },
                 "rows": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_gamification.LeaderboardRow"
+                        "$ref": "#/definitions/gamification.LeaderboardRow"
                     }
                 },
                 "viewer_rank": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_gamification.LeaderboardViewerRank"
+                    "$ref": "#/definitions/gamification.LeaderboardViewerRank"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_gamification.LeaderboardRow": {
+        "gamification.LeaderboardRow": {
             "type": "object",
             "properties": {
                 "avatar_url": {
@@ -12603,7 +12712,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_gamification.LeaderboardViewerRank": {
+        "gamification.LeaderboardViewerRank": {
             "type": "object",
             "properties": {
                 "rank": {
@@ -12617,7 +12726,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_gamification.SeenRequest": {
+        "gamification.SeenRequest": {
             "type": "object",
             "required": [
                 "section"
@@ -12631,7 +12740,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_gamification.SeenResponse": {
+        "gamification.SeenResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -12639,7 +12748,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_gamification.StampItem": {
+        "gamification.StampItem": {
             "type": "object",
             "properties": {
                 "count": {
@@ -12662,18 +12771,18 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_gamification.StampsResponse": {
+        "gamification.StampsResponse": {
             "type": "object",
             "properties": {
                 "data": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_gamification.StampItem"
+                        "$ref": "#/definitions/gamification.StampItem"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_gamification.StreakDay": {
+        "gamification.StreakDay": {
             "type": "object",
             "properties": {
                 "date": {
@@ -12687,7 +12796,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_gamification.StreakSummary": {
+        "gamification.StreakSummary": {
             "type": "object",
             "properties": {
                 "best": {
@@ -12698,27 +12807,27 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_gamification.StreaksResponse": {
+        "gamification.StreaksResponse": {
             "type": "object",
             "properties": {
                 "days": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_gamification.StreakDay"
+                        "$ref": "#/definitions/gamification.StreakDay"
                     }
                 },
                 "flexible": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_gamification.StreakSummary"
+                    "$ref": "#/definitions/gamification.StreakSummary"
                 },
                 "has_unseen": {
                     "type": "boolean"
                 },
                 "strict": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_gamification.StreakSummary"
+                    "$ref": "#/definitions/gamification.StreakSummary"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_gamification.UserAchievementItem": {
+        "gamification.UserAchievementItem": {
             "type": "object",
             "properties": {
                 "achievement_id": {
@@ -12738,13 +12847,13 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_gamification.UserAchievementsResponse": {
+        "gamification.UserAchievementsResponse": {
             "type": "object",
             "properties": {
                 "data": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_gamification.UserAchievementItem"
+                        "$ref": "#/definitions/gamification.UserAchievementItem"
                     }
                 },
                 "has_unseen": {
@@ -12752,7 +12861,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_group.CreateGroupRequest": {
+        "group.CreateGroupRequest": {
             "type": "object",
             "required": [
                 "name",
@@ -12777,7 +12886,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_group.DeleteGroupResponse": {
+        "group.DeleteGroupResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -12786,7 +12895,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_group.GroupResponse": {
+        "group.GroupResponse": {
             "type": "object",
             "properties": {
                 "created_at": {
@@ -12819,7 +12928,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_group.UpdateGroupRequest": {
+        "group.UpdateGroupRequest": {
             "type": "object",
             "properties": {
                 "description": {
@@ -12836,7 +12945,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_groupuser.AddGroupUserRequest": {
+        "groupuser.AddGroupUserRequest": {
             "type": "object",
             "required": [
                 "user_id"
@@ -12856,7 +12965,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_groupuser.GroupUserResponse": {
+        "groupuser.GroupUserResponse": {
             "type": "object",
             "properties": {
                 "date_end": {
@@ -12881,7 +12990,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_groupuser.RemoveGroupUserResponse": {
+        "groupuser.RemoveGroupUserResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -12890,7 +12999,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_instance.InstanceExerciseResponse": {
+        "instance.InstanceExerciseResponse": {
             "type": "object",
             "properties": {
                 "description": {
@@ -12937,7 +13046,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_instance.SessionInstanceResponse": {
+        "instance.SessionInstanceResponse": {
             "type": "object",
             "properties": {
                 "closed_at": {
@@ -12952,7 +13061,7 @@ const docTemplate = `{
                 "exercises": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_instance.InstanceExerciseResponse"
+                        "$ref": "#/definitions/instance.InstanceExerciseResponse"
                     }
                 },
                 "id": {
@@ -12973,7 +13082,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_invitation.InvitationResponse": {
+        "invitation.InvitationResponse": {
             "type": "object",
             "properties": {
                 "can_receive_payments": {
@@ -13022,7 +13131,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_invitation.InviteRunnerRequest": {
+        "invitation.InviteRunnerRequest": {
             "type": "object",
             "required": [
                 "email"
@@ -13038,7 +13147,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_invitation.InviteRunnerResponse": {
+        "invitation.InviteRunnerResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -13047,7 +13156,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_invitation.RespondInvitationResponse": {
+        "invitation.RespondInvitationResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -13056,7 +13165,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_joinrequest.JoinRequestResponse": {
+        "joinrequest.JoinRequestResponse": {
             "type": "object",
             "properties": {
                 "created_at": {
@@ -13082,7 +13191,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_joinrequest.PendingCountResponse": {
+        "joinrequest.PendingCountResponse": {
             "type": "object",
             "properties": {
                 "count": {
@@ -13090,7 +13199,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_mpconnect.AuthURLResponse": {
+        "mpconnect.AuthURLResponse": {
             "type": "object",
             "properties": {
                 "auth_url": {
@@ -13101,7 +13210,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_mpconnect.CallbackResponse": {
+        "mpconnect.CallbackResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -13112,7 +13221,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_mpconnect.DeauthWebhookRequest": {
+        "mpconnect.DeauthWebhookRequest": {
             "type": "object",
             "properties": {
                 "user_id": {
@@ -13120,7 +13229,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_mpconnect.StatusResponse": {
+        "mpconnect.StatusResponse": {
             "type": "object",
             "properties": {
                 "account_status": {
@@ -13137,7 +13246,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.AmountPeriod": {
+        "payment.AmountPeriod": {
             "type": "object",
             "properties": {
                 "amount": {
@@ -13151,7 +13260,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.CreatePreferenceRequest": {
+        "payment.CreatePreferenceRequest": {
             "type": "object",
             "required": [
                 "concept",
@@ -13171,7 +13280,7 @@ const docTemplate = `{
                 "items": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.PreferenceItem"
+                        "$ref": "#/definitions/payment.PreferenceItem"
                     }
                 },
                 "seller_id": {
@@ -13179,7 +13288,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.CreatePreferenceResponse": {
+        "payment.CreatePreferenceResponse": {
             "type": "object",
             "properties": {
                 "preference_id": {
@@ -13190,7 +13299,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.HistoryPaymentItem": {
+        "payment.HistoryPaymentItem": {
             "type": "object",
             "properties": {
                 "amount": {
@@ -13230,20 +13339,20 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "team": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.PaymentTeamRef"
+                    "$ref": "#/definitions/payment.PaymentTeamRef"
                 },
                 "tier": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.PaymentTierRef"
+                    "$ref": "#/definitions/payment.PaymentTierRef"
                 },
                 "trainer": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.PaymentTrainerRef"
+                    "$ref": "#/definitions/payment.PaymentTrainerRef"
                 },
                 "type": {
                     "type": "string"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.HistoryPaymentsResponse": {
+        "payment.HistoryPaymentsResponse": {
             "type": "object",
             "properties": {
                 "has_more": {
@@ -13252,12 +13361,12 @@ const docTemplate = `{
                 "payments": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.HistoryPaymentItem"
+                        "$ref": "#/definitions/payment.HistoryPaymentItem"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.MPPaymentStatusCard": {
+        "payment.MPPaymentStatusCard": {
             "type": "object",
             "properties": {
                 "cardholder_name": {
@@ -13280,7 +13389,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.MPPaymentStatusFeeDetail": {
+        "payment.MPPaymentStatusFeeDetail": {
             "type": "object",
             "properties": {
                 "amount": {
@@ -13294,7 +13403,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.MPPaymentStatusIdentif": {
+        "payment.MPPaymentStatusIdentif": {
             "type": "object",
             "properties": {
                 "number": {
@@ -13305,7 +13414,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.MPPaymentStatusPayer": {
+        "payment.MPPaymentStatusPayer": {
             "type": "object",
             "properties": {
                 "email": {
@@ -13318,20 +13427,20 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "identification": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.MPPaymentStatusIdentif"
+                    "$ref": "#/definitions/payment.MPPaymentStatusIdentif"
                 },
                 "last_name": {
                     "type": "string"
                 },
                 "phone": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.MPPaymentStatusPhone"
+                    "$ref": "#/definitions/payment.MPPaymentStatusPhone"
                 },
                 "type": {
                     "type": "string"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.MPPaymentStatusPhone": {
+        "payment.MPPaymentStatusPhone": {
             "type": "object",
             "properties": {
                 "area_code": {
@@ -13342,14 +13451,14 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.MPPaymentStatusResponse": {
+        "payment.MPPaymentStatusResponse": {
             "type": "object",
             "properties": {
                 "captured": {
                     "type": "boolean"
                 },
                 "card": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.MPPaymentStatusCard"
+                    "$ref": "#/definitions/payment.MPPaymentStatusCard"
                 },
                 "coupon_amount": {
                     "type": "number"
@@ -13375,7 +13484,7 @@ const docTemplate = `{
                 "fee_details": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.MPPaymentStatusFeeDetail"
+                        "$ref": "#/definitions/payment.MPPaymentStatusFeeDetail"
                     }
                 },
                 "id": {
@@ -13397,7 +13506,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "payer": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.MPPaymentStatusPayer"
+                    "$ref": "#/definitions/payment.MPPaymentStatusPayer"
                 },
                 "payment_method_id": {
                     "type": "string"
@@ -13418,11 +13527,11 @@ const docTemplate = `{
                     "type": "number"
                 },
                 "transaction_details": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.MPPaymentStatusTransaction"
+                    "$ref": "#/definitions/payment.MPPaymentStatusTransaction"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.MPPaymentStatusTransaction": {
+        "payment.MPPaymentStatusTransaction": {
             "type": "object",
             "properties": {
                 "installment_amount": {
@@ -13439,7 +13548,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.MonthlyAmount": {
+        "payment.MonthlyAmount": {
             "type": "object",
             "properties": {
                 "approved_count": {
@@ -13468,7 +13577,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.ObligationItem": {
+        "payment.ObligationItem": {
             "type": "object",
             "properties": {
                 "amount": {
@@ -13485,14 +13594,14 @@ const docTemplate = `{
                     "type": "number"
                 },
                 "payer": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.PaymentPayerRef"
+                    "$ref": "#/definitions/payment.PaymentPayerRef"
                 },
                 "team": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.PaymentTeamRef"
+                    "$ref": "#/definitions/payment.PaymentTeamRef"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.ObligationsBlock": {
+        "payment.ObligationsBlock": {
             "type": "object",
             "properties": {
                 "amount": {
@@ -13504,7 +13613,7 @@ const docTemplate = `{
                 "items": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.ObligationItem"
+                        "$ref": "#/definitions/payment.ObligationItem"
                     }
                 },
                 "net_amount": {
@@ -13512,7 +13621,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.PaymentPayerRef": {
+        "payment.PaymentPayerRef": {
             "type": "object",
             "properties": {
                 "email": {
@@ -13529,7 +13638,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.PaymentResponse": {
+        "payment.PaymentResponse": {
             "type": "object",
             "properties": {
                 "amount": {
@@ -13576,7 +13685,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.PaymentTeamRef": {
+        "payment.PaymentTeamRef": {
             "type": "object",
             "properties": {
                 "id": {
@@ -13587,7 +13696,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.PaymentTierRef": {
+        "payment.PaymentTierRef": {
             "type": "object",
             "properties": {
                 "id": {
@@ -13601,7 +13710,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.PaymentTrainerRef": {
+        "payment.PaymentTrainerRef": {
             "type": "object",
             "properties": {
                 "id": {
@@ -13615,24 +13724,24 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.PeriodAmounts": {
+        "payment.PeriodAmounts": {
             "type": "object",
             "properties": {
                 "all": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.AmountPeriod"
+                    "$ref": "#/definitions/payment.AmountPeriod"
                 },
                 "current": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.AmountPeriod"
+                    "$ref": "#/definitions/payment.AmountPeriod"
                 },
                 "last": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.AmountPeriod"
+                    "$ref": "#/definitions/payment.AmountPeriod"
                 },
                 "quarter": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.AmountPeriod"
+                    "$ref": "#/definitions/payment.AmountPeriod"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.PreferenceItem": {
+        "payment.PreferenceItem": {
             "type": "object",
             "required": [
                 "quantity",
@@ -13653,7 +13762,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.ProcessPaymentRequest": {
+        "payment.ProcessPaymentRequest": {
             "type": "object",
             "required": [
                 "installments",
@@ -13696,7 +13805,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.ReceivedPaymentItem": {
+        "payment.ReceivedPaymentItem": {
             "type": "object",
             "properties": {
                 "created_at": {
@@ -13730,7 +13839,7 @@ const docTemplate = `{
                     "type": "number"
                 },
                 "payer": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.PaymentPayerRef"
+                    "$ref": "#/definitions/payment.PaymentPayerRef"
                 },
                 "payment_method_id": {
                     "type": "string"
@@ -13745,11 +13854,11 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "team": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.PaymentTeamRef"
+                    "$ref": "#/definitions/payment.PaymentTeamRef"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.ReceivedPaymentsResponse": {
+        "payment.ReceivedPaymentsResponse": {
             "type": "object",
             "properties": {
                 "has_more": {
@@ -13758,18 +13867,18 @@ const docTemplate = `{
                 "payments": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.ReceivedPaymentItem"
+                        "$ref": "#/definitions/payment.ReceivedPaymentItem"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.ReceivedSummaryResponse": {
+        "payment.ReceivedSummaryResponse": {
             "type": "object",
             "properties": {
                 "by_team": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.TeamAmount"
+                        "$ref": "#/definitions/payment.TeamAmount"
                     }
                 },
                 "currency_id": {
@@ -13779,7 +13888,7 @@ const docTemplate = `{
                     "description": "DueThisMonth vence desde hoy hasta fin del mes actual; Overdue es todo\nlo que ya venció sin pagar, de este mes o de meses anteriores (design D4\ny D5). No dependen de la ventana de meses.",
                     "allOf": [
                         {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.ObligationsBlock"
+                            "$ref": "#/definitions/payment.ObligationsBlock"
                         }
                     ]
                 },
@@ -13793,20 +13902,20 @@ const docTemplate = `{
                 "monthly": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.MonthlyAmount"
+                        "$ref": "#/definitions/payment.MonthlyAmount"
                     }
                 },
                 "months": {
                     "type": "integer"
                 },
                 "overdue": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.ObligationsBlock"
+                    "$ref": "#/definitions/payment.ObligationsBlock"
                 },
                 "payers": {
                     "description": "Payers son los corredores con cobros en el historial, para el filtro por\ncorredor del listado. Se ordenan por nombre y apellido.",
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.PaymentPayerRef"
+                        "$ref": "#/definitions/payment.PaymentPayerRef"
                     }
                 },
                 "pending_amount": {
@@ -13823,7 +13932,7 @@ const docTemplate = `{
                     "description": "PendingPeriods y RejectedPeriods son los montos y cantidades de cuotas\npara el selector de los KPIs. PendingPeriods sale de las obligaciones\nesperadas (cuotas sin pagar), no de los intentos de pago; RejectedPeriods\nsí sale de los intentos rechazados.",
                     "allOf": [
                         {
-                            "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.PeriodAmounts"
+                            "$ref": "#/definitions/payment.PeriodAmounts"
                         }
                     ]
                 },
@@ -13837,11 +13946,11 @@ const docTemplate = `{
                     "type": "number"
                 },
                 "rejected_periods": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.PeriodAmounts"
+                    "$ref": "#/definitions/payment.PeriodAmounts"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.TeamAmount": {
+        "payment.TeamAmount": {
             "type": "object",
             "properties": {
                 "approved_count": {
@@ -13870,7 +13979,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.TestCardTokenRequest": {
+        "payment.TestCardTokenRequest": {
             "type": "object",
             "required": [
                 "card_number",
@@ -13912,7 +14021,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.TestCardTokenResponse": {
+        "payment.TestCardTokenResponse": {
             "type": "object",
             "properties": {
                 "token": {
@@ -13920,7 +14029,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.UpcomingPaymentItem": {
+        "payment.UpcomingPaymentItem": {
             "type": "object",
             "properties": {
                 "amount": {
@@ -13942,31 +14051,31 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "team": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.PaymentTeamRef"
+                    "$ref": "#/definitions/payment.PaymentTeamRef"
                 },
                 "tier": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.PaymentTierRef"
+                    "$ref": "#/definitions/payment.PaymentTierRef"
                 },
                 "trainer": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.PaymentTrainerRef"
+                    "$ref": "#/definitions/payment.PaymentTrainerRef"
                 },
                 "type": {
                     "type": "string"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.UpcomingPaymentsResponse": {
+        "payment.UpcomingPaymentsResponse": {
             "type": "object",
             "properties": {
                 "items": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_payment.UpcomingPaymentItem"
+                        "$ref": "#/definitions/payment.UpcomingPaymentItem"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_payment.WebhookNotification": {
+        "payment.WebhookNotification": {
             "type": "object",
             "properties": {
                 "action": {
@@ -13991,7 +14100,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_permission.CreatePermissionRequest": {
+        "permission.CreatePermissionRequest": {
             "type": "object",
             "required": [
                 "name"
@@ -14007,7 +14116,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_permission.DeletePermissionResponse": {
+        "permission.DeletePermissionResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -14016,7 +14125,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_permission.PermissionResponse": {
+        "permission.PermissionResponse": {
             "type": "object",
             "properties": {
                 "created_at": {
@@ -14041,7 +14150,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_permission.UpdatePermissionRequest": {
+        "permission.UpdatePermissionRequest": {
             "type": "object",
             "properties": {
                 "description": {
@@ -14054,7 +14163,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_platformsettings.MarketplaceFeeResponse": {
+        "platformsettings.MarketplaceFeeResponse": {
             "type": "object",
             "properties": {
                 "marketplace_fee_percent": {
@@ -14065,7 +14174,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_platformsettings.UpdateMarketplaceFeeRequest": {
+        "platformsettings.UpdateMarketplaceFeeRequest": {
             "type": "object",
             "required": [
                 "marketplace_fee_percent"
@@ -14078,7 +14187,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_pushtoken.RegisterPushTokenRequest": {
+        "pushtoken.RegisterPushTokenRequest": {
             "type": "object",
             "required": [
                 "platform",
@@ -14093,7 +14202,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_pushtoken.RegisterPushTokenResponse": {
+        "pushtoken.RegisterPushTokenResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -14101,7 +14210,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_role.CreateRoleRequest": {
+        "role.CreateRoleRequest": {
             "type": "object",
             "required": [
                 "name"
@@ -14117,7 +14226,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_role.DeleteRoleResponse": {
+        "role.DeleteRoleResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -14126,7 +14235,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_role.RoleResponse": {
+        "role.RoleResponse": {
             "type": "object",
             "properties": {
                 "created_at": {
@@ -14151,7 +14260,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_role.UpdateRoleRequest": {
+        "role.UpdateRoleRequest": {
             "type": "object",
             "properties": {
                 "description": {
@@ -14164,7 +14273,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_runnersession.CreateRunnerSessionRequest": {
+        "runnersession.CreateRunnerSessionRequest": {
             "type": "object",
             "required": [
                 "start_date"
@@ -14182,26 +14291,26 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_runnersession.MutationResponse": {
+        "runnersession.MutationResponse": {
             "type": "object",
             "properties": {
                 "data": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_runnersession.RunnerSessionResponse"
+                    "$ref": "#/definitions/runnersession.RunnerSessionResponse"
                 },
                 "message": {
                     "type": "string"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_runnersession.RunnerSessionListResponse": {
+        "runnersession.RunnerSessionListResponse": {
             "type": "object",
             "properties": {
                 "data": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_runnersession.RunnerSessionResponse"
+                    "$ref": "#/definitions/runnersession.RunnerSessionResponse"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_runnersession.RunnerSessionResponse": {
+        "runnersession.RunnerSessionResponse": {
             "type": "object",
             "properties": {
                 "athlete_user_id": {
@@ -14227,7 +14336,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_runnersession.RunnerStatusRequest": {
+        "runnersession.RunnerStatusRequest": {
             "type": "object",
             "required": [
                 "status"
@@ -14241,7 +14350,41 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_session.SessionExerciseRequest": {
+        "services.PermissionsQueryResponse": {
+            "type": "object",
+            "properties": {
+                "roles": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/services.RolePermission"
+                    }
+                },
+                "user_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "services.RolePermission": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "permissions": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "tier": {
+                    "type": "string"
+                }
+            }
+        },
+        "session.SessionExerciseRequest": {
             "type": "object",
             "required": [
                 "exercise_id",
@@ -14262,7 +14405,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_session.SessionExerciseResponse": {
+        "session.SessionExerciseResponse": {
             "type": "object",
             "properties": {
                 "exercise_id": {
@@ -14282,7 +14425,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_session.SessionRequest": {
+        "session.SessionRequest": {
             "type": "object",
             "required": [
                 "exercises",
@@ -14296,7 +14439,7 @@ const docTemplate = `{
                 "exercises": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_session.SessionExerciseRequest"
+                        "$ref": "#/definitions/session.SessionExerciseRequest"
                     }
                 },
                 "name": {
@@ -14307,7 +14450,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_session.SessionResponse": {
+        "session.SessionResponse": {
             "type": "object",
             "properties": {
                 "created_at": {
@@ -14319,7 +14462,7 @@ const docTemplate = `{
                 "exercises": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_session.SessionExerciseResponse"
+                        "$ref": "#/definitions/session.SessionExerciseResponse"
                     }
                 },
                 "id": {
@@ -14336,18 +14479,18 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_sessionmessage.MessagesListResponse": {
+        "sessionmessage.MessagesListResponse": {
             "type": "object",
             "properties": {
                 "messages": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_sessionmessage.SessionMessageResponse"
+                        "$ref": "#/definitions/sessionmessage.SessionMessageResponse"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_sessionmessage.SendMessageRequest": {
+        "sessionmessage.SendMessageRequest": {
             "type": "object",
             "required": [
                 "body",
@@ -14375,7 +14518,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_sessionmessage.SessionMessageResponse": {
+        "sessionmessage.SessionMessageResponse": {
             "type": "object",
             "properties": {
                 "body": {
@@ -14413,7 +14556,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_team.CreateTeamRequest": {
+        "team.CreateTeamRequest": {
             "type": "object",
             "required": [
                 "max_members",
@@ -14462,7 +14605,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_team.DeleteTeamResponse": {
+        "team.DeleteTeamResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -14471,7 +14614,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_team.TeamResponse": {
+        "team.TeamResponse": {
             "type": "object",
             "properties": {
                 "can_receive_payments": {
@@ -14568,7 +14711,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_team.TeamSearchResponse": {
+        "team.TeamSearchResponse": {
             "type": "object",
             "properties": {
                 "has_more": {
@@ -14577,12 +14720,12 @@ const docTemplate = `{
                 "teams": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_team.TeamSearchResult"
+                        "$ref": "#/definitions/team.TeamSearchResult"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_team.TeamSearchResult": {
+        "team.TeamSearchResult": {
             "type": "object",
             "properties": {
                 "can_receive_payments": {
@@ -14628,7 +14771,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_team.UpdateTeamAddressRequest": {
+        "team.UpdateTeamAddressRequest": {
             "type": "object",
             "properties": {
                 "city": {
@@ -14661,7 +14804,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_team.UpdateTeamRequest": {
+        "team.UpdateTeamRequest": {
             "type": "object",
             "properties": {
                 "description": {
@@ -14702,7 +14845,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_teambio.MembershipInfo": {
+        "teambio.MembershipInfo": {
             "type": "object",
             "properties": {
                 "init_amount": {
@@ -14719,7 +14862,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_teambio.MercadoPagoCheckout": {
+        "teambio.MercadoPagoCheckout": {
             "type": "object",
             "properties": {
                 "concept": {
@@ -14733,7 +14876,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_teambio.NextInstallmentInfo": {
+        "teambio.NextInstallmentInfo": {
             "type": "object",
             "properties": {
                 "blocked_date": {
@@ -14753,7 +14896,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_teambio.TeamInfo": {
+        "teambio.TeamInfo": {
             "type": "object",
             "properties": {
                 "id": {
@@ -14767,7 +14910,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_teambio.TeamMemberSubscriptionInfo": {
+        "teambio.TeamMemberSubscriptionInfo": {
             "type": "object",
             "properties": {
                 "has_debt": {
@@ -14790,33 +14933,33 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_teambio.TeamSubscriptionResponse": {
+        "teambio.TeamSubscriptionResponse": {
             "type": "object",
             "properties": {
                 "has_debt": {
                     "type": "boolean"
                 },
                 "membership": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_teambio.MembershipInfo"
+                    "$ref": "#/definitions/teambio.MembershipInfo"
                 },
                 "mercadopago": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_teambio.MercadoPagoCheckout"
+                    "$ref": "#/definitions/teambio.MercadoPagoCheckout"
                 },
                 "next_installment": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_teambio.NextInstallmentInfo"
+                    "$ref": "#/definitions/teambio.NextInstallmentInfo"
                 },
                 "team": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_teambio.TeamInfo"
+                    "$ref": "#/definitions/teambio.TeamInfo"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_teambio.TeamSubscriptionsResponse": {
+        "teambio.TeamSubscriptionsResponse": {
             "type": "object",
             "properties": {
                 "members": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_teambio.TeamMemberSubscriptionInfo"
+                        "$ref": "#/definitions/teambio.TeamMemberSubscriptionInfo"
                     }
                 },
                 "membership_fee": {
@@ -14827,7 +14970,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_teamconfiguration.TeamConfiguration": {
+        "teamconfiguration.TeamConfiguration": {
             "type": "object",
             "properties": {
                 "max_members": {
@@ -14838,7 +14981,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_teamuser.AddTeamUserRequest": {
+        "teamuser.AddTeamUserRequest": {
             "type": "object",
             "required": [
                 "role_in_team",
@@ -14855,7 +14998,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_teamuser.RemoveTeamUserResponse": {
+        "teamuser.RemoveTeamUserResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -14864,7 +15007,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_teamuser.TeamUserResponse": {
+        "teamuser.TeamUserResponse": {
             "type": "object",
             "properties": {
                 "assignment_date": {
@@ -14893,7 +15036,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_tier.CreateTierRequest": {
+        "tier.CreateTierRequest": {
             "type": "object",
             "required": [
                 "name",
@@ -14922,7 +15065,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_tier.DeleteTierResponse": {
+        "tier.DeleteTierResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -14931,7 +15074,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_tier.TierResponse": {
+        "tier.TierResponse": {
             "type": "object",
             "properties": {
                 "created_at": {
@@ -14976,7 +15119,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_tier.UpdateTierRequest": {
+        "tier.UpdateTierRequest": {
             "type": "object",
             "properties": {
                 "description": {
@@ -14997,7 +15140,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_tierpermission.AssignPermissionRequest": {
+        "tierpermission.AssignPermissionRequest": {
             "type": "object",
             "required": [
                 "permission_id"
@@ -15009,7 +15152,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_tierpermission.DeleteTierPermissionResponse": {
+        "tierpermission.DeleteTierPermissionResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -15018,18 +15161,18 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_tierpermission.ListTierPermissionsResponse": {
+        "tierpermission.ListTierPermissionsResponse": {
             "type": "object",
             "properties": {
                 "permissions": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tierpermission.TierPermissionListItem"
+                        "$ref": "#/definitions/tierpermission.TierPermissionListItem"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_tierpermission.TierPermissionListItem": {
+        "tierpermission.TierPermissionListItem": {
             "type": "object",
             "properties": {
                 "permission_id": {
@@ -15042,7 +15185,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_tierpermission.TierPermissionResponse": {
+        "tierpermission.TierPermissionResponse": {
             "type": "object",
             "properties": {
                 "asignation_date": {
@@ -15063,7 +15206,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_tiersubscription.CancelSubscriptionResponse": {
+        "tiersubscription.CancelSubscriptionResponse": {
             "type": "object",
             "properties": {
                 "subscription_id": {
@@ -15074,7 +15217,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_tiersubscription.ChangeTierRequest": {
+        "tiersubscription.ChangeTierRequest": {
             "type": "object",
             "required": [
                 "tier_id"
@@ -15086,7 +15229,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_tiersubscription.ChangeTierResponse": {
+        "tiersubscription.ChangeTierResponse": {
             "type": "object",
             "properties": {
                 "blocked_date": {
@@ -15102,7 +15245,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "mercadopago": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tiersubscription.MercadoPagoInfo"
+                    "$ref": "#/definitions/tiersubscription.MercadoPagoInfo"
                 },
                 "next_due_date": {
                     "type": "string"
@@ -15111,7 +15254,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "role": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tiersubscription.RoleInfo"
+                    "$ref": "#/definitions/tiersubscription.RoleInfo"
                 },
                 "subscription_id": {
                     "type": "integer"
@@ -15120,11 +15263,11 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "tier": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tiersubscription.TierInfo"
+                    "$ref": "#/definitions/tiersubscription.TierInfo"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_tiersubscription.CurrentSubscriptionResponse": {
+        "tiersubscription.CurrentSubscriptionResponse": {
             "type": "object",
             "properties": {
                 "blocked_date": {
@@ -15140,7 +15283,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "mercadopago": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tiersubscription.MercadoPagoInfo"
+                    "$ref": "#/definitions/tiersubscription.MercadoPagoInfo"
                 },
                 "next_due_date": {
                     "type": "string"
@@ -15149,7 +15292,7 @@ const docTemplate = `{
                     "type": "integer"
                 },
                 "role": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tiersubscription.RoleInfo"
+                    "$ref": "#/definitions/tiersubscription.RoleInfo"
                 },
                 "subscription_id": {
                     "type": "integer"
@@ -15158,11 +15301,11 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "tier": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_tiersubscription.TierInfo"
+                    "$ref": "#/definitions/tiersubscription.TierInfo"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_tiersubscription.MercadoPagoInfo": {
+        "tiersubscription.MercadoPagoInfo": {
             "type": "object",
             "properties": {
                 "public_key": {
@@ -15170,7 +15313,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_tiersubscription.RoleInfo": {
+        "tiersubscription.RoleInfo": {
             "type": "object",
             "properties": {
                 "id": {
@@ -15181,7 +15324,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_tiersubscription.TierInfo": {
+        "tiersubscription.TierInfo": {
             "type": "object",
             "properties": {
                 "hierarchy": {
@@ -15198,7 +15341,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_trainingplan.Location": {
+        "trainingplan.Location": {
             "type": "object",
             "properties": {
                 "label": {
@@ -15212,15 +15355,15 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_trainingplan.PlanDayRequest": {
+        "trainingplan.PlanActivityPayload": {
             "type": "object",
             "required": [
                 "kind",
-                "sequence_no"
+                "position"
             ],
             "properties": {
                 "default_location": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.Location"
+                    "$ref": "#/definitions/trainingplan.Location"
                 },
                 "default_presencial": {
                     "type": "boolean"
@@ -15237,7 +15380,7 @@ const docTemplate = `{
                 "other_name": {
                     "type": "string"
                 },
-                "sequence_no": {
+                "position": {
                     "type": "integer"
                 },
                 "session_id": {
@@ -15245,11 +15388,11 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_trainingplan.PlanDayResponse": {
+        "trainingplan.PlanActivityResponse": {
             "type": "object",
             "properties": {
                 "default_location": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.Location"
+                    "$ref": "#/definitions/trainingplan.Location"
                 },
                 "default_presencial": {
                     "type": "boolean"
@@ -15269,7 +15412,7 @@ const docTemplate = `{
                 "other_name": {
                     "type": "string"
                 },
-                "sequence_no": {
+                "position": {
                     "type": "integer"
                 },
                 "session_id": {
@@ -15277,18 +15420,53 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_trainingplan.TrainingPlanRequest": {
+        "trainingplan.PlanDaySlot": {
             "type": "object",
             "required": [
+                "sequence_no"
+            ],
+            "properties": {
+                "activities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/trainingplan.PlanActivityPayload"
+                    }
+                },
+                "sequence_no": {
+                    "type": "integer"
+                }
+            }
+        },
+        "trainingplan.PlanDaySlotResponse": {
+            "type": "object",
+            "properties": {
+                "activities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/trainingplan.PlanActivityResponse"
+                    }
+                },
+                "sequence_no": {
+                    "type": "integer"
+                }
+            }
+        },
+        "trainingplan.TrainingPlanRequest": {
+            "type": "object",
+            "required": [
+                "day_count",
                 "days",
                 "name",
                 "owner_id"
             ],
             "properties": {
+                "day_count": {
+                    "type": "integer"
+                },
                 "days": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.PlanDayRequest"
+                        "$ref": "#/definitions/trainingplan.PlanDaySlot"
                     }
                 },
                 "description": {
@@ -15302,16 +15480,19 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_trainingplan.TrainingPlanResponse": {
+        "trainingplan.TrainingPlanResponse": {
             "type": "object",
             "properties": {
                 "created_at": {
                     "type": "string"
                 },
+                "day_count": {
+                    "type": "integer"
+                },
                 "days": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.PlanDayResponse"
+                        "$ref": "#/definitions/trainingplan.PlanDaySlotResponse"
                     }
                 },
                 "description": {
@@ -15331,13 +15512,16 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_trainingplan.TrainingPlanUpdateRequest": {
+        "trainingplan.TrainingPlanUpdateRequest": {
             "type": "object",
             "properties": {
+                "day_count": {
+                    "type": "integer"
+                },
                 "days": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_trainingplan.PlanDayRequest"
+                        "$ref": "#/definitions/trainingplan.PlanDaySlot"
                     }
                 },
                 "description": {
@@ -15348,18 +15532,18 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_user.BatchLookupResponse": {
+        "user.BatchLookupResponse": {
             "type": "object",
             "properties": {
                 "results": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_user.SearchResultItem"
+                        "$ref": "#/definitions/user.SearchResultItem"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_user.ChangePasswordRequest": {
+        "user.ChangePasswordRequest": {
             "type": "object",
             "required": [
                 "confirm_password",
@@ -15378,7 +15562,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_user.ChangePasswordResponse": {
+        "user.ChangePasswordResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -15386,18 +15570,18 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_user.SearchResponse": {
+        "user.SearchResponse": {
             "type": "object",
             "properties": {
                 "results": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_user.SearchResultItem"
+                        "$ref": "#/definitions/user.SearchResultItem"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_user.SearchResultItem": {
+        "user.SearchResultItem": {
             "type": "object",
             "properties": {
                 "email": {
@@ -15418,7 +15602,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_user.StatusChangeRequest": {
+        "user.StatusChangeRequest": {
             "type": "object",
             "required": [
                 "status"
@@ -15429,7 +15613,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_user.UserUpdateRequest": {
+        "user.UserUpdateRequest": {
             "type": "object",
             "properties": {
                 "allow_team_invitations": {
@@ -15485,7 +15669,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_user.UserUpdateResponse": {
+        "user.UserUpdateResponse": {
             "type": "object",
             "properties": {
                 "allow_team_invitations": {
@@ -15550,7 +15734,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_userrole.ActivateEntrenadorRequest": {
+        "userrole.ActivateEntrenadorRequest": {
             "type": "object",
             "required": [
                 "password"
@@ -15566,7 +15750,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_userrole.AssignRoleRequest": {
+        "userrole.AssignRoleRequest": {
             "type": "object",
             "required": [
                 "role_id"
@@ -15582,7 +15766,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_userrole.RemoveRoleResponse": {
+        "userrole.RemoveRoleResponse": {
             "type": "object",
             "properties": {
                 "message": {
@@ -15591,7 +15775,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_userrole.UserRoleResponse": {
+        "userrole.UserRoleResponse": {
             "type": "object",
             "properties": {
                 "assignment_date": {
@@ -15620,7 +15804,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_workoutfeedback.CreateFeedbackRequest": {
+        "workoutfeedback.CreateFeedbackRequest": {
             "type": "object",
             "required": [
                 "assigned_exercise_id",
@@ -15700,7 +15884,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_workoutfeedback.CreatePointsRequest": {
+        "workoutfeedback.CreatePointsRequest": {
             "type": "object",
             "required": [
                 "points"
@@ -15709,23 +15893,23 @@ const docTemplate = `{
                 "points": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.PointInput"
+                        "$ref": "#/definitions/workoutfeedback.PointInput"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_workoutfeedback.MutationResponse": {
+        "workoutfeedback.MutationResponse": {
             "type": "object",
             "properties": {
                 "data": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.WorkoutFeedbackResponse"
+                    "$ref": "#/definitions/workoutfeedback.WorkoutFeedbackResponse"
                 },
                 "message": {
                     "type": "string"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_workoutfeedback.PointInput": {
+        "workoutfeedback.PointInput": {
             "type": "object",
             "required": [
                 "recorded_at"
@@ -15751,18 +15935,18 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_workoutfeedback.PointsListResponse": {
+        "workoutfeedback.PointsListResponse": {
             "type": "object",
             "properties": {
                 "data": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.WorkoutFeedbackPointResponse"
+                        "$ref": "#/definitions/workoutfeedback.WorkoutFeedbackPointResponse"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_workoutfeedback.PointsMutationData": {
+        "workoutfeedback.PointsMutationData": {
             "type": "object",
             "properties": {
                 "created": {
@@ -15773,29 +15957,29 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_workoutfeedback.PointsMutationResponse": {
+        "workoutfeedback.PointsMutationResponse": {
             "type": "object",
             "properties": {
                 "data": {
-                    "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.PointsMutationData"
+                    "$ref": "#/definitions/workoutfeedback.PointsMutationData"
                 },
                 "message": {
                     "type": "string"
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_workoutfeedback.SearchResponse": {
+        "workoutfeedback.SearchResponse": {
             "type": "object",
             "properties": {
                 "data": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.WorkoutFeedbackResponse"
+                        "$ref": "#/definitions/workoutfeedback.WorkoutFeedbackResponse"
                     }
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_workoutfeedback.UpdateFeedbackRequest": {
+        "workoutfeedback.UpdateFeedbackRequest": {
             "type": "object",
             "properties": {
                 "active_duration_ms": {
@@ -15866,7 +16050,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_workoutfeedback.WorkoutFeedbackHistoryItem": {
+        "workoutfeedback.WorkoutFeedbackHistoryItem": {
             "type": "object",
             "properties": {
                 "active_duration_ms": {
@@ -15934,25 +16118,25 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_workoutfeedback.WorkoutFeedbackHistoryResponse": {
+        "workoutfeedback.WorkoutFeedbackHistoryResponse": {
             "type": "object",
             "properties": {
                 "available_athletes": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dbs.IDName"
+                        "$ref": "#/definitions/dbs.IDName"
                     }
                 },
                 "available_exercises": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_dbs.IDName"
+                        "$ref": "#/definitions/dbs.IDName"
                     }
                 },
                 "items": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_domains_workoutfeedback.WorkoutFeedbackHistoryItem"
+                        "$ref": "#/definitions/workoutfeedback.WorkoutFeedbackHistoryItem"
                     }
                 },
                 "page": {
@@ -15966,7 +16150,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_workoutfeedback.WorkoutFeedbackPointResponse": {
+        "workoutfeedback.WorkoutFeedbackPointResponse": {
             "type": "object",
             "properties": {
                 "exercise_instance_id": {
@@ -15995,7 +16179,7 @@ const docTemplate = `{
                 }
             }
         },
-        "simple-arq-golang_cmd_api_domains_workoutfeedback.WorkoutFeedbackResponse": {
+        "workoutfeedback.WorkoutFeedbackResponse": {
             "type": "object",
             "properties": {
                 "active_duration_ms": {
@@ -16084,52 +16268,18 @@ const docTemplate = `{
                     "type": "number"
                 }
             }
-        },
-        "simple-arq-golang_cmd_api_services.PermissionsQueryResponse": {
-            "type": "object",
-            "properties": {
-                "roles": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/simple-arq-golang_cmd_api_services.RolePermission"
-                    }
-                },
-                "user_id": {
-                    "type": "integer"
-                }
-            }
-        },
-        "simple-arq-golang_cmd_api_services.RolePermission": {
-            "type": "object",
-            "properties": {
-                "id": {
-                    "type": "integer"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "permissions": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "tier": {
-                    "type": "string"
-                }
-            }
         }
     }
 }`
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "1.0.0",
+	Version:          "1.0",
 	Host:             "localhost:8080",
 	BasePath:         "/",
 	Schemes:          []string{},
-	Title:            "Simple Arq Golang API",
-	Description:      "Base scaffolding for Go APIs with Gin framework",
+	Title:            "Paceron Backend API",
+	Description:      "API para el registro y gestión de usuarios de Paceron",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

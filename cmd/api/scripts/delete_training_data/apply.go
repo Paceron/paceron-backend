@@ -53,7 +53,7 @@ func applyPlan(db *gorm.DB, p *plan) (*appliedCounts, error) {
 		if err := deleteRows(tx, &dbs.RunnerSession{}, "id", runnerSessionIDs(p.runnerSessions), &res.RunnerSessions); err != nil {
 			return fmt.Errorf("borrar runner_session: %w", err)
 		}
-		if err := deleteRows(tx, &dbs.GroupCalendarDay{}, "id", p.dayIDs, &res.Days); err != nil {
+		if err := deleteRows(tx, &dbs.GroupAssignment{}, "id", p.dayIDs, &res.Days); err != nil {
 			return fmt.Errorf("borrar días de calendario: %w", err)
 		}
 

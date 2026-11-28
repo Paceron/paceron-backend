@@ -100,7 +100,7 @@ func TestCalendarService_Stamp_BatchWriteQueriesConstantes(t *testing.T) {
 	plan := &dbs.TrainingPlan{OwnerID: owner.ID, Name: "Batch plan"}
 	require.NoError(t, db.Create(plan).Error)
 	aID, bID := sessionA.ID, sessionB.ID
-	planDays := []dbs.PlanDay{
+	planDays := []dbs.PlanActivity{
 		{PlanID: plan.ID, SequenceNo: 1, Kind: "training", SessionID: &aID},
 		{PlanID: plan.ID, SequenceNo: 2, Kind: "training", SessionID: &bID},
 		{PlanID: plan.ID, SequenceNo: 3, Kind: "training", SessionID: &aID},
@@ -111,8 +111,8 @@ func TestCalendarService_Stamp_BatchWriteQueriesConstantes(t *testing.T) {
 	counter := 0
 	counting := txCountingDB(t, db, &counter)
 	svc := NewCalendarService(
-		daos.NewGroupCalendarDayDao(counting), daos.NewGroupDao(counting), daos.NewTeamDao(counting),
-		daos.NewGroupUserDao(counting), nil, daos.NewTrainingPlanDao(counting), daos.NewPlanDayDao(counting), nil, counting,
+		daos.NewGroupAssignmentDao(counting), daos.NewGroupDao(counting), daos.NewTeamDao(counting),
+		daos.NewGroupUserDao(counting), nil, daos.NewTrainingPlanDao(counting), daos.NewPlanActivityDao(counting), nil, counting,
 	)
 
 	resp, err := svc.Stamp(nil, group.ID, owner.ID, calendar.StampRequest{PlanID: plan.ID, StartDate: time.Now().AddDate(0, 0, 60).Format("2006-01-02")})
@@ -126,9 +126,9 @@ func TestCalendarService_Stamp_BatchWriteQueriesConstantes(t *testing.T) {
 	counter = 0
 	bigPlan := &dbs.TrainingPlan{OwnerID: owner.ID, Name: "Batch plan 30"}
 	require.NoError(t, db.Create(bigPlan).Error)
-	bigDays := make([]dbs.PlanDay, 30)
+	bigDays := make([]dbs.PlanActivity, 30)
 	for i := 0; i < 30; i++ {
-		bigDays[i] = dbs.PlanDay{PlanID: bigPlan.ID, SequenceNo: i + 1, Kind: "training", SessionID: &aID}
+		bigDays[i] = dbs.PlanActivity{PlanID: bigPlan.ID, SequenceNo: i + 1, Kind: "training", SessionID: &aID}
 	}
 	require.NoError(t, db.Create(&bigDays).Error)
 
@@ -141,16 +141,18 @@ func TestCalendarService_Stamp_BatchWriteQueriesConstantes(t *testing.T) {
 	// guard de todas las fechas es una única SELECT IN dentro de la tx,
 	// evaluada en memoria con el mismo orden/mensajes que el loop por fecha.
 	//
-	// 14 fijo: 1 auth (grupo+owner) + 1 plan + 1 planDays + 1 savepoint +
+	// 15 fijo: 1 auth (grupo+owner) + 1 plan + 1 planDays + 1 savepoint +
 	// 1 lecturas de guard batch + 3 catálogo + 3 inserts instancias +
-	// 1 UpsertMany + 2 detalle post-commit + 1 commit.
-	assert.Equal(t, 14, dayQueries, "stamp 4 días: sin lectura guard +1/día")
+	// 1 DELETE del lote + 1 InsertMany + 2 detalle post-commit + 1 commit.
+	// El DELETE reemplazó al ON CONFLICT del viejo UpsertMany y es uno solo
+	// para todo el lote, así que el write path sigue sin término por fecha.
+	assert.Equal(t, 15, dayQueries, "stamp 4 días: sin lectura guard +1/día")
 	assert.Equal(t, dayQueries, counter, "stamp de 30 días = exactamente el mismo write path (sin término lineal)")
 
 	// Contenido batch correcto: cada día tiene su propia instancia con links.
 	// La ventana parsea la fecha literal (como StartDate): .UTC() sobre el
 	// instante de la tarde local cambia el día y se come el primer row.
-	days := make([]dbs.GroupCalendarDay, 0)
+	days := make([]dbs.GroupAssignment, 0)
 	startStr := time.Now().AddDate(0, 0, 120).Format("2006-01-02")
 	start, _ := time.Parse("2006-01-02", startStr)
 	require.NoError(t, db.Where("group_id = ? AND date >= ? AND date <= ?", group.ID, start, start.AddDate(0, 0, 29)).Order("date").Find(&days).Error)
@@ -176,7 +178,7 @@ func TestCalendarService_Stamp_BatchWriteQueriesConstantes(t *testing.T) {
 func TestCalendarService_Bulk_BatchWriteQueriesConstantes(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "dbbulktime")
-	dao := daos.NewGroupCalendarDayDao(db)
+	dao := daos.NewGroupAssignmentDao(db)
 
 	counter := 0
 	counting := txCountingDB(t, db, &counter)
@@ -192,20 +194,24 @@ func TestCalendarService_Bulk_BatchWriteQueriesConstantes(t *testing.T) {
 		return out
 	}
 
-	resp, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: fechas(3), Kind: "rest"})
+	resp, err := svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: fechas(3), Kind: "other", OtherName: strPtr("Descanso activo")})
 	require.NoError(t, err)
 	require.Len(t, resp.Days, 3)
 	dayQueries := counter
 	t.Logf("bulk 3 días: %d queries", dayQueries)
 
 	counter = 0
-	resp, err = svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: fechas(10), Kind: "rest"})
+	resp, err = svc.Bulk(nil, group.ID, owner.ID, calendar.BulkRequest{Dates: fechas(10), Kind: "other", OtherName: strPtr("Descanso activo")})
 	require.NoError(t, err)
 	require.Len(t, resp.Days, 10)
 	t.Logf("bulk 10 días: %d queries", counter)
 	assert.Equal(t, dayQueries, counter, "bulk de 10 días = mismo write path constante (sin término lineal por fecha)")
 	// 4 fijo (el commit del pool de conteo se incrementa aparte): 1 auth
-	// (grupo+owner) + 1 savepoint + 1 lectura de guard batch + 1 UpsertMany;
-	// días rest sin instancia → el detalle post-commit no agrega.
-	assert.Equal(t, 4, dayQueries, "bulk 3 días: 1 auth + savepoint + guard batch + UpsertMany")
+	// (grupo+owner) + 1 savepoint + 1 lectura de guard batch + 1 InsertMany;
+	// días rest sin instancia → el detalle post-commit no agrega. Sin DELETE
+	// (Tarea 17: bulk pasó a ser aditivo, §8.3 — ya no reemplaza lo que la
+	// fecha tenía, así que no hay nada que borrar antes de insertar), la
+	// cuenta bajó de 5 a 4 respecto de antes, pero sigue siendo constante en
+	// cantidad de fechas, que es la invariante real que este test protege.
+	assert.Equal(t, 4, dayQueries, "bulk 3 días: 1 auth + savepoint + guard batch + InsertMany")
 }

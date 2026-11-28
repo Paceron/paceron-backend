@@ -10,9 +10,9 @@ type BulkRequest struct {
 	SessionID          *int64                 `json:"session_id"`
 	OtherName          *string                `json:"other_name"`
 	IsPresencial       *bool                  `json:"is_presencial"`
-	PresencialTimeFrom *string                `json:"presencial_time_from"`
-	PresencialTimeTo   *string                `json:"presencial_time_to"`
-	PresencialLocation *trainingplan.Location `json:"presencial_location"`
+	PresencialTimeFrom *string                `json:"time_from"`
+	PresencialTimeTo   *string                `json:"time_to"`
+	PresencialLocation *trainingplan.Location `json:"location"`
 }
 
 // BulkClearRequest es el body de POST /groups/{id}/calendar/bulk-clear.

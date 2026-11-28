@@ -176,7 +176,7 @@ func TestNoLeak_CalendarGetRange_DBFailureKeepsContractMessage(t *testing.T) {
 	owner, group := task3OwnerGroup(t, db, "injnl01")
 	failing := testutils.FailingDB(t, db, func(op string) bool { return op == "select" })
 	svc := NewCalendarService(
-		daos.NewGroupCalendarDayDao(failing), daos.NewGroupDao(db), daos.NewTeamDao(db),
+		daos.NewGroupAssignmentDao(failing), daos.NewGroupDao(db), daos.NewTeamDao(db),
 		daos.NewGroupUserDao(db), nil, nil, nil, nil, failing,
 	)
 

@@ -174,8 +174,8 @@ func baseInstanceDao(access bool) *mockSessionInstanceDao {
 }
 
 func dayForOwner(owner int64) (*mockGroupCalendarDao, *mockGroupDao, *mockTeamDao) {
-	dayDao := &mockGroupCalendarDao{findBySessionInstanceIDFn: func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupCalendarDay, error) {
-		return &dbs.GroupCalendarDay{ID: 5, GroupID: 3}, nil
+	dayDao := &mockGroupCalendarDao{findBySessionInstanceIDFn: func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, error) {
+		return &dbs.GroupAssignment{ID: 5, GroupID: 3}, nil
 	}}
 	groupDao := &mockGroupDao{findByIDFn: func(ctx *gin.Context, id int64) (*dbs.Group, error) {
 		return &dbs.Group{ID: id, TeamID: 77}, nil
@@ -262,7 +262,7 @@ func TestSessionMessageService_Create_SenderRoleRunner(t *testing.T) {
 
 func TestSessionMessageService_Create_SenderRoleRunnerWithoutDay(t *testing.T) {
 	messageDao := &mockSessionMessageDao{}
-	dayDao := &mockGroupCalendarDao{findBySessionInstanceIDFn: func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupCalendarDay, error) {
+	dayDao := &mockGroupCalendarDao{findBySessionInstanceIDFn: func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, error) {
 		return nil, nil
 	}}
 	svc := sessionMessageSvcWith(messageDao, baseInstanceDao(true), dayDao, &mockGroupDao{}, &mockTeamDao{})

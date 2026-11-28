@@ -287,7 +287,7 @@ func ensureNoUnownedFullReferences(db *gorm.DB, state *fullCleanupState) error {
 
 func validateFullCatalogReferences(db *gorm.DB, state *fullCleanupState) error {
 	if len(state.sessions) > 0 {
-		plans := db.Model(&dbs.PlanDay{}).Where("session_id IN ?", state.sessions)
+		plans := db.Model(&dbs.PlanActivity{}).Where("session_id IN ?", state.sessions)
 		if len(state.plans) > 0 {
 			plans = plans.Where("plan_id NOT IN ?", state.plans)
 		}
@@ -296,7 +296,7 @@ func validateFullCatalogReferences(db *gorm.DB, state *fullCleanupState) error {
 			return err
 		}
 		if count > 0 {
-			return fmt.Errorf("sesiones full referenciadas por plan_days ajenos; cleanup abortado")
+			return fmt.Errorf("sesiones full referenciadas por plan_activities ajenos; cleanup abortado")
 		}
 	}
 	if len(state.exercises) > 0 {
@@ -318,11 +318,27 @@ func validateFullCatalogReferences(db *gorm.DB, state *fullCleanupState) error {
 func collectFullCalendarRows(db *gorm.DB, state *fullCleanupState) error {
 	if id := state.planByName["full_21_days"]; id > 0 {
 		var dates []time.Time
-		if err := db.Model(&dbs.GroupCalendarDay{}).Where("group_id = ? AND source_plan_id = ?", fullGroupAMainID, id).Order("date").Pluck("date", &dates).Error; err != nil {
+		if err := db.Model(&dbs.GroupAssignment{}).Where("group_id = ? AND source_plan_id = ?", fullGroupAMainID, id).Order("date").Pluck("date", &dates).Error; err != nil {
 			return err
 		}
 		if len(dates) > 0 {
-			state.anchor = fullDBDate(dates[0])
+			// dates[0] ya no es necesariamente sequence_no 1 (sin kind
+			// "rest", full_21_days no tiene actividad ahí, design.md §7.3)
+			// — hay que restar el offset del primer sequence_no CON
+			// actividad para recuperar el start real del plan, mismo ajuste
+			// que resolveFullClockForPlan en full_verify.go. Default 1 (sin
+			// offset) si el plan no tiene filas de PlanActivity — Pluck
+			// sobre cero filas no toca minSeq, dejarlo en 0 correría el
+			// anchor un día de más.
+			minSeq := 1
+			var minSeqs []int
+			if err := db.Model(&dbs.PlanActivity{}).Where("plan_id = ?", id).Order("sequence_no").Limit(1).Pluck("sequence_no", &minSeqs).Error; err != nil {
+				return err
+			}
+			if len(minSeqs) > 0 {
+				minSeq = minSeqs[0]
+			}
+			state.anchor = fullDBDate(dates[0]).AddDate(0, 0, -(minSeq - 1))
 		}
 	}
 	groupIDs := fullGroupIDList(state.fullGroupIDs)
@@ -337,7 +353,7 @@ func collectFullCalendarRows(db *gorm.DB, state *fullCleanupState) error {
 		}
 		from := state.anchor.AddDate(0, 0, start)
 		to := from.AddDate(0, 0, days-1)
-		var rows []dbs.GroupCalendarDay
+		var rows []dbs.GroupAssignment
 		if err := db.Where("group_id = ? AND source_plan_id = ? AND date BETWEEN ? AND ?", groupID, planID, from, to).Find(&rows).Error; err != nil {
 			return err
 		}
@@ -369,7 +385,7 @@ func collectFullCalendarRows(db *gorm.DB, state *fullCleanupState) error {
 	}
 	state.calendarDays = uniqueIDs(state.calendarDays)
 	state.calendarInstances = uniqueIDs(state.calendarInstances)
-	reservedDays := db.Model(&dbs.GroupCalendarDay{}).Where("group_id IN ?", groupIDs)
+	reservedDays := db.Model(&dbs.GroupAssignment{}).Where("group_id IN ?", groupIDs)
 	if len(state.calendarDays) > 0 {
 		reservedDays = reservedDays.Where("id NOT IN ?", state.calendarDays)
 	}
@@ -385,7 +401,7 @@ func collectFullCalendarRows(db *gorm.DB, state *fullCleanupState) error {
 	}
 	if len(state.calendarInstances) > 0 {
 		var foreignDays int64
-		if err := db.Model(&dbs.GroupCalendarDay{}).
+		if err := db.Model(&dbs.GroupAssignment{}).
 			Where("session_instance_id IN ? AND id NOT IN ?", state.calendarInstances, state.calendarDays).Count(&foreignDays).Error; err != nil {
 			return err
 		}
@@ -395,7 +411,7 @@ func collectFullCalendarRows(db *gorm.DB, state *fullCleanupState) error {
 	}
 	if len(state.plans) > 0 {
 		var unselected int64
-		query := db.Model(&dbs.GroupCalendarDay{}).Where("source_plan_id IN ?", state.plans)
+		query := db.Model(&dbs.GroupAssignment{}).Where("source_plan_id IN ?", state.plans)
 		if len(state.calendarDays) > 0 {
 			query = query.Where("id NOT IN ?", state.calendarDays)
 		}
@@ -442,7 +458,7 @@ func collectFullExtraCalendarDays(db *gorm.DB, state *fullCleanupState) error {
 		{fullGroupBID, state.anchor.AddDate(0, 0, 21), "true", nil},
 	}
 	for _, check := range checks {
-		var day dbs.GroupCalendarDay
+		var day dbs.GroupAssignment
 		err := db.Where("group_id = ? AND date = ?", check.groupID, check.date).Take(&day).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			continue
@@ -462,7 +478,7 @@ func collectFullExtraCalendarDays(db *gorm.DB, state *fullCleanupState) error {
 		}
 		if check.predicate != "true" {
 			var count int64
-			if err := db.Model(&dbs.GroupCalendarDay{}).Where("id = ? AND "+check.predicate, day.ID).Count(&count).Error; err != nil {
+			if err := db.Model(&dbs.GroupAssignment{}).Where("id = ? AND "+check.predicate, day.ID).Count(&count).Error; err != nil {
 				return err
 			}
 			if count != 1 {
@@ -612,7 +628,7 @@ func collectFullActivityRows(db *gorm.DB, state *fullCleanupState) error {
 			return err
 		}
 		var linkedDays, linkedMessages int64
-		if err := db.Model(&dbs.GroupCalendarDay{}).Where("session_instance_id IN ?", state.competitionInstances).Count(&linkedDays).Error; err != nil {
+		if err := db.Model(&dbs.GroupAssignment{}).Where("session_instance_id IN ?", state.competitionInstances).Count(&linkedDays).Error; err != nil {
 			return err
 		}
 		if err := db.Model(&dbs.SessionMessage{}).Where("session_instance_id IN ?", state.competitionInstances).Count(&linkedMessages).Error; err != nil {
@@ -942,8 +958,8 @@ func fullCleanupSteps(state fullCleanupState) []cleanupStep {
 	addIDs("session_exercise_instances", "session_instance_id", uniqueIDs(append(append([]int64{}, state.calendarInstances...), state.competitionInstances...)))
 	addIDs("exercise_instances", "id", state.exerciseInstances)
 	addIDs("session_instances", "id", uniqueIDs(append(append([]int64{}, state.calendarInstances...), state.competitionInstances...)))
-	addIDs("group_calendar_days", "id", state.calendarDays)
-	addIDs("plan_days", "plan_id", state.plans)
+	addIDs("group_assignments", "id", state.calendarDays)
+	addIDs("plan_activities", "plan_id", state.plans)
 	addIDs("training_plans", "id", state.plans)
 	addIDs("session_exercises", "session_id", state.sessions)
 	addIDs("sessions", "id", state.sessions)
@@ -976,7 +992,7 @@ func fullCleanupSeedTime(db *gorm.DB, state *fullCleanupState) time.Time {
 		return now
 	}
 	date := state.anchor.AddDate(0, 0, 21)
-	var day dbs.GroupCalendarDay
+	var day dbs.GroupAssignment
 	if err := db.Where("group_id = ? AND date = ?", fullGroupAMainID, date).Take(&day).Error; err == nil && day.PresencialOpenedAt != nil {
 		clock := day.PresencialOpenedAt.In(gametime.Location).Add(20 * time.Minute)
 		return time.Date(date.Year(), date.Month(), date.Day(), clock.Hour(), clock.Minute(), clock.Second(), clock.Nanosecond(), gametime.Location)

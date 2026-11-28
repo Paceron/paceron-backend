@@ -40,7 +40,7 @@ func (s *fullSeeder) seedGamification() error {
 			calendarKey := fullStreakPlanKey + "_" + date.Format("2006-01-02")
 			instanceID := s.ids.sessionInstances[calendarKey]
 			if instanceID <= 0 {
-				var row dbs.GroupCalendarDay
+				var row dbs.GroupAssignment
 				if err := tx.Where("group_id = ? AND date = ?", s.ids.groups["group_a_secondary"], date).Take(&row).Error; err != nil {
 					return fmt.Errorf("resolver instancia del día de racha %s: %w", date.Format("2006-01-02"), err)
 				}

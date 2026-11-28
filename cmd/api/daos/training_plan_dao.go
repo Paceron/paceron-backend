@@ -58,10 +58,10 @@ func (d *trainingPlanDao) Update(ctx *gin.Context, p *dbs.TrainingPlan) error {
 }
 
 // Delete es físico — sin caducidad ni soft-delete para TrainingPlan (D1).
-// Borra sus PlanDay en la misma transacción (sin FK física en este repo).
+// Borra sus PlanActivity en la misma transacción (sin FK física en este repo).
 func (d *trainingPlanDao) Delete(ctx *gin.Context, id int64) error {
 	return d.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("plan_id = ?", id).Delete(&dbs.PlanDay{}).Error; err != nil {
+		if err := tx.Where("plan_id = ?", id).Delete(&dbs.PlanActivity{}).Error; err != nil {
 			return fmt.Errorf("error deleting plan days: %w", err)
 		}
 		if err := tx.Delete(&dbs.TrainingPlan{}, id).Error; err != nil {

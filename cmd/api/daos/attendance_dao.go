@@ -32,18 +32,18 @@ const postgresUniqueViolation = "23505"
 // que las 5 validaciones de resolveAttendanceSession no puedan discrepar entre
 // sí ni con la grilla (design.md D1/D11).
 type AttendanceSessionContext struct {
-	SessionInstanceID  int64
-	SessionName        string
-	Date               time.Time
-	Kind               string
-	IsPresencial       bool
-	PresencialTimeFrom *time.Time
-	PresencialTimeTo   *time.Time
-	PresencialLocation *string
-	GroupID            int64
-	GroupName          string
-	TeamID             int64
-	TeamName           string
+	SessionInstanceID int64
+	SessionName       string
+	Date              time.Time
+	Kind              string
+	IsPresencial      bool
+	TimeFrom          *time.Time
+	TimeTo            *time.Time
+	Location          *string
+	GroupID           int64
+	GroupName         string
+	TeamID            int64
+	TeamName          string
 }
 
 // AttendanceSearchFilters agrupa los filtros opcionales de búsqueda de asistencias.
@@ -82,12 +82,12 @@ type SessionAttendanceRow struct {
 // SessionAttendanceOption es una sesión presencial ya ocurrida del grupo, con el
 // conteo de asistencias que tiene cargadas.
 type SessionAttendanceOption struct {
-	SessionInstanceID  int64      `gorm:"column:session_instance_id"`
-	Name               string     `gorm:"column:name"`
-	Date               time.Time  `gorm:"column:date"`
-	PresencialTimeFrom *time.Time `gorm:"column:presencial_time_from"`
-	PresencialTimeTo   *time.Time `gorm:"column:presencial_time_to"`
-	AttendedCount      int64      `gorm:"column:attended_count"`
+	SessionInstanceID int64      `gorm:"column:session_instance_id"`
+	Name              string     `gorm:"column:name"`
+	Date              time.Time  `gorm:"column:date"`
+	TimeFrom          *time.Time `gorm:"column:time_from"`
+	TimeTo            *time.Time `gorm:"column:time_to"`
+	AttendedCount     int64      `gorm:"column:attended_count"`
 }
 
 // AttendanceDAOInterface define las operaciones de acceso a datos para asistencias.
@@ -207,15 +207,15 @@ SELECT
 	gcd.date                 AS date,
 	gcd.kind                 AS kind,
 	gcd.is_presencial        AS is_presencial,
-	gcd.presencial_time_from AS presencial_time_from,
-	gcd.presencial_time_to   AS presencial_time_to,
-	gcd.presencial_location  AS presencial_location,
+	gcd.time_from AS time_from,
+	gcd.time_to   AS time_to,
+	gcd.location  AS location,
 	g.id                     AS group_id,
 	g.name                   AS group_name,
 	g.team_id                AS team_id,
 	t.name                   AS team_name
 FROM session_instances si
-JOIN group_calendar_days gcd ON gcd.session_instance_id = si.id
+JOIN group_assignments gcd ON gcd.session_instance_id = si.id
 JOIN groups g              ON g.id = gcd.group_id
 JOIN teams t               ON t.id = g.team_id
 WHERE si.id = ?
@@ -229,7 +229,7 @@ LIMIT 1`
 // huérfana.
 //
 // El ORDER BY gcd.id + LIMIT 1 es defensivo: el modelo dice 1:1 entre
-// session_instances y group_calendar_days, pero si algún día una instancia
+// session_instances y group_assignments, pero si algún día una instancia
 // quedara referenciada por dos días el resultado debe ser estable entre llamadas
 // en lugar de depender del plan de ejecución.
 func (d *attendanceDao) FindSessionContext(ctx *gin.Context, sessionInstanceID int64) (*AttendanceSessionContext, error) {
@@ -262,10 +262,10 @@ SELECT
 	si.id             AS session_instance_id,
 	si.name           AS name,
 	gcd.date          AS date,
-	gcd.presencial_time_from AS presencial_time_from,
-	gcd.presencial_time_to   AS presencial_time_to,
+	gcd.time_from AS time_from,
+	gcd.time_to   AS time_to,
 	COUNT(a.id)       AS attended_count
-FROM group_calendar_days gcd
+FROM group_assignments gcd
 JOIN groups g             ON g.id = gcd.group_id AND g.team_id = ?
 JOIN session_instances si  ON si.id = gcd.session_instance_id
 LEFT JOIN attendances a    ON a.training_session_id = si.id AND a.team_id = ?
@@ -274,7 +274,7 @@ WHERE gcd.group_id = ?
   AND gcd.is_presencial = true
   AND gcd.date <= CURRENT_DATE
   AND gcd.session_instance_id IS NOT NULL
-GROUP BY si.id, si.name, gcd.date, gcd.presencial_time_from, gcd.presencial_time_to
+GROUP BY si.id, si.name, gcd.date, gcd.time_from, gcd.time_to
 ORDER BY gcd.date DESC`
 
 // FindPastPresencialSessionsForGroup devuelve las sesiones presenciales ya

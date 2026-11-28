@@ -140,14 +140,15 @@ func TestValidateAndBuildDays_SingleQueryForAllSessions(t *testing.T) {
 	svc := NewTrainingPlanService(&mockTrainingPlanDao{}, &mockPlanDayDao{}, sessionDao, &mockGroupCalendarDao{}).(*trainingPlanService)
 
 	sessionID1, sessionID2 := int64(1), int64(2)
-	days := []trainingplan.PlanDayRequest{
-		{SequenceNo: 1, Kind: "training", SessionID: &sessionID1},
-		{SequenceNo: 2, Kind: "training", SessionID: &sessionID2},
-		{SequenceNo: 3, Kind: "training", SessionID: &sessionID1},
-		{SequenceNo: 4, Kind: "rest"},
+	otherName := "Elongación"
+	days := []trainingplan.PlanDaySlot{
+		{SequenceNo: 1, Activities: []trainingplan.PlanActivityPayload{{Position: 1, Kind: "training", SessionID: &sessionID1}}},
+		{SequenceNo: 2, Activities: []trainingplan.PlanActivityPayload{{Position: 1, Kind: "training", SessionID: &sessionID2}}},
+		{SequenceNo: 3, Activities: []trainingplan.PlanActivityPayload{{Position: 1, Kind: "training", SessionID: &sessionID1}}},
+		{SequenceNo: 4, Activities: []trainingplan.PlanActivityPayload{{Position: 1, Kind: "other", OtherName: &otherName}}},
 	}
 
-	rows, err := svc.validateAndBuildDays(nil, days)
+	rows, err := svc.validateAndBuildDays(nil, 4, days)
 
 	require.NoError(t, err)
 	require.Len(t, rows, 4)

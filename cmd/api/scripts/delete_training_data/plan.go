@@ -72,7 +72,7 @@ type plan struct {
 	scope           scope
 	groups          []groupRow
 	groupIDs        []int64
-	days            []dbs.GroupCalendarDay
+	days            []dbs.GroupAssignment
 	dayIDs          []int64
 	daysByKind      map[string]int
 	instanceIDs     []int64
@@ -164,7 +164,7 @@ func loadGroups(db *gorm.DB, p *plan) error {
 }
 
 func loadDays(db *gorm.DB, p *plan) error {
-	q := db.Model(&dbs.GroupCalendarDay{}).
+	q := db.Model(&dbs.GroupAssignment{}).
 		Where("group_id IN ? AND date >= ?::date AND kind IN ?",
 			p.groupIDs, p.scope.from.Format("2006-01-02"), p.scope.kinds)
 	if p.scope.to != nil {
@@ -332,7 +332,7 @@ func classifyInstances(db *gorm.DB, instanceIDs []int64, pending pendingDeletes)
 		}
 
 		var dayRefs []int64
-		q := db.Model(&dbs.GroupCalendarDay{}).Where("session_instance_id IN ?", chunk)
+		q := db.Model(&dbs.GroupAssignment{}).Where("session_instance_id IN ?", chunk)
 		if len(pending.DayIDs) > 0 {
 			q = q.Where("id NOT IN ?", pending.DayIDs)
 		}

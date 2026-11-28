@@ -14,7 +14,7 @@ import (
 
 // Fixture común de administered-calendar: 1 owner, 2 equipos (A: grupos
 // gA/gB mismo equipo; B: grupo gC) — mismo patrón del brief Task 3.1.
-func setupAdministeredCalendar(t *testing.T) (svc *calendarService, calDao daos.GroupCalendarDaoInterface, owner *dbs.User, teamA, teamB *dbs.Team, gA, gB, gC *dbs.Group) {
+func setupAdministeredCalendar(t *testing.T) (svc *calendarService, calDao daos.GroupAssignmentDaoInterface, owner *dbs.User, teamA, teamB *dbs.Team, gA, gB, gC *dbs.Group) {
 	t.Helper()
 	db := testutils.SetupTestDB(t)
 	owner = &dbs.User{Name: "Test", Surname: "Owner", Email: "administered-cal-owner@test.com", DNI: "50000120", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
@@ -29,15 +29,15 @@ func setupAdministeredCalendar(t *testing.T) (svc *calendarService, calDao daos.
 	require.NoError(t, db.Create(gB).Error)
 	gC = &dbs.Group{Name: "Grupo C admin-cal", TeamID: teamB.ID, IsMain: true}
 	require.NoError(t, db.Create(gC).Error)
-	calDao = daos.NewGroupCalendarDayDao(db)
+	calDao = daos.NewGroupAssignmentDao(db)
 	svc = NewCalendarService(calDao, daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db).(*calendarService)
 	return
 }
 
-func presencialDay(groupID int64, date time.Time, fromH, fromM, toH, toM int) *dbs.GroupCalendarDay {
+func presencialDay(groupID int64, date time.Time, fromH, fromM, toH, toM int) *dbs.GroupAssignment {
 	from := time.Date(date.Year(), date.Month(), date.Day(), fromH, fromM, 0, 0, time.UTC)
 	to := time.Date(date.Year(), date.Month(), date.Day(), toH, toM, 0, 0, time.UTC)
-	return &dbs.GroupCalendarDay{GroupID: groupID, Date: date, Kind: "training", IsPresencial: true, PresencialTimeFrom: &from, PresencialTimeTo: &to}
+	return &dbs.GroupAssignment{GroupID: groupID, Date: date, Kind: "training", IsPresencial: true, TimeFrom: &from, TimeTo: &to}
 }
 
 // 7.3a: colisión same-team marcada en AMBOS días involucrados.
@@ -45,8 +45,8 @@ func TestCalendarService_AdministeredCalendar_SameTeamCollisionMarksBothDays(t *
 	svc, calDao, owner, _, _, gA, gB, _ := setupAdministeredCalendar(t)
 
 	date := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gA.ID, date, 9, 0, 10, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gB.ID, date, 9, 30, 11, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gA.ID, date, 9, 0, 10, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gB.ID, date, 9, 30, 11, 0)))
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, date, date)
 
@@ -74,8 +74,8 @@ func TestCalendarService_AdministeredCalendar_CrossTeamCollision(t *testing.T) {
 	svc, calDao, owner, _, _, gA, _, gC := setupAdministeredCalendar(t)
 
 	date := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gA.ID, date, 9, 0, 10, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gC.ID, date, 9, 30, 11, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gA.ID, date, 9, 0, 10, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gC.ID, date, 9, 30, 11, 0)))
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, date, date)
 
@@ -94,9 +94,9 @@ func TestCalendarService_AdministeredCalendar_CrossWinsOverSame(t *testing.T) {
 	svc, calDao, owner, _, _, gA, gB, gC := setupAdministeredCalendar(t)
 
 	date := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gA.ID, date, 9, 0, 10, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gB.ID, date, 9, 30, 11, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gC.ID, date, 9, 15, 10, 30)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gA.ID, date, 9, 0, 10, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gB.ID, date, 9, 30, 11, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gC.ID, date, 9, 15, 10, 30)))
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, date, date)
 
@@ -122,8 +122,8 @@ func TestCalendarService_AdministeredCalendar_LegacyCollisionDetected(t *testing
 	toA := time.Date(2026, 10, 5, 9, 0, 0, 0, time.UTC)
 	fromC := time.Date(2026, 10, 5, 8, 30, 0, 0, time.UTC)
 	toC := time.Date(2026, 10, 5, 9, 30, 0, 0, time.UTC)
-	require.NoError(t, calDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: gA.ID, Date: date, Kind: "training", IsPresencial: true, PresencialTimeFrom: &fromA, PresencialTimeTo: &toA}))
-	require.NoError(t, calDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: gC.ID, Date: date, Kind: "training", IsPresencial: true, PresencialTimeFrom: &fromC, PresencialTimeTo: &toC}))
+	require.NoError(t, insertAssignment(calDao, &dbs.GroupAssignment{GroupID: gA.ID, Date: date, Kind: "training", IsPresencial: true, TimeFrom: &fromA, TimeTo: &toA}))
+	require.NoError(t, insertAssignment(calDao, &dbs.GroupAssignment{GroupID: gC.ID, Date: date, Kind: "training", IsPresencial: true, TimeFrom: &fromC, TimeTo: &toC}))
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, date, date)
 
@@ -141,9 +141,9 @@ func TestCalendarService_AdministeredCalendar_IsolatedDayNoCollision(t *testing.
 
 	date := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)
 	// gA y gB superpuestos entre sí; gC presencial pero sin superponer.
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gA.ID, date, 9, 0, 10, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gB.ID, date, 9, 30, 11, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gC.ID, date, 15, 0, 16, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gA.ID, date, 9, 0, 10, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gB.ID, date, 9, 30, 11, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gC.ID, date, 15, 0, 16, 0)))
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, date, date)
 
@@ -165,10 +165,10 @@ func TestCalendarService_AdministeredCalendar_CancelledDayNoCollision(t *testing
 
 	date := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)
 	// gA training presencial; gC cancelled presencial superpuesto.
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gA.ID, date, 9, 0, 10, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gA.ID, date, 9, 0, 10, 0)))
 	fromC := time.Date(2026, 10, 5, 9, 30, 0, 0, time.UTC)
 	toC := time.Date(2026, 10, 5, 11, 0, 0, 0, time.UTC)
-	require.NoError(t, calDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: gC.ID, Date: date, Kind: "cancelled", IsPresencial: true, PresencialTimeFrom: &fromC, PresencialTimeTo: &toC, CancelledReason: strPtr("lluvia")}))
+	require.NoError(t, insertAssignment(calDao, &dbs.GroupAssignment{GroupID: gC.ID, Date: date, Kind: "cancelled", IsPresencial: true, TimeFrom: &fromC, TimeTo: &toC, CancelledReason: strPtr("lluvia")}))
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, date, date)
 
@@ -179,14 +179,43 @@ func TestCalendarService_AdministeredCalendar_CancelledDayNoCollision(t *testing
 	}
 }
 
+// Ruling E16.2 (asignaciones-multiples-por-dia): el filtro de candidatos de
+// AdministeredCalendar mira is_presencial, NO kind — una charla presencial
+// (kind "other") dispara la colisión igual que un training presencial. Antes
+// de este fix el filtro era `d.IsPresencial && d.Kind == "training"`, así
+// que esta prueba habría fallado (ninguna de las dos filas habría entrado a
+// presencialByDate, y el loop de abajo nunca habría visto PresencialCollision
+// no-nil en ninguna de las dos).
+func TestCalendarService_AdministeredCalendar_OtherKindIsCandidate(t *testing.T) {
+	svc, calDao, owner, _, _, gA, _, gC := setupAdministeredCalendar(t)
+
+	date := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)
+	// gA: charla presencial (other) 19:00-20:00.
+	fromOther := time.Date(2026, 10, 5, 19, 0, 0, 0, time.UTC)
+	toOther := time.Date(2026, 10, 5, 20, 0, 0, 0, time.UTC)
+	otherName := "Charla de nutrición"
+	require.NoError(t, insertAssignment(calDao, &dbs.GroupAssignment{GroupID: gA.ID, Date: date, Kind: "other", OtherName: &otherName, IsPresencial: true, TimeFrom: &fromOther, TimeTo: &toOther}))
+	// gC: training presencial 19:30-20:30, de otro equipo.
+	require.NoError(t, insertAssignment(calDao, presencialDay(gC.ID, date, 19, 30, 20, 30)))
+
+	resp, err := svc.AdministeredCalendar(nil, owner.ID, date, date)
+
+	require.NoError(t, err)
+	require.Len(t, resp, 2)
+	for _, item := range resp {
+		require.NotNil(t, item.PresencialCollision, "día del grupo %d (kind %s) debe traer collision", item.GroupID, item.Kind)
+		assert.Equal(t, "cross_team", item.PresencialCollision.Type)
+	}
+}
+
 // El rango filtra: días fuera del rango no aparecen ni colisionan.
 func TestCalendarService_AdministeredCalendar_RangeFilter(t *testing.T) {
 	svc, calDao, owner, _, _, gA, _, gC := setupAdministeredCalendar(t)
 
 	inRange := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)
 	outOfRange := time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC)
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gA.ID, inRange, 9, 0, 10, 0)))
-	require.NoError(t, calDao.Upsert(nil, presencialDay(gC.ID, outOfRange, 9, 0, 10, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gA.ID, inRange, 9, 0, 10, 0)))
+	require.NoError(t, insertAssignment(calDao, presencialDay(gC.ID, outOfRange, 9, 0, 10, 0)))
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, inRange, inRange)
 
@@ -200,7 +229,7 @@ func TestCalendarService_AdministeredCalendar_NoGroupsReturnsEmptySlice(t *testi
 	db := testutils.SetupTestDB(t)
 	owner := &dbs.User{Name: "Test", Surname: "Loner", Email: "administered-cal-loner@test.com", DNI: "50000121", BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
 	require.NoError(t, db.Create(owner).Error)
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 
 	resp, err := svc.AdministeredCalendar(nil, owner.ID, time.Now(), time.Now().AddDate(0, 0, 7))
 

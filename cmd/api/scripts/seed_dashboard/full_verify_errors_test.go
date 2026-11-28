@@ -135,7 +135,7 @@ func TestResolveFullClockForPlan_AnclaYPresencial(t *testing.T) {
 	require.NoError(t, db.Create(plan).Error)
 
 	anchor := time.Date(2026, time.September, 28, 0, 0, 0, 0, gametime.Location)
-	require.NoError(t, db.Create(&dbs.GroupCalendarDay{
+	require.NoError(t, db.Create(&dbs.GroupAssignment{
 		GroupID: group.ID, Date: anchor, Kind: "training", SourcePlanID: &plan.ID,
 	}).Error)
 
@@ -144,7 +144,7 @@ func TestResolveFullClockForPlan_AnclaYPresencial(t *testing.T) {
 	assert.Equal(t, 15, s.now.Hour())
 
 	opened := time.Date(2026, time.October, 19, 6, 15, 0, 0, gametime.Location)
-	require.NoError(t, db.Create(&dbs.GroupCalendarDay{
+	require.NoError(t, db.Create(&dbs.GroupAssignment{
 		GroupID: group.ID, Date: anchor.AddDate(0, 0, 21), Kind: "training",
 		SourcePlanID: &plan.ID, PresencialOpenedAt: &opened,
 	}).Error)

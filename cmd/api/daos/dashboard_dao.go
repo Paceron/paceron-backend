@@ -113,7 +113,7 @@ var bucketStartExpressions = map[string]string{
 // role = 'main', el filtro de status y la ventana de membresía van en el WHERE,
 // no en un paso posterior sobre las filas.
 const seriesFromClause = `
-FROM group_calendar_days gcd
+FROM group_assignments gcd
 JOIN workout_feedback wf
 	ON wf.assigned_session_id = gcd.session_instance_id
 JOIN exercise_instances ei
@@ -131,7 +131,7 @@ WHERE gcd.group_id IN ?
   AND (rs.status IN (?, ?) OR rs.status IS NULL)`
 
 // runnerSeriesFromClause es la query del Home del corredor (kpis-home-corredor
-// D1). No usa group_calendar_days ni session_exercise_instances a propósito: el
+// D1). No usa group_assignments ni session_exercise_instances a propósito: el
 // dato es del corredor, no de un grupo, y suma todos los roles. El LEFT JOIN a
 // runner_session preserva el feedback previo al feature de registro de sesión;
 // el WHERE excluye solo las sesiones wip. Los KPIs solo consideran los TRES
@@ -207,7 +207,7 @@ func (f DashboardScopeFilter) rangeConditions() ([]string, []interface{}) {
 // dashboard pueda usar, pero su existencia tiene que quedar visible.
 const countOpenSessionsSQL = `
 SELECT COUNT(DISTINCT (wf.assigned_session_id, wf.athlete_user_id)) AS sessions
-FROM group_calendar_days gcd
+FROM group_assignments gcd
 JOIN workout_feedback wf
 	ON wf.assigned_session_id = gcd.session_instance_id
 JOIN exercise_instances ei
@@ -233,7 +233,7 @@ WHERE gcd.group_id IN ?
 // evita las búsquedas por fila de feedback (medido con EXPLAIN ANALYZE/BUFFERS).
 const scopeDateRangeSQL = `
 SELECT MIN(wf.session_date) AS min_date, MAX(wf.session_date) AS max_date
-FROM group_calendar_days gcd
+FROM group_assignments gcd
 JOIN workout_feedback wf
 	ON wf.assigned_session_id = gcd.session_instance_id
 LEFT JOIN runner_session rs
@@ -259,7 +259,7 @@ SELECT DISTINCT
 	ei.id AS exercise_instance_id,
 	ei.name AS name,
 	t.owner_id AS owner_id
-FROM group_calendar_days gcd
+FROM group_assignments gcd
 JOIN session_instances si
 	ON si.id = gcd.session_instance_id
 JOIN session_exercise_instances sei

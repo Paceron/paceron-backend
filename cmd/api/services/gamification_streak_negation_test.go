@@ -21,15 +21,19 @@ import (
 func TestGamificationTrigger_CalendarioKindChangeNoDispara(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := task3OwnerGroup(t, db, "negcal")
-	svc := NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
+	svc := NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db), daos.NewGroupUserDao(db), nil, nil, nil, nil, db)
 	date := time.Now().AddDate(0, 0, 3)
 
-	_, err := svc.UpsertDay(nil, group.ID, owner.ID, date, calendar.CalendarDayRequest{Kind: "rest"})
+	descanso := "descanso activo"
+	_, err := svc.CreateAssignment(nil, group.ID, owner.ID, withDate(date, calendar.CalendarDayRequest{Kind: "other", OtherName: &descanso}))
 	require.NoError(t, err)
 
-	// Cambio de kind del MISMO día: write puro de calendario (rest → other).
+	// Cambio de contenido del MISMO día: write puro de calendario (sin kind
+	// "rest" ya no hay transición de kind entre "rest" y "other" — el cambio
+	// de contenido dentro de "other" prueba lo mismo: ningún write de
+	// calendario dispara gamificación).
 	other := "gimnasio"
-	_, err = svc.UpsertDay(nil, group.ID, owner.ID, date, calendar.CalendarDayRequest{Kind: "other", OtherName: &other})
+	_, err = svc.CreateAssignment(nil, group.ID, owner.ID, withDate(date, calendar.CalendarDayRequest{Kind: "other", OtherName: &other}))
 	require.NoError(t, err)
 
 	var unseenCount int64

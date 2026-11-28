@@ -31,7 +31,7 @@ type PresencialSessionServiceInterface interface {
 	// el día encontrado (nil si no existe) y el owner resuelto en la misma
 	// lectura para reutilizarlos luego sin re-consultar — el hook de apertura
 	// los consume (Create del runner, D3).
-	CheckAthleteEntry(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupCalendarDay, *int64, error)
+	CheckAthleteEntry(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupAssignment, *int64, error)
 	// OnRunnerCreated es el hook de apertura (D7): si el día de la instancia
 	// es training+presencial y el auth es owner del team del grupo, setea
 	// presencial_opened_at (guard NULL, idempotente). Devuelve el día
@@ -40,19 +40,19 @@ type PresencialSessionServiceInterface interface {
 	// ambos presentes no se repite la lectura combinada día+owner (D3). Si
 	// faltan, el hook resuelve por su cuenta con fallback seguro. Nil si el
 	// día no aplica.
-	OnRunnerCreated(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupCalendarDay, gateOwnerID *int64) (*dbs.GroupCalendarDay, bool, error)
+	OnRunnerCreated(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupAssignment, gateOwnerID *int64) (*dbs.GroupAssignment, bool, error)
 	// OnRunnerFinished es el hook de cierre (D7): mismas condiciones que la
 	// apertura pero seteando presencial_closed_at. El `interrupted` del
 	// owner NO cierra (el controller no lo invoca en ese caso).
-	OnRunnerFinished(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupCalendarDay, bool, error)
+	OnRunnerFinished(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupAssignment, bool, error)
 }
 
 type presencialSessionService struct {
-	calendarDayDao daos.GroupCalendarDaoInterface
+	calendarDayDao daos.GroupAssignmentDaoInterface
 }
 
 // NewPresencialSessionService crea el gateway del estado presencial.
-func NewPresencialSessionService(calendarDayDao daos.GroupCalendarDaoInterface) PresencialSessionServiceInterface {
+func NewPresencialSessionService(calendarDayDao daos.GroupAssignmentDaoInterface) PresencialSessionServiceInterface {
 	return &presencialSessionService{calendarDayDao: calendarDayDao}
 }
 
@@ -65,7 +65,7 @@ func NewPresencialSessionService(calendarDayDao daos.GroupCalendarDaoInterface) 
 // lectura combinada falla pero el día ya está resuelto (provided) o una
 // lectura de día sola lo recupera, el owner queda ausente y el caller hace
 // no-op. Solo si también falla la lectura de día se propaga el error.
-func (s *presencialSessionService) presencialDay(ctx *gin.Context, sessionInstanceID int64, provided *dbs.GroupCalendarDay) (*dbs.GroupCalendarDay, *int64, bool, error) {
+func (s *presencialSessionService) presencialDay(ctx *gin.Context, sessionInstanceID int64, provided *dbs.GroupAssignment) (*dbs.GroupAssignment, *int64, bool, error) {
 	if provided != nil && !isPresencialCalendarDay(provided) {
 		return provided, nil, false, nil
 	}
@@ -92,7 +92,7 @@ func (s *presencialSessionService) presencialDay(ctx *gin.Context, sessionInstan
 	return day, ownerID, true, nil
 }
 
-func isPresencialCalendarDay(day *dbs.GroupCalendarDay) bool {
+func isPresencialCalendarDay(day *dbs.GroupAssignment) bool {
 	return day.Kind == string(constants.GroupCalendarDayKindTraining) && day.IsPresencial
 }
 
@@ -100,7 +100,7 @@ func isPresencialCalendarDay(day *dbs.GroupCalendarDay) bool {
 // opened_at != NULL y closed_at == NULL. El cierre se chequea primero porque
 // es el estado final (invariante D5: cerrada implica abierta). Devuelve el
 // día encontrado (nil si no hay) para el passthrough al hook de apertura.
-func (s *presencialSessionService) CheckAthleteEntry(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupCalendarDay, *int64, error) {
+func (s *presencialSessionService) CheckAthleteEntry(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupAssignment, *int64, error) {
 	day, ownerID, isPresencial, err := s.presencialDay(ctx, sessionInstanceID, nil)
 	if err != nil || !isPresencial {
 		return day, ownerID, err
@@ -121,9 +121,9 @@ func (s *presencialSessionService) CheckAthleteEntry(ctx *gin.Context, sessionIn
 // opened_at si NULL. Reutiliza el día ya cargado por el gate (mismo POST)
 // para el chequeo de gate; la lectura combinada aporta el owner. El
 // RETURNING del update entrega el estado post-write para el evento WS.
-func (s *presencialSessionService) OnRunnerCreated(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupCalendarDay, gateOwnerID *int64) (*dbs.GroupCalendarDay, bool, error) {
+func (s *presencialSessionService) OnRunnerCreated(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupAssignment, gateOwnerID *int64) (*dbs.GroupAssignment, bool, error) {
 	var (
-		day          *dbs.GroupCalendarDay
+		day          *dbs.GroupAssignment
 		ownerID      *int64
 		isPresencial bool
 	)
@@ -151,7 +151,7 @@ func (s *presencialSessionService) OnRunnerCreated(ctx *gin.Context, sessionInst
 // OnRunnerFinished hook de cierre D7: mismo par owner+presencial, con guard
 // sobre closed_at (final, sin reopen). El PATCH no corre el gate, así que no
 // hay día previo disponible: siempre resuelve el propio.
-func (s *presencialSessionService) OnRunnerFinished(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupCalendarDay, bool, error) {
+func (s *presencialSessionService) OnRunnerFinished(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupAssignment, bool, error) {
 	day, ownerID, isPresencial, err := s.presencialDay(ctx, sessionInstanceID, nil)
 	if err != nil || !isPresencial {
 		return nil, false, err

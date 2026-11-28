@@ -16,8 +16,8 @@ import (
 
 // fixturePresencialDay arma un día training+presencial opcionalmente
 // abierto/cerrado, para los tests del gateway presencial.
-func fixturePresencialDay(dayID int64, opened, closed *time.Time) *dbs.GroupCalendarDay {
-	return &dbs.GroupCalendarDay{
+func fixturePresencialDay(dayID int64, opened, closed *time.Time) *dbs.GroupAssignment {
+	return &dbs.GroupAssignment{
 		ID:                 dayID,
 		GroupID:            3,
 		Kind:               "training",
@@ -39,9 +39,9 @@ func (pt *presencialTracker) noWrites() bool {
 	return len(pt.setCalls) == 0
 }
 
-func presencialSvcWith(day *dbs.GroupCalendarDay, ownerID int64) (*presencialSessionService, *dbs.GroupCalendarDay, *presencialTracker) {
+func presencialSvcWith(day *dbs.GroupAssignment, ownerID int64) (*presencialSessionService, *dbs.GroupAssignment, *presencialTracker) {
 	track := &presencialTracker{}
-	dayDao := &mockGroupCalendarDao{findWithTeamOwnerFn: func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupCalendarDay, *int64, error) {
+	dayDao := &mockGroupCalendarDao{findWithTeamOwnerFn: func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, *int64, error) {
 		track.dayLookups++
 		if day == nil {
 			return nil, nil, nil
@@ -49,12 +49,12 @@ func presencialSvcWith(day *dbs.GroupCalendarDay, ownerID int64) (*presencialSes
 		owner := ownerID
 		return day, &owner, nil
 	}}
-	dayDao.setPresencialOpenedAtFn = func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupCalendarDay, bool, error) {
+	dayDao.setPresencialOpenedAtFn = func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupAssignment, bool, error) {
 		track.setCalls = append(track.setCalls, "opened")
 		day.PresencialOpenedAt = &at
 		return day, true, nil
 	}
-	dayDao.setPresencialClosedAtFn = func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupCalendarDay, bool, error) {
+	dayDao.setPresencialClosedAtFn = func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupAssignment, bool, error) {
 		track.setCalls = append(track.setCalls, "closed")
 		day.PresencialClosedAt = &at
 		return day, true, nil
@@ -132,10 +132,10 @@ func TestPresencial_CheckAthleteEntry_BothLookupsFail_PropagatesDayReadError(t *
 	combinedErr := errors.New("combined boom")
 	dayErr := errors.New("day boom")
 	dayDao := &mockGroupCalendarDao{
-		findWithTeamOwnerFn: func(ctx *gin.Context, id int64) (*dbs.GroupCalendarDay, *int64, error) {
+		findWithTeamOwnerFn: func(ctx *gin.Context, id int64) (*dbs.GroupAssignment, *int64, error) {
 			return nil, nil, combinedErr
 		},
-		findBySessionInstanceIDFn: func(ctx *gin.Context, id int64) (*dbs.GroupCalendarDay, error) {
+		findBySessionInstanceIDFn: func(ctx *gin.Context, id int64) (*dbs.GroupAssignment, error) {
 			return nil, dayErr
 		},
 	}
@@ -152,10 +152,10 @@ func TestPresencial_CheckAthleteEntry_BothLookupsFail_PropagatesDayReadError(t *
 func TestPresencial_CheckAthleteEntry_CombinedLookupError_DayReadSucceeds(t *testing.T) {
 	own := fixturePresencialDay(5, nil, nil)
 	dayDao := &mockGroupCalendarDao{
-		findWithTeamOwnerFn: func(ctx *gin.Context, id int64) (*dbs.GroupCalendarDay, *int64, error) {
+		findWithTeamOwnerFn: func(ctx *gin.Context, id int64) (*dbs.GroupAssignment, *int64, error) {
 			return nil, nil, errors.New("combined boom")
 		},
-		findBySessionInstanceIDFn: func(ctx *gin.Context, id int64) (*dbs.GroupCalendarDay, error) {
+		findBySessionInstanceIDFn: func(ctx *gin.Context, id int64) (*dbs.GroupAssignment, error) {
 			return own, nil
 		},
 	}
@@ -173,11 +173,11 @@ func TestPresencial_CheckAthleteEntry_UnaSolaLecturaDiaYOwner(t *testing.T) {
 	combined := 0
 	single := 0
 	dayDao := &mockGroupCalendarDao{
-		findBySessionInstanceIDFn: func(ctx *gin.Context, id int64) (*dbs.GroupCalendarDay, error) {
+		findBySessionInstanceIDFn: func(ctx *gin.Context, id int64) (*dbs.GroupAssignment, error) {
 			single++
 			return own, nil
 		},
-		findWithTeamOwnerFn: func(ctx *gin.Context, id int64) (*dbs.GroupCalendarDay, *int64, error) {
+		findWithTeamOwnerFn: func(ctx *gin.Context, id int64) (*dbs.GroupAssignment, *int64, error) {
 			combined++
 			owner := int64(7)
 			return own, &owner, nil
@@ -238,15 +238,15 @@ func TestPresencial_OnRunnerCreated_CombinedLookupError_DayReadSucceeds_Noop(t *
 	own := fixturePresencialDay(5, nil, nil)
 	combined, dayOnly := 0, 0
 	dayDao := &mockGroupCalendarDao{
-		findWithTeamOwnerFn: func(ctx *gin.Context, id int64) (*dbs.GroupCalendarDay, *int64, error) {
+		findWithTeamOwnerFn: func(ctx *gin.Context, id int64) (*dbs.GroupAssignment, *int64, error) {
 			combined++
 			return nil, nil, errors.New("combined boom")
 		},
-		findBySessionInstanceIDFn: func(ctx *gin.Context, id int64) (*dbs.GroupCalendarDay, error) {
+		findBySessionInstanceIDFn: func(ctx *gin.Context, id int64) (*dbs.GroupAssignment, error) {
 			dayOnly++
 			return own, nil
 		},
-		setPresencialOpenedAtFn: func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupCalendarDay, bool, error) {
+		setPresencialOpenedAtFn: func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupAssignment, bool, error) {
 			t.Fatal("un owner ausente no debe escribir")
 			return nil, false, nil
 		},
@@ -267,10 +267,10 @@ func TestPresencial_OnRunnerCreated_CombinedLookupError_DayReadSucceeds_Noop(t *
 func TestPresencial_OnRunnerCreated_BothLookupsFail_PropagatesDayReadError(t *testing.T) {
 	dayErr := errors.New("day boom")
 	dayDao := &mockGroupCalendarDao{
-		findWithTeamOwnerFn: func(ctx *gin.Context, id int64) (*dbs.GroupCalendarDay, *int64, error) {
+		findWithTeamOwnerFn: func(ctx *gin.Context, id int64) (*dbs.GroupAssignment, *int64, error) {
 			return nil, nil, errors.New("combined boom")
 		},
-		findBySessionInstanceIDFn: func(ctx *gin.Context, id int64) (*dbs.GroupCalendarDay, error) {
+		findBySessionInstanceIDFn: func(ctx *gin.Context, id int64) (*dbs.GroupAssignment, error) {
 			return nil, dayErr
 		},
 	}
@@ -311,11 +311,11 @@ func TestPresencial_OnRunnerCreated_AlreadyOpen_NoMutation(t *testing.T) {
 	own := fixturePresencialDay(5, &opened, nil)
 	// Set fn devuelve nil,false: simula el guard SQL sin mutación.
 	dayDao := &mockGroupCalendarDao{
-		findWithTeamOwnerFn: func(ctx *gin.Context, id int64) (*dbs.GroupCalendarDay, *int64, error) {
+		findWithTeamOwnerFn: func(ctx *gin.Context, id int64) (*dbs.GroupAssignment, *int64, error) {
 			owner := int64(7)
 			return own, &owner, nil
 		},
-		setPresencialOpenedAtFn: func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupCalendarDay, bool, error) {
+		setPresencialOpenedAtFn: func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupAssignment, bool, error) {
 			return nil, false, nil
 		},
 	}
@@ -361,11 +361,11 @@ func TestPresencial_OnRunnerFinished_AlreadyClosed_NoMutation(t *testing.T) {
 	closed := opened.Add(time.Hour)
 	own := fixturePresencialDay(5, &opened, &closed)
 	dayDao := &mockGroupCalendarDao{
-		findWithTeamOwnerFn: func(ctx *gin.Context, id int64) (*dbs.GroupCalendarDay, *int64, error) {
+		findWithTeamOwnerFn: func(ctx *gin.Context, id int64) (*dbs.GroupAssignment, *int64, error) {
 			owner := int64(7)
 			return own, &owner, nil
 		},
-		setPresencialClosedAtFn: func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupCalendarDay, bool, error) {
+		setPresencialClosedAtFn: func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupAssignment, bool, error) {
 			return nil, false, nil
 		},
 	}
@@ -383,11 +383,11 @@ func TestPresencial_SetWriteError_Surfaces(t *testing.T) {
 	own := fixturePresencialDay(5, &opened, nil)
 	boom := errors.New("boom")
 	dayDao := &mockGroupCalendarDao{
-		findWithTeamOwnerFn: func(ctx *gin.Context, id int64) (*dbs.GroupCalendarDay, *int64, error) {
+		findWithTeamOwnerFn: func(ctx *gin.Context, id int64) (*dbs.GroupAssignment, *int64, error) {
 			owner := int64(7)
 			return own, &owner, nil
 		},
-		setPresencialClosedAtFn: func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupCalendarDay, bool, error) {
+		setPresencialClosedAtFn: func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupAssignment, bool, error) {
 			return nil, false, boom
 		},
 	}
@@ -408,12 +408,15 @@ func TestPresencial_ReactivarPresencial_ArrancaSinEstado(t *testing.T) {
 	f, _, day := presencialDetailFixture(t, db, "RP")
 	opened := time.Date(2027, 3, 10, 17, 0, 0, 0, time.UTC)
 	require.NoError(t, db.Model(day).Updates(map[string]interface{}{"presencial_opened_at": opened}).Error)
-	dao := daos.NewGroupCalendarDayDao(db)
+	dao := daos.NewGroupAssignmentDao(db)
 
-	off := &dbs.GroupCalendarDay{GroupID: day.GroupID, Date: day.Date, Kind: day.Kind, SessionInstanceID: day.SessionInstanceID}
-	require.NoError(t, dao.Upsert(nil, off))
-	on := &dbs.GroupCalendarDay{GroupID: day.GroupID, Date: day.Date, Kind: day.Kind, SessionInstanceID: day.SessionInstanceID, IsPresencial: true}
-	require.NoError(t, dao.Upsert(nil, on))
+	// Apagar y volver a prender presencial sobre LA MISMA asignación (antes
+	// esto se escribía con el upsert por (group_id, date); insertar dos veces
+	// crearía dos asignaciones y el gate miraría la vieja).
+	off := &dbs.GroupAssignment{ID: day.ID, GroupID: day.GroupID, Date: day.Date, Kind: day.Kind, SessionInstanceID: day.SessionInstanceID}
+	require.NoError(t, dao.UpdateByID(nil, off))
+	on := &dbs.GroupAssignment{ID: day.ID, GroupID: day.GroupID, Date: day.Date, Kind: day.Kind, SessionInstanceID: day.SessionInstanceID, IsPresencial: true}
+	require.NoError(t, dao.UpdateByID(nil, on))
 
 	gateway := &presencialSessionService{calendarDayDao: dao}
 	_, _, err := gateway.CheckAthleteEntry(nil, f.instDay.ID, f.athlete.ID)

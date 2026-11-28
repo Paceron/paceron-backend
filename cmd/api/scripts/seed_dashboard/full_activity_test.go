@@ -223,7 +223,7 @@ func fullActivityCount(t *testing.T, db *gorm.DB, model any) int64 {
 func fullActivityCounts(t *testing.T, db *gorm.DB) map[string]int64 {
 	t.Helper()
 	return map[string]int64{
-		"calendar":       fullActivityCount(t, db, &dbs.GroupCalendarDay{}),
+		"calendar":       fullActivityCount(t, db, &dbs.GroupAssignment{}),
 		"sessions":       fullActivityCount(t, db, &dbs.SessionInstance{}),
 		"exerciseLinks":  fullActivityCount(t, db, &dbs.SessionExerciseInstance{}),
 		"runner":         fullActivityCount(t, db, &dbs.RunnerSession{}),
@@ -276,7 +276,7 @@ func assertAttendanceDateSources(t *testing.T, rows []dbs.Attendance, db *gorm.D
 	t.Helper()
 	seen := map[string]bool{}
 	for _, row := range rows {
-		var day dbs.GroupCalendarDay
+		var day dbs.GroupAssignment
 		require.NoError(t, db.Where("session_instance_id = ?", row.TrainingSessionID).Take(&day).Error)
 		switch day.Date.Format("2006-01-02") {
 		case fullDate(now.AddDate(0, 0, -14)).Format("2006-01-02"):

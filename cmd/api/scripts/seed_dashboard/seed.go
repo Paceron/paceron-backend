@@ -245,7 +245,7 @@ func sessionRequestFor(template sessionTemplate, exerciseIDs map[string]int64, o
 
 func (s *seeder) ensurePlans(sessionIDs map[string]int64) (map[string]int64, error) {
 	planDao := daos.NewTrainingPlanDao(s.db)
-	planService := services.NewTrainingPlanService(planDao, daos.NewPlanDayDao(s.db), daos.NewSessionDao(s.db), daos.NewGroupCalendarDayDao(s.db))
+	planService := services.NewTrainingPlanService(planDao, daos.NewPlanActivityDao(s.db), daos.NewSessionDao(s.db), daos.NewGroupAssignmentDao(s.db))
 
 	existing, err := planDao.FindByOwner(nil, s.ownerID)
 	if err != nil {
@@ -267,6 +267,7 @@ func (s *seeder) ensurePlans(sessionIDs map[string]int64) (map[string]int64, err
 			OwnerID:     s.ownerID,
 			Name:        template.Name,
 			Description: seedDescription(fmt.Sprintf("plan %q", template.Name)),
+			DayCount:    planDaysPerWeek,
 			Days:        template.planDayRequest(sessionIDs),
 		})
 		if err != nil {
@@ -359,9 +360,9 @@ type instanceBlock struct {
 // SessionInstance ni borra la instancia anterior con el feedback encima.
 func (s *seeder) stamp(planIDs map[string]int64) ([]seededDay, error) {
 	calendarService := services.NewCalendarService(
-		daos.NewGroupCalendarDayDao(s.db), daos.NewGroupDao(s.db), daos.NewTeamDao(s.db),
+		daos.NewGroupAssignmentDao(s.db), daos.NewGroupDao(s.db), daos.NewTeamDao(s.db),
 		daos.NewGroupUserDao(s.db), daos.NewTeamUserDao(s.db), daos.NewTrainingPlanDao(s.db),
-		daos.NewPlanDayDao(s.db), daos.NewSessionDao(s.db), s.db)
+		daos.NewPlanActivityDao(s.db), daos.NewSessionDao(s.db), s.db)
 
 	existingDays, err := s.existingCalendarDays()
 	if err != nil {
@@ -447,12 +448,12 @@ func (s *seeder) weekTargets(weekIndex int) []time.Time {
 	return dates
 }
 
-func (s *seeder) existingCalendarDays() (map[string]dbs.GroupCalendarDay, error) {
-	rows, err := daos.NewGroupCalendarDayDao(s.db).FindByGroupAndRange(nil, s.groupID, s.window.from(), s.window.to())
+func (s *seeder) existingCalendarDays() (map[string]dbs.GroupAssignment, error) {
+	rows, err := daos.NewGroupAssignmentDao(s.db).FindByGroupAndRange(nil, s.groupID, s.window.from(), s.window.to())
 	if err != nil {
 		return nil, fmt.Errorf("error al leer el calendario del grupo: %w", err)
 	}
-	byDate := make(map[string]dbs.GroupCalendarDay, len(rows))
+	byDate := make(map[string]dbs.GroupAssignment, len(rows))
 	for _, row := range rows {
 		byDate[row.Date.Format(dateLayout)] = row
 	}
@@ -489,7 +490,7 @@ func (s *seeder) loadSeededDays(planIDs map[string]int64) ([]seededDay, error) {
 		SELECT gcd.date                  AS date,
 		       gcd.id                    AS calendar_day_id,
 		       gcd.session_instance_id   AS session_instance,
-		       gcd.presencial_time_from  AS presencial_from,
+		       gcd.time_from  AS presencial_from,
 		       sei.exercise_instance_id  AS exercise_instance,
 		       sei.role                  AS role,
 		       sei.repeat_count          AS repeat_count,
@@ -498,7 +499,7 @@ func (s *seeder) loadSeededDays(planIDs map[string]int64) ([]seededDay, error) {
 		       ei.minutes                AS minutes,
 		       ei.distance_m             AS distance_m,
 		       ei.source_exercise_id     AS source_exercise_id
-		FROM group_calendar_days gcd
+		FROM group_assignments gcd
 		JOIN session_exercise_instances sei ON sei.session_instance_id = gcd.session_instance_id
 		JOIN exercise_instances ei          ON ei.id = sei.exercise_instance_id
 		WHERE gcd.group_id = ? AND gcd.date BETWEEN ? AND ? AND gcd.source_plan_id IN ?

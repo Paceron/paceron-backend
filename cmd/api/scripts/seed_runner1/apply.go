@@ -234,6 +234,21 @@ func applyFixtures(tx *gorm.DB, s *scope, plan fixturePlan, opts options) (*appl
 		}
 	}
 
+	// Tarea 17 (asignaciones-multiples-por-dia, E17.2): el demo de este
+	// fixture también tiene que mostrar un día con 3 asignaciones y uno con
+	// una cancelada, igual que seed_dashboard. Se agregan en una fecha FUERA
+	// de la ventana de 30 días del fixture (ensureCalendarDay/
+	// inspectPrimaryCalendar asumen una sola fila por fecha dentro de esa
+	// ventana — relajar esa asunción ahí sería un cambio más grande, sin
+	// cobertura de test de por medio) y sin ninguna runner_session/feedback
+	// atada, así que no entran en ningún cálculo de racha/logros/
+	// verifyFixture (que cuenta sesiones, no filas de calendario).
+	calendarExtraIDs, err := ensureMultiAssignmentAndCancelledDays(tx, s, plan, now)
+	if err != nil {
+		return nil, fmt.Errorf("días extra de calendario (multi-asignación/cancelada): %w", err)
+	}
+	m.CalendarDayIDs = append(m.CalendarDayIDs, calendarExtraIDs...)
+
 	if err := upsertStreakState(tx, s.user.ID, snapshot.StrictCurrent, snapshot.FlexibleCurrent, now); err != nil {
 		return nil, err
 	}
@@ -370,8 +385,8 @@ func ensureSessionExerciseLink(tx *gorm.DB, sessionInstanceID, exerciseInstanceI
 	return &row, true, nil
 }
 
-func ensureCalendarDay(tx *gorm.DB, s *scope, day fixtureDay, instanceID int64, now time.Time) (*dbs.GroupCalendarDay, bool, error) {
-	var rows []dbs.GroupCalendarDay
+func ensureCalendarDay(tx *gorm.DB, s *scope, day fixtureDay, instanceID int64, now time.Time) (*dbs.GroupAssignment, bool, error) {
+	var rows []dbs.GroupAssignment
 	if err := tx.Where("group_id = ? AND date = ?", s.groupID, day.Date).Find(&rows).Error; err != nil {
 		return nil, false, err
 	}
@@ -385,7 +400,7 @@ func ensureCalendarDay(tx *gorm.DB, s *scope, day fixtureDay, instanceID int64, 
 		}
 		return &row, false, nil
 	}
-	row := dbs.GroupCalendarDay{
+	row := dbs.GroupAssignment{
 		GroupID: s.groupID, Date: day.Date, Kind: "training",
 		SessionInstanceID: &instanceID, CreatedAt: now, UpdatedAt: now,
 	}
@@ -394,6 +409,72 @@ func ensureCalendarDay(tx *gorm.DB, s *scope, day fixtureDay, instanceID int64, 
 	}
 	return &row, true, nil
 }
+
+// multiAssignmentDemoOffset/cancelledDemoOffset: días FUERA de la ventana de
+// 30 días del fixture (offsets 1..timelineDays miran al pasado desde el
+// ancla), elegidos en el futuro del ancla para no competir nunca con el
+// rango que inspectPrimaryCalendar/ensureCalendarDay escanean. Son demo
+// puro, sin runner_session/feedback — no entran en ningún cálculo de
+// racha/logros.
+const (
+	multiAssignmentDemoOffsetDays = 35
+	cancelledDemoOffsetDays       = 36
+)
+
+// ensureMultiAssignmentAndCancelledDays (Tarea 17, E17.2) deja dos fechas de
+// demo fuera de la ventana del fixture: una con 3 asignaciones (aditivo,
+// §8.3 — no reemplaza nada porque arranca vacía) y otra con una asignación
+// cancelada. Idempotente: si ya existen con el contenido esperado, no
+// duplica (mismo criterio que ensureCalendarDay). Devuelve los ids nuevos
+// para que el caller los sume a manifest.CalendarDayIDs (cleanup los borra
+// igual que cualquier otra fila de este fixture).
+func ensureMultiAssignmentAndCancelledDays(tx *gorm.DB, s *scope, plan fixturePlan, now time.Time) ([]int64, error) {
+	var newIDs []int64
+
+	multiDate := dateOnly(plan.Anchor.AddDate(0, 0, multiAssignmentDemoOffsetDays))
+	var multiRows []dbs.GroupAssignment
+	if err := tx.Where("group_id = ? AND date = ?", s.groupID, multiDate).Find(&multiRows).Error; err != nil {
+		return nil, fmt.Errorf("leer día multi-asignación: %w", err)
+	}
+	if len(multiRows) == 0 {
+		names := []string{"Rodaje suave", "Movilidad y elongación", "Técnica de carrera"}
+		for _, name := range names {
+			row := dbs.GroupAssignment{
+				GroupID: s.groupID, Date: multiDate, Kind: "other",
+				OtherName: strPtrRunner1(name), CreatedAt: now, UpdatedAt: now,
+			}
+			if err := tx.Create(&row).Error; err != nil {
+				return nil, fmt.Errorf("crear fila %q del día multi-asignación: %w", name, err)
+			}
+			newIDs = append(newIDs, row.ID)
+		}
+	} else if len(multiRows) != 3 {
+		return nil, fmt.Errorf("el día multi-asignación %s tiene %d filas, se esperaban 0 o 3", multiDate.Format("2006-01-02"), len(multiRows))
+	}
+
+	cancelledDate := dateOnly(plan.Anchor.AddDate(0, 0, cancelledDemoOffsetDays))
+	var cancelledRows []dbs.GroupAssignment
+	if err := tx.Where("group_id = ? AND date = ?", s.groupID, cancelledDate).Find(&cancelledRows).Error; err != nil {
+		return nil, fmt.Errorf("leer día cancelado: %w", err)
+	}
+	if len(cancelledRows) == 0 {
+		reason := "Reprogramado por el entrenador."
+		row := dbs.GroupAssignment{
+			GroupID: s.groupID, Date: cancelledDate, Kind: "cancelled",
+			CancelledReason: &reason, CreatedAt: now, UpdatedAt: now,
+		}
+		if err := tx.Create(&row).Error; err != nil {
+			return nil, fmt.Errorf("crear día cancelado: %w", err)
+		}
+		newIDs = append(newIDs, row.ID)
+	} else if len(cancelledRows) != 1 || cancelledRows[0].Kind != "cancelled" {
+		return nil, fmt.Errorf("el día cancelado %s no tiene el contenido esperado", cancelledDate.Format("2006-01-02"))
+	}
+
+	return newIDs, nil
+}
+
+func strPtrRunner1(s string) *string { return &s }
 
 func ensureRunnerSession(tx *gorm.DB, userID, instanceID int64, day fixtureDay, now time.Time) (*dbs.RunnerSession, bool, error) {
 	var rows []dbs.RunnerSession

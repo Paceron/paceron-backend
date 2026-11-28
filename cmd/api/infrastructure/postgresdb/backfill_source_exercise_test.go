@@ -38,7 +38,7 @@ func seedBackfill(t *testing.T, db *gorm.DB) (ownerID, linkedID, accentID, orpha
 
 	require.NoError(t, db.Exec(`INSERT INTO session_instances (id, name, source_session_id, created_at)
 		VALUES (9001, 'Sesion Backfill', 9001, now())`).Error)
-	require.NoError(t, db.Exec(`INSERT INTO group_calendar_days (id, group_id, date, session_instance_id, kind, created_at, updated_at)
+	require.NoError(t, db.Exec(`INSERT INTO group_assignments (id, group_id, date, session_instance_id, kind, created_at, updated_at)
 		VALUES (9001, 9001, '2026-09-01', 9001, 'asynchronous', now(), now())`).Error)
 
 	mk := func(id int64, name string, source *int64) int64 {

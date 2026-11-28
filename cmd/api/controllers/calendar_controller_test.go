@@ -22,8 +22,10 @@ import (
 
 type mockCalendarService struct {
 	getRangeFn              func(ctx *gin.Context, groupID, callerID int64, from, to time.Time) ([]calendar.CalendarDayResponse, error)
-	upsertDayFn             func(ctx *gin.Context, groupID, callerID int64, date time.Time, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error)
-	deleteDayFn             func(ctx *gin.Context, groupID, callerID int64, date time.Time) error
+	createAssignmentFn      func(ctx *gin.Context, groupID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error)
+	updateAssignmentFn      func(ctx *gin.Context, assignmentID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error)
+	deleteAssignmentFn      func(ctx *gin.Context, assignmentID, callerID int64) error
+	clearDayFn              func(ctx *gin.Context, groupID, callerID int64, date time.Time) error
 	stampFn                 func(ctx *gin.Context, groupID, callerID int64, req calendar.StampRequest) (calendar.CalendarMutationResponse, error)
 	bulkFn                  func(ctx *gin.Context, groupID, callerID int64, req calendar.BulkRequest) (calendar.CalendarMutationResponse, error)
 	bulkClearFn             func(ctx *gin.Context, groupID, callerID int64, req calendar.BulkClearRequest) error
@@ -39,11 +41,17 @@ type mockCalendarService struct {
 func (m *mockCalendarService) GetRange(ctx *gin.Context, groupID, callerID int64, from, to time.Time) ([]calendar.CalendarDayResponse, error) {
 	return m.getRangeFn(ctx, groupID, callerID, from, to)
 }
-func (m *mockCalendarService) UpsertDay(ctx *gin.Context, groupID, callerID int64, date time.Time, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
-	return m.upsertDayFn(ctx, groupID, callerID, date, req)
+func (m *mockCalendarService) CreateAssignment(ctx *gin.Context, groupID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
+	return m.createAssignmentFn(ctx, groupID, callerID, req)
 }
-func (m *mockCalendarService) DeleteDay(ctx *gin.Context, groupID, callerID int64, date time.Time) error {
-	return m.deleteDayFn(ctx, groupID, callerID, date)
+func (m *mockCalendarService) UpdateAssignment(ctx *gin.Context, assignmentID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
+	return m.updateAssignmentFn(ctx, assignmentID, callerID, req)
+}
+func (m *mockCalendarService) DeleteAssignment(ctx *gin.Context, assignmentID, callerID int64) error {
+	return m.deleteAssignmentFn(ctx, assignmentID, callerID)
+}
+func (m *mockCalendarService) ClearDay(ctx *gin.Context, groupID, callerID int64, date time.Time) error {
+	return m.clearDayFn(ctx, groupID, callerID, date)
 }
 func (m *mockCalendarService) Stamp(ctx *gin.Context, groupID, callerID int64, req calendar.StampRequest) (calendar.CalendarMutationResponse, error) {
 	return m.stampFn(ctx, groupID, callerID, req)
@@ -84,8 +92,12 @@ func setupCalendarRouter(svc services.CalendarServiceInterface, authUserID int64
 	})
 	ctrl := NewCalendarController(svc)
 	r.GET("/groups/:id/calendar", ctrl.GetRange)
-	r.PUT("/groups/:id/calendar/:date", ctrl.PutDay)
-	r.DELETE("/groups/:id/calendar/:date", ctrl.DeleteDay)
+	r.POST("/groups/:id/calendar", ctrl.PostAssignment)
+	// Orden de registro importa, igual que en url_mappings.go: assignments/:id
+	// antes de :date.
+	r.PUT("/groups/:id/calendar/assignments/:assignmentId", ctrl.PutAssignment)
+	r.DELETE("/groups/:id/calendar/assignments/:assignmentId", ctrl.DeleteAssignment)
+	r.DELETE("/groups/:id/calendar/:date", ctrl.ClearDay)
 	r.POST("/groups/:id/calendar/stamp", ctrl.Stamp)
 	r.POST("/groups/:id/calendar/bulk", ctrl.Bulk)
 	r.POST("/groups/:id/calendar/bulk-clear", ctrl.BulkClear)
@@ -136,13 +148,29 @@ func TestCalendarController_GetRange_Forbidden(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, rec.Code)
 }
 
-func TestCalendarController_PutDay_Success(t *testing.T) {
-	svc := &mockCalendarService{upsertDayFn: func(ctx *gin.Context, groupID, callerID int64, date time.Time, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
-		return &calendar.CalendarDayResponse{ID: 1, GroupID: groupID, Kind: req.Kind}, nil
+func TestCalendarController_PostAssignment_Success(t *testing.T) {
+	date := "2026-10-01"
+	svc := &mockCalendarService{createAssignmentFn: func(ctx *gin.Context, groupID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
+		return &calendar.CalendarDayResponse{ID: 1, GroupID: groupID, Kind: req.Kind, Position: 1}, nil
+	}}
+	router := setupCalendarRouter(svc, 7)
+	body, _ := json.Marshal(calendar.CalendarDayRequest{Date: &date, Kind: "rest"})
+	req := httptest.NewRequest(http.MethodPost, "/groups/1/calendar", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusCreated, rec.Code)
+}
+
+func TestCalendarController_PutAssignment_Success(t *testing.T) {
+	svc := &mockCalendarService{updateAssignmentFn: func(ctx *gin.Context, assignmentID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
+		return &calendar.CalendarDayResponse{ID: assignmentID, Kind: req.Kind}, nil
 	}}
 	router := setupCalendarRouter(svc, 7)
 	body, _ := json.Marshal(calendar.CalendarDayRequest{Kind: "rest"})
-	req := httptest.NewRequest(http.MethodPut, "/groups/1/calendar/2026-10-01", bytes.NewReader(body))
+	req := httptest.NewRequest(http.MethodPut, "/groups/1/calendar/assignments/5", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 
@@ -151,8 +179,19 @@ func TestCalendarController_PutDay_Success(t *testing.T) {
 	assert.Equal(t, http.StatusOK, rec.Code)
 }
 
-func TestCalendarController_DeleteDay_Success(t *testing.T) {
-	svc := &mockCalendarService{deleteDayFn: func(ctx *gin.Context, groupID, callerID int64, date time.Time) error { return nil }}
+func TestCalendarController_DeleteAssignment_Success(t *testing.T) {
+	svc := &mockCalendarService{deleteAssignmentFn: func(ctx *gin.Context, assignmentID, callerID int64) error { return nil }}
+	router := setupCalendarRouter(svc, 7)
+	req := httptest.NewRequest(http.MethodDelete, "/groups/1/calendar/assignments/5", nil)
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusNoContent, rec.Code)
+}
+
+func TestCalendarController_ClearDay_Success(t *testing.T) {
+	svc := &mockCalendarService{clearDayFn: func(ctx *gin.Context, groupID, callerID int64, date time.Time) error { return nil }}
 	router := setupCalendarRouter(svc, 7)
 	req := httptest.NewRequest(http.MethodDelete, "/groups/1/calendar/2026-10-01", nil)
 	rec := httptest.NewRecorder()
@@ -660,24 +699,40 @@ func TestCalendarController_CalendarSummary_ServiceError(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, rec.Code)
 }
 
-func TestCalendarController_PutDay_InvalidID(t *testing.T) {
+func TestCalendarController_PostAssignment_InvalidID(t *testing.T) {
+	svc := &mockCalendarService{}
+	router := setupCalendarRouter(svc, 7)
+	date := "2026-10-01"
+	body, _ := json.Marshal(calendar.CalendarDayRequest{Date: &date, Kind: "rest"})
+	req := httptest.NewRequest(http.MethodPost, "/groups/abc/calendar", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
+func TestCalendarController_PostAssignment_SinDate_400(t *testing.T) {
 	svc := &mockCalendarService{}
 	router := setupCalendarRouter(svc, 7)
 	body, _ := json.Marshal(calendar.CalendarDayRequest{Kind: "rest"})
-	req := httptest.NewRequest(http.MethodPut, "/groups/abc/calendar/2026-10-01", bytes.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/groups/1/calendar", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 
 	router.ServeHTTP(rec, req)
 
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
+	var parsed map[string]string
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &parsed))
+	assert.Contains(t, parsed, "message")
 }
 
-func TestCalendarController_PutDay_InvalidDate(t *testing.T) {
+func TestCalendarController_PostAssignment_InvalidPayload(t *testing.T) {
 	svc := &mockCalendarService{}
 	router := setupCalendarRouter(svc, 7)
-	body, _ := json.Marshal(calendar.CalendarDayRequest{Kind: "rest"})
-	req := httptest.NewRequest(http.MethodPut, "/groups/1/calendar/not-a-date", bytes.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/groups/1/calendar", bytes.NewReader([]byte("{invalid")))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 
@@ -686,25 +741,14 @@ func TestCalendarController_PutDay_InvalidDate(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
 }
 
-func TestCalendarController_PutDay_InvalidPayload(t *testing.T) {
-	svc := &mockCalendarService{}
-	router := setupCalendarRouter(svc, 7)
-	req := httptest.NewRequest(http.MethodPut, "/groups/1/calendar/2026-10-01", bytes.NewReader([]byte("{invalid")))
-	req.Header.Set("Content-Type", "application/json")
-	rec := httptest.NewRecorder()
-
-	router.ServeHTTP(rec, req)
-
-	assert.Equal(t, http.StatusBadRequest, rec.Code)
-}
-
-func TestCalendarController_PutDay_FieldMismatch(t *testing.T) {
-	svc := &mockCalendarService{upsertDayFn: func(ctx *gin.Context, groupID, callerID int64, date time.Time, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
+func TestCalendarController_PostAssignment_FieldMismatch(t *testing.T) {
+	svc := &mockCalendarService{createAssignmentFn: func(ctx *gin.Context, groupID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
 		return nil, services.ErrCalendarFieldMismatch
 	}}
 	router := setupCalendarRouter(svc, 7)
-	body, _ := json.Marshal(calendar.CalendarDayRequest{Kind: "rest"})
-	req := httptest.NewRequest(http.MethodPut, "/groups/1/calendar/2026-10-01", bytes.NewReader(body))
+	date := "2026-10-01"
+	body, _ := json.Marshal(calendar.CalendarDayRequest{Date: &date, Kind: "rest"})
+	req := httptest.NewRequest(http.MethodPost, "/groups/1/calendar", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 
@@ -713,7 +757,96 @@ func TestCalendarController_PutDay_FieldMismatch(t *testing.T) {
 	assert.Equal(t, http.StatusUnprocessableEntity, rec.Code)
 }
 
-func TestCalendarController_DeleteDay_InvalidID(t *testing.T) {
+// TestPutAssignment_IDNoNumerico_400 (brief 2026-11-21): un assignmentId no
+// numérico responde 400 antes de llamar al servicio.
+func TestCalendarController_PutAssignment_IDNoNumerico_400(t *testing.T) {
+	svc := &mockCalendarService{}
+	router := setupCalendarRouter(svc, 7)
+	body, _ := json.Marshal(calendar.CalendarDayRequest{Kind: "rest"})
+	req := httptest.NewRequest(http.MethodPut, "/groups/1/calendar/assignments/abc", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
+func TestCalendarController_PutAssignment_InvalidPayload(t *testing.T) {
+	svc := &mockCalendarService{}
+	router := setupCalendarRouter(svc, 7)
+	req := httptest.NewRequest(http.MethodPut, "/groups/1/calendar/assignments/5", bytes.NewReader([]byte("{invalid")))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
+func TestCalendarController_PutAssignment_FieldMismatch(t *testing.T) {
+	svc := &mockCalendarService{updateAssignmentFn: func(ctx *gin.Context, assignmentID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
+		return nil, services.ErrCalendarFieldMismatch
+	}}
+	router := setupCalendarRouter(svc, 7)
+	body, _ := json.Marshal(calendar.CalendarDayRequest{Kind: "rest"})
+	req := httptest.NewRequest(http.MethodPut, "/groups/1/calendar/assignments/5", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+}
+
+// TestPutAssignment_IDNoNumerico_400 también cubre que un date en el body del
+// PUT no termine resolviendo otro assignment: el controller lo limpia antes
+// de llamar al servicio, así que lo que llega a UpdateAssignment nunca lo
+// trae.
+func TestCalendarController_PutAssignment_IgnoraDateDelBody(t *testing.T) {
+	var captured calendar.CalendarDayRequest
+	svc := &mockCalendarService{updateAssignmentFn: func(ctx *gin.Context, assignmentID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
+		captured = req
+		return &calendar.CalendarDayResponse{ID: assignmentID, Kind: req.Kind}, nil
+	}}
+	router := setupCalendarRouter(svc, 7)
+	movedDate := "2026-12-25"
+	body, _ := json.Marshal(calendar.CalendarDayRequest{Date: &movedDate, Kind: "rest"})
+	req := httptest.NewRequest(http.MethodPut, "/groups/1/calendar/assignments/5", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.Nil(t, captured.Date)
+}
+
+func TestCalendarController_DeleteAssignment_InvalidID(t *testing.T) {
+	svc := &mockCalendarService{}
+	router := setupCalendarRouter(svc, 7)
+	req := httptest.NewRequest(http.MethodDelete, "/groups/1/calendar/assignments/abc", nil)
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
+func TestCalendarController_DeleteAssignment_NotFound(t *testing.T) {
+	svc := &mockCalendarService{deleteAssignmentFn: func(ctx *gin.Context, assignmentID, callerID int64) error {
+		return services.ErrCalendarAssignmentNotFound
+	}}
+	router := setupCalendarRouter(svc, 7)
+	req := httptest.NewRequest(http.MethodDelete, "/groups/1/calendar/assignments/999", nil)
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusNotFound, rec.Code)
+}
+
+func TestCalendarController_ClearDay_InvalidID(t *testing.T) {
 	svc := &mockCalendarService{}
 	router := setupCalendarRouter(svc, 7)
 	req := httptest.NewRequest(http.MethodDelete, "/groups/abc/calendar/2026-10-01", nil)
@@ -724,7 +857,7 @@ func TestCalendarController_DeleteDay_InvalidID(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
 }
 
-func TestCalendarController_DeleteDay_InvalidDate(t *testing.T) {
+func TestCalendarController_ClearDay_InvalidDate(t *testing.T) {
 	svc := &mockCalendarService{}
 	router := setupCalendarRouter(svc, 7)
 	req := httptest.NewRequest(http.MethodDelete, "/groups/1/calendar/not-a-date", nil)
@@ -735,12 +868,43 @@ func TestCalendarController_DeleteDay_InvalidDate(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
 }
 
-func TestCalendarController_DeleteDay_ServiceError(t *testing.T) {
-	svc := &mockCalendarService{deleteDayFn: func(ctx *gin.Context, groupID, callerID int64, date time.Time) error {
+func TestCalendarController_ClearDay_ServiceError(t *testing.T) {
+	svc := &mockCalendarService{clearDayFn: func(ctx *gin.Context, groupID, callerID int64, date time.Time) error {
 		return services.ErrCalendarPlanNotFound
 	}}
 	router := setupCalendarRouter(svc, 7)
 	req := httptest.NewRequest(http.MethodDelete, "/groups/1/calendar/2026-10-01", nil)
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusNotFound, rec.Code)
+}
+
+// TestDeleteDay_204 (brief 2026-11-21): la ruta por fecha sigue respondiendo
+// 204 — ClearDay reemplaza a DeleteDay sin cambiar el contrato HTTP.
+func TestCalendarController_TestDeleteDay_204(t *testing.T) {
+	svc := &mockCalendarService{clearDayFn: func(ctx *gin.Context, groupID, callerID int64, date time.Time) error { return nil }}
+	router := setupCalendarRouter(svc, 7)
+	req := httptest.NewRequest(http.MethodDelete, "/groups/1/calendar/2026-03-24", nil)
+	rec := httptest.NewRecorder()
+
+	router.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusNoContent, rec.Code)
+}
+
+// TestRutaViejaPutPorFecha_404 (brief 2026-11-21): el PUT por fecha (upsert
+// de un día completo) se eliminó — ya no hay handler registrado en esa ruta,
+// así que Gin responde 404 (y no cae en ninguna otra por el orden de
+// registro: assignments/:id está registrado antes que :date, así que esto no
+// es ambigüedad de ruteo, es que la ruta vieja no existe más).
+func TestCalendarController_TestRutaViejaPutPorFecha_404(t *testing.T) {
+	svc := &mockCalendarService{}
+	router := setupCalendarRouter(svc, 7)
+	body, _ := json.Marshal(calendar.CalendarDayRequest{Kind: "rest"})
+	req := httptest.NewRequest(http.MethodPut, "/groups/1/calendar/2026-03-24", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 
 	router.ServeHTTP(rec, req)
@@ -920,13 +1084,14 @@ func TestCalendarController_Shift_WrapperOmiteWarningsVacios(t *testing.T) {
 }
 
 // D4: colisión presencial → 409 con body {message, conflicts}.
-func TestCalendarController_PutDay_PresencialCollision409(t *testing.T) {
-	svc := &mockCalendarService{upsertDayFn: func(ctx *gin.Context, groupID, callerID int64, date time.Time, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
+func TestCalendarController_PostAssignment_PresencialCollision409(t *testing.T) {
+	svc := &mockCalendarService{createAssignmentFn: func(ctx *gin.Context, groupID, callerID int64, req calendar.CalendarDayRequest) (*calendar.CalendarDayResponse, error) {
 		return nil, services.ErrCalendarPresencialCollision
 	}}
 	router := setupCalendarRouter(svc, 7)
-	body, _ := json.Marshal(calendar.CalendarDayRequest{Kind: "rest"})
-	req := httptest.NewRequest(http.MethodPut, "/groups/1/calendar/2026-10-01", bytes.NewReader(body))
+	date := "2026-10-01"
+	body, _ := json.Marshal(calendar.CalendarDayRequest{Date: &date, Kind: "rest"})
+	req := httptest.NewRequest(http.MethodPost, "/groups/1/calendar", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 

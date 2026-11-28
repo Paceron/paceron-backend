@@ -29,7 +29,7 @@ func TestTrainerHomeKpisDao_SessionCountsUsesCalendarSessionsAndAttendance(t *te
 	for _, session := range []*dbs.SessionInstance{first, second, cancelled, foreign} {
 		require.NoError(t, db.Create(session).Error)
 	}
-	calendarDays := []dbs.GroupCalendarDay{
+	calendarDays := []dbs.GroupAssignment{
 		{GroupID: group.ID, Date: date, Kind: "training", SessionInstanceID: &first.ID, IsPresencial: true},
 		{GroupID: group.ID, Date: date.AddDate(0, 0, 1), Kind: "training", SessionInstanceID: &second.ID},
 		{GroupID: group.ID, Date: date.AddDate(0, 0, 2), Kind: "cancelled", SessionInstanceID: &cancelled.ID, IsPresencial: true},

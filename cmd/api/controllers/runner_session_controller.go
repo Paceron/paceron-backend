@@ -68,7 +68,7 @@ type sessionStateEvent struct {
 }
 
 // toSessionStateData proyecta el día post-write al estado del evento (D10).
-func toSessionStateData(day *dbs.GroupCalendarDay) sessionStateEvent {
+func toSessionStateData(day *dbs.GroupAssignment) sessionStateEvent {
 	return sessionStateEvent{
 		PresencialOpen: day.PresencialOpenedAt != nil && day.PresencialClosedAt == nil,
 		OpenedAt:       day.PresencialOpenedAt,
@@ -78,7 +78,7 @@ func toSessionStateData(day *dbs.GroupCalendarDay) sessionStateEvent {
 
 // emitSessionState emite el frame update:session_state (D10) al canal
 // canónico session:{id} con el estado post-write. nil-safe.
-func (rc *runnerSessionController) emitSessionState(sessionInstanceID int64, day *dbs.GroupCalendarDay) {
+func (rc *runnerSessionController) emitSessionState(sessionInstanceID int64, day *dbs.GroupAssignment) {
 	if rc.notifier == nil || day == nil {
 		return
 	}

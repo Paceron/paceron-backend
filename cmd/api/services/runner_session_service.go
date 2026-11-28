@@ -33,7 +33,7 @@ type RunnerSessionServiceInterface interface {
 	// resueltos por el gate presencial (nil si no hay gate, día inexistente o
 	// no presencial): el controller los pasa al hook de apertura para evitar
 	// repetir la lectura combinada (D3).
-	Create(ctx *gin.Context, authUserID, sessionInstanceID int64, req runnersession.CreateRunnerSessionRequest) (*dbs.RunnerSession, *dbs.GroupCalendarDay, *int64, bool, error)
+	Create(ctx *gin.Context, authUserID, sessionInstanceID int64, req runnersession.CreateRunnerSessionRequest) (*dbs.RunnerSession, *dbs.GroupAssignment, *int64, bool, error)
 	// Finish aplica la transición de status pedida (finished|interrupted) con
 	// end_date = now() del servidor. Idempotente si la fila ya está en el
 	// status destino; finished→interrupted es rechazada (400).
@@ -168,7 +168,7 @@ func (s *runnerSessionService) validateCompetitionIntent(ctx *gin.Context, sessi
 // pisar start_date ni bajar de finished a wip. Devuelve además el día y el
 // owner resueltos por el gate presencial (nil si no se cargaron) para que el
 // hook de apertura no repita la lectura combinada (D3).
-func (s *runnerSessionService) Create(ctx *gin.Context, authUserID, sessionInstanceID int64, req runnersession.CreateRunnerSessionRequest) (*dbs.RunnerSession, *dbs.GroupCalendarDay, *int64, bool, error) {
+func (s *runnerSessionService) Create(ctx *gin.Context, authUserID, sessionInstanceID int64, req runnersession.CreateRunnerSessionRequest) (*dbs.RunnerSession, *dbs.GroupAssignment, *int64, bool, error) {
 	exists, err := s.runnerSessionDao.SessionInstanceExists(ctx, sessionInstanceID)
 	if err != nil {
 		return nil, nil, nil, false, err
@@ -196,7 +196,7 @@ func (s *runnerSessionService) Create(ctx *gin.Context, authUserID, sessionInsta
 	// corredor. Owner exento (CheckAthleteEntry lo resuelve). El día y su
 	// owner viajan hacia arriba: el hook de apertura del controller los
 	// reutiliza sin otra lectura combinada (D3).
-	var calendarDay *dbs.GroupCalendarDay
+	var calendarDay *dbs.GroupAssignment
 	var calendarDayOwnerID *int64
 	if s.presencial != nil {
 		calendarDay, calendarDayOwnerID, err = s.presencial.CheckAthleteEntry(ctx, sessionInstanceID, authUserID)

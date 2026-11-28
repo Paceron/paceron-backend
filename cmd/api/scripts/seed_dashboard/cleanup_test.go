@@ -56,7 +56,7 @@ func newCleanupFixture(t *testing.T, tag string) *cleanupFixture {
 	require.NoError(t, db.Create(seedCatalog).Error)
 
 	seedInstance := cleanupTestInstance(t, db, "Sesión de volumen", seedCatalog.ID)
-	seedDay := &dbs.GroupCalendarDay{
+	seedDay := &dbs.GroupAssignment{
 		GroupID: seedGroup.ID, Date: inWindow, Kind: string(constants.GroupCalendarDayKindTraining),
 		SessionInstanceID: &seedInstance.ID, SourcePlanID: &seedPlan.ID, IsPresencial: true,
 	}
@@ -64,7 +64,7 @@ func newCleanupFixture(t *testing.T, tag string) *cleanupFixture {
 
 	// Fuera del scope: otro grupo del mismo dueño, con su propia sesión instancia.
 	foreignInstance := cleanupTestInstance(t, db, "Sesión ajena", seedCatalog.ID)
-	foreignDay := &dbs.GroupCalendarDay{
+	foreignDay := &dbs.GroupAssignment{
 		GroupID: otherGroup.ID, Date: inWindow, Kind: string(constants.GroupCalendarDayKindTraining),
 		SessionInstanceID: &foreignInstance.ID,
 	}
@@ -72,7 +72,7 @@ func newCleanupFixture(t *testing.T, tag string) *cleanupFixture {
 
 	// Fuera de la ventana: mismo grupo, un día después.
 	outsideInstance := cleanupTestInstance(t, db, "Sesión de la otra semana", seedCatalog.ID)
-	outsideDay := &dbs.GroupCalendarDay{
+	outsideDay := &dbs.GroupAssignment{
 		GroupID: seedGroup.ID, Date: outsideWindow, Kind: string(constants.GroupCalendarDayKindTraining),
 		SessionInstanceID: &outsideInstance.ID, SourcePlanID: &seedPlan.ID,
 	}
@@ -115,7 +115,7 @@ func TestCleanup_NoDejaResidiosNiTocaFueraDelScope(t *testing.T) {
 	assert.Positive(t, counts["exercise_instances"])
 	assert.Positive(t, counts["workout_feedback"])
 	assert.Positive(t, counts["runner_session"])
-	assert.Positive(t, counts["group_calendar_days"])
+	assert.Positive(t, counts["group_assignments"])
 	assert.Positive(t, counts["exercises"])
 
 	affected, err := executeCleanup(fixture.db, steps)
@@ -126,15 +126,15 @@ func TestCleanup_NoDejaResidiosNiTocaFueraDelScope(t *testing.T) {
 	assert.Zero(t, countRows(t, fixture.db, "exercise_instances", "id IN (SELECT exercise_instance_id FROM session_exercise_instances WHERE session_instance_id = ?)", fixture.seedInstance))
 	assert.Zero(t, countRows(t, fixture.db, "workout_feedback", "assigned_session_id = ?", fixture.seedInstance))
 	assert.Zero(t, countRows(t, fixture.db, "runner_session", "session_instance_id = ?", fixture.seedInstance))
-	assert.Zero(t, countRows(t, fixture.db, "group_calendar_days", "id = ?", fixture.seedDay))
+	assert.Zero(t, countRows(t, fixture.db, "group_assignments", "id = ?", fixture.seedDay))
 	assert.Zero(t, countRows(t, fixture.db, "training_plans", "id = ?", fixture.seedPlan))
 	assert.Zero(t, countRows(t, fixture.db, "exercises", "id = ?", fixture.seedCatalog))
 
 	// Lo ajeno sigue ahí: otro grupo del mismo dueño, la otra semana, el
 	// ejercicio de catálogo propio y la fila del plan que no se toca.
-	assert.Equal(t, int64(1), countRows(t, fixture.db, "group_calendar_days", "id = ?", fixture.foreignDay))
+	assert.Equal(t, int64(1), countRows(t, fixture.db, "group_assignments", "id = ?", fixture.foreignDay))
 	assert.Equal(t, int64(1), countRows(t, fixture.db, "exercises", "id = ?", fixture.foreignCatalog))
-	assert.Equal(t, int64(1), countRows(t, fixture.db, "group_calendar_days",
+	assert.Equal(t, int64(1), countRows(t, fixture.db, "group_assignments",
 		"group_id = ? AND date > ?", fixture.scope.GroupID, fixture.scope.To))
 	assert.Positive(t, countRows(t, fixture.db, "workout_feedback", "team_id <> ?", fixture.scope.TeamID))
 }
@@ -150,7 +150,7 @@ func TestCleanup_NoSaleDeLaVentanaTemporal(t *testing.T) {
 	require.NoError(t, err)
 
 	var remaining int64
-	require.NoError(t, fixture.db.Table("group_calendar_days").
+	require.NoError(t, fixture.db.Table("group_assignments").
 		Where("group_id = ? AND date > ?", fixture.scope.GroupID, fixture.scope.To).
 		Count(&remaining).Error)
 	assert.Positive(t, remaining, "el día fuera de la ventana no podía borrarse")

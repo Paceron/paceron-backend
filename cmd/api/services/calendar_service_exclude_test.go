@@ -31,19 +31,30 @@ func exclOwnerGroup(t *testing.T, db *gorm.DB, tag string) (*dbs.User, *dbs.Grou
 
 func exclSvc(db *gorm.DB) CalendarServiceInterface {
 	return NewCalendarService(
-		daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db),
-		daos.NewGroupUserDao(db), nil, daos.NewTrainingPlanDao(db), daos.NewPlanDayDao(db), nil, db,
+		daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db),
+		daos.NewGroupUserDao(db), nil, daos.NewTrainingPlanDao(db), daos.NewPlanActivityDao(db), nil, db,
 	)
 }
 
+// exclPlan recibe kinds como "other"/"training" (nunca "rest" — se eliminó
+// del enum, design.md §7.3). Un slot de descanso ya no se siembra como fila:
+// se pasa un kind vacío ("") en esa posición y el loop lo saltea sin crear
+// ninguna fila, dejando ese sequence_no sin actividades.
 func exclPlan(t *testing.T, db *gorm.DB, ownerID int64, name string, kinds []string, sessionID *int64) *dbs.TrainingPlan {
 	t.Helper()
-	plan := &dbs.TrainingPlan{OwnerID: ownerID, Name: name}
+	plan := &dbs.TrainingPlan{OwnerID: ownerID, Name: name, DayCount: len(kinds)}
 	require.NoError(t, db.Create(plan).Error)
 	for i, k := range kinds {
-		pd := dbs.PlanDay{PlanID: plan.ID, SequenceNo: i + 1, Kind: k}
-		if k == "training" {
+		if k == "" {
+			continue
+		}
+		pd := dbs.PlanActivity{PlanID: plan.ID, SequenceNo: i + 1, Kind: k}
+		switch k {
+		case "training":
 			pd.SessionID = sessionID
+		case "other":
+			otherName := "Descanso activo"
+			pd.OtherName = &otherName
 		}
 		require.NoError(t, db.Create(&pd).Error)
 	}
@@ -69,7 +80,7 @@ func TestStampExcludeDates_ConservaInstanciaExcluidaYRespuestaLaOmite(t *testing
 	plan := exclPlan(t, db, owner.ID, "plan keep", []string{"training", "training", "training"}, sid)
 	start := time.Now().AddDate(0, 0, 3)
 	startStr := start.Format("2006-01-02")
-	calendarDao := daos.NewGroupCalendarDayDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
 	svc := exclSvc(db)
 
 	_, err := svc.Stamp(nil, group.ID, owner.ID, calendar.StampRequest{PlanID: plan.ID, StartDate: startStr})
@@ -114,15 +125,15 @@ func TestStampExcludeDates_ConservaInstanciaExcluidaYRespuestaLaOmite(t *testing
 func TestStampExcludeDates_FechasExcluidasNoDisparanGuards(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := exclOwnerGroup(t, db, "noguards")
-	plan := exclPlan(t, db, owner.ID, "plan noguards", []string{"rest", "rest"}, nil)
+	plan := exclPlan(t, db, owner.ID, "plan noguards", []string{"other", "other"}, nil)
 	start := time.Now().AddDate(0, 0, 3)
 	startStr := start.Format("2006-01-02")
 	day1 := start.AddDate(0, 0, 1)
-	calendarDao := daos.NewGroupCalendarDayDao(db)
+	calendarDao := daos.NewGroupAssignmentDao(db)
 	svc := exclSvc(db)
 
 	// Conflicto: el día 2 (start+1) ya tiene contenido escrito directo por DAO.
-	require.NoError(t, calendarDao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: day1, Kind: "rest"}))
+	require.NoError(t, insertAssignment(calendarDao, &dbs.GroupAssignment{GroupID: group.ID, Date: day1, Kind: "other"}))
 
 	// force=false con el día en conflicto excluido → no hay 409, solo se estampa el día 1.
 	resp, err := svc.Stamp(nil, group.ID, owner.ID, calendar.StampRequest{
@@ -146,7 +157,7 @@ func TestStampExcludeDates_FechasExcluidasNoDisparanGuards(t *testing.T) {
 func TestStampExcludeDates_DiaCerradoExcluidoNoDispara422(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := exclOwnerGroup(t, db, "closedex")
-	plan := exclPlan(t, db, owner.ID, "plan closedex", []string{"rest", "rest", "rest"}, nil)
+	plan := exclPlan(t, db, owner.ID, "plan closedex", []string{"other", "other", "other"}, nil)
 	// start = ayer → día 0 ayer (cerrado), día 1 hoy async (abierto), día 2 mañana (abierto).
 	start := calendarTestDate(-1)
 	startStr := start.Format("2006-01-02")
@@ -171,7 +182,7 @@ func TestStampExcludeDates_DiaCerradoExcluidoNoDispara422(t *testing.T) {
 func TestStampExcludeDates_FormatoInvalidoRechazaSinEscribir(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := exclOwnerGroup(t, db, "badfmt")
-	plan := exclPlan(t, db, owner.ID, "plan badfmt", []string{"rest", "rest"}, nil)
+	plan := exclPlan(t, db, owner.ID, "plan badfmt", []string{"other", "other"}, nil)
 	startStr := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
 	svc := exclSvc(db)
 
@@ -183,7 +194,7 @@ func TestStampExcludeDates_FormatoInvalidoRechazaSinEscribir(t *testing.T) {
 	assert.ErrorIs(t, err, ErrCalendarInvalidDate)
 
 	var dayCount int64
-	require.NoError(t, db.Model(&dbs.GroupCalendarDay{}).Where("group_id = ?", group.ID).Count(&dayCount).Error)
+	require.NoError(t, db.Model(&dbs.GroupAssignment{}).Where("group_id = ?", group.ID).Count(&dayCount).Error)
 	assert.Zero(t, dayCount, "formato inválido aborta antes de escribir")
 }
 
@@ -191,7 +202,7 @@ func TestStampExcludeDates_FormatoInvalidoRechazaSinEscribir(t *testing.T) {
 func TestStampExcludeDates_FueraDeRangoSeIgnora(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := exclOwnerGroup(t, db, "oor")
-	plan := exclPlan(t, db, owner.ID, "plan oor", []string{"rest", "rest"}, nil)
+	plan := exclPlan(t, db, owner.ID, "plan oor", []string{"other", "other"}, nil)
 	startStr := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
 	svc := exclSvc(db)
 
@@ -206,7 +217,7 @@ func TestStampExcludeDates_FueraDeRangoSeIgnora(t *testing.T) {
 func TestStampExcludeDates_RangoVacioRespondeArrayVacio(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := exclOwnerGroup(t, db, "empty")
-	plan := exclPlan(t, db, owner.ID, "plan empty", []string{"rest", "rest"}, nil)
+	plan := exclPlan(t, db, owner.ID, "plan empty", []string{"other", "other"}, nil)
 	start := time.Now().AddDate(0, 0, 3)
 	svc := exclSvc(db)
 
@@ -219,7 +230,7 @@ func TestStampExcludeDates_RangoVacioRespondeArrayVacio(t *testing.T) {
 	assert.Len(t, resp.Days, 0)
 
 	var dayCount int64
-	require.NoError(t, db.Model(&dbs.GroupCalendarDay{}).Where("group_id = ?", group.ID).Count(&dayCount).Error)
+	require.NoError(t, db.Model(&dbs.GroupAssignment{}).Where("group_id = ?", group.ID).Count(&dayCount).Error)
 	assert.Zero(t, dayCount)
 }
 
@@ -227,7 +238,7 @@ func TestStampExcludeDates_RangoVacioRespondeArrayVacio(t *testing.T) {
 func TestStampExcludeDates_SinCampoYArrayVacioIguales(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, group := exclOwnerGroup(t, db, "noregres")
-	plan := exclPlan(t, db, owner.ID, "plan noregres", []string{"rest", "rest", "rest"}, nil)
+	plan := exclPlan(t, db, owner.ID, "plan noregres", []string{"other", "other", "other"}, nil)
 	startStr := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
 	svc := exclSvc(db)
 
@@ -252,8 +263,8 @@ func TestStampExcludeDates_MockFormatoInvalido(t *testing.T) {
 	planDao := &mockTrainingPlanDao{findByIDFn: func(ctx *gin.Context, id int64) (*dbs.TrainingPlan, error) {
 		return &dbs.TrainingPlan{ID: id, OwnerID: 7}, nil
 	}}
-	dayDao := &mockPlanDayDao{findByPlanFn: func(ctx *gin.Context, planID int64) ([]dbs.PlanDay, error) {
-		return []dbs.PlanDay{{SequenceNo: 1, Kind: "rest"}}, nil
+	dayDao := &mockPlanDayDao{findByPlanFn: func(ctx *gin.Context, planID int64) ([]dbs.PlanActivity, error) {
+		return []dbs.PlanActivity{{SequenceNo: 1, Kind: "other", OtherName: strPtr("Descanso activo")}}, nil
 	}}
 	svc := NewCalendarService(&mockGroupCalendarDao{}, groupDao, teamDao, &mockGroupUserDao{}, nil, planDao, dayDao, nil, nil)
 

@@ -80,17 +80,17 @@ func presencialCalTimes(hourFrom, hourTo int) (*time.Time, *time.Time) {
 
 func TestGroupCalendarDayDao_FindPresencialForGroupsInRange(t *testing.T) {
 	db := testutils.SetupTestDB(t)
-	dao := NewGroupCalendarDayDao(db)
+	dao := NewGroupAssignmentDao(db)
 	group := setupCalendarGroup(t, db, "21")
 	date := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
 	from, to := presencialCalTimes(9, 10)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: date, Kind: "training", IsPresencial: true, PresencialTimeFrom: from, PresencialTimeTo: to}))
+	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: group.ID, Date: date, Kind: "training", IsPresencial: true, TimeFrom: from, TimeTo: to}))
 	// Cancelado presencial: fuera (fecha en la query).
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC), Kind: "cancelled", IsPresencial: true, PresencialTimeFrom: from, PresencialTimeTo: to}))
+	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: group.ID, Date: time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC), Kind: "cancelled", IsPresencial: true, TimeFrom: from, TimeTo: to}))
 	// Training no presencial: fuera (fecha en la query).
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: time.Date(2026, 11, 5, 0, 0, 0, 0, time.UTC), Kind: "training"}))
+	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: group.ID, Date: time.Date(2026, 11, 5, 0, 0, 0, 0, time.UTC), Kind: "training"}))
 	// Presencial en fecha fuera de la query: fuera.
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC), Kind: "training", IsPresencial: true, PresencialTimeFrom: from, PresencialTimeTo: to}))
+	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: group.ID, Date: time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC), Kind: "training", IsPresencial: true, TimeFrom: from, TimeTo: to}))
 
 	days, err := dao.FindPresencialForGroupsInRange(nil, []int64{group.ID}, []time.Time{date, time.Date(2026, 11, 5, 0, 0, 0, 0, time.UTC)})
 
@@ -103,14 +103,14 @@ func TestGroupCalendarDayDao_FindPresencialForGroupsInRange(t *testing.T) {
 
 func TestGroupCalendarDayDao_FindPresencialForGroupsInRange_OrdersByDateAndTime(t *testing.T) {
 	db := testutils.SetupTestDB(t)
-	dao := NewGroupCalendarDayDao(db)
+	dao := NewGroupAssignmentDao(db)
 	group := setupCalendarGroup(t, db, "22")
 	date := time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC)
 	lateFrom, lateTo := presencialCalTimes(18, 19)
 	earlyFrom, earlyTo := presencialCalTimes(8, 9)
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: date, Kind: "training", IsPresencial: true, PresencialTimeFrom: lateFrom, PresencialTimeTo: lateTo}))
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC), Kind: "training", IsPresencial: true, PresencialTimeFrom: earlyFrom, PresencialTimeTo: earlyTo}))
-	require.NoError(t, dao.Upsert(nil, &dbs.GroupCalendarDay{GroupID: group.ID, Date: time.Date(2026, 11, 8, 0, 0, 0, 0, time.UTC), Kind: "rest"}))
+	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: group.ID, Date: date, Kind: "training", IsPresencial: true, TimeFrom: lateFrom, TimeTo: lateTo}))
+	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: group.ID, Date: time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC), Kind: "training", IsPresencial: true, TimeFrom: earlyFrom, TimeTo: earlyTo}))
+	require.NoError(t, insertAssignment(dao, &dbs.GroupAssignment{GroupID: group.ID, Date: time.Date(2026, 11, 8, 0, 0, 0, 0, time.UTC), Kind: "rest"}))
 
 	days, err := dao.FindPresencialForGroupsInRange(nil, []int64{group.ID}, []time.Time{date, time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC)})
 
@@ -118,13 +118,13 @@ func TestGroupCalendarDayDao_FindPresencialForGroupsInRange_OrdersByDateAndTime(
 	require.Len(t, days, 2)
 	assert.Equal(t, "2026-11-09", days[0].Date.Format("2006-01-02"))
 	assert.Equal(t, date.Format("2006-01-02"), days[1].Date.Format("2006-01-02"))
-	assert.Equal(t, 8, days[0].PresencialTimeFrom.UTC().Hour())
-	assert.Equal(t, 18, days[1].PresencialTimeFrom.UTC().Hour())
+	assert.Equal(t, 8, days[0].TimeFrom.UTC().Hour())
+	assert.Equal(t, 18, days[1].TimeFrom.UTC().Hour())
 }
 
 func TestGroupCalendarDayDao_FindPresencialForGroupsInRange_EmptyInputs(t *testing.T) {
 	db := testutils.SetupTestDB(t)
-	dao := NewGroupCalendarDayDao(db)
+	dao := NewGroupAssignmentDao(db)
 
 	days, err := dao.FindPresencialForGroupsInRange(nil, nil, []time.Time{time.Now()})
 	require.NoError(t, err)

@@ -45,7 +45,7 @@ func accessFixtureSetup(t *testing.T, db *gorm.DB) *accessFixture {
 
 	f.instDay = &dbs.SessionInstance{Name: "Instancia en día"}
 	require.NoError(t, db.Create(f.instDay).Error)
-	require.NoError(t, db.Create(&dbs.GroupCalendarDay{
+	require.NoError(t, db.Create(&dbs.GroupAssignment{
 		GroupID: f.groupA.ID, Date: time.Now(), Kind: "training", SessionInstanceID: &f.instDay.ID,
 	}).Error)
 	return f
@@ -140,7 +140,7 @@ func TestSessionInstanceDao_HasInstanceAccess(t *testing.T) {
 		groupB := testGroup(db, "grupo_access_ajeno", teamB.ID)
 		other := &dbs.SessionInstance{Name: "Del otro equipo"}
 		require.NoError(t, db.Create(other).Error)
-		require.NoError(t, db.Create(&dbs.GroupCalendarDay{
+		require.NoError(t, db.Create(&dbs.GroupAssignment{
 			GroupID: groupB.ID, Date: time.Now(), Kind: "training", SessionInstanceID: &other.ID,
 		}).Error)
 		ok, err := dao.HasInstanceAccess(nil, other.ID, f.athlete.ID)
@@ -288,7 +288,7 @@ func TestSessionInstanceDao_TeamIDForSessionInstance(t *testing.T) {
 		group := testGroup(db, "grupo_access_deleted", team.ID)
 		inst := &dbs.SessionInstance{Name: "Grupo borrado"}
 		require.NoError(t, db.Create(inst).Error)
-		require.NoError(t, db.Create(&dbs.GroupCalendarDay{
+		require.NoError(t, db.Create(&dbs.GroupAssignment{
 			GroupID: group.ID, Date: time.Now(), Kind: "training", SessionInstanceID: &inst.ID,
 		}).Error)
 		now := time.Now()
@@ -304,7 +304,7 @@ func TestSessionInstanceDao_TeamIDForSessionInstance(t *testing.T) {
 		group := testGroup(db, "grupo_access_team_deleted", team.ID)
 		inst := &dbs.SessionInstance{Name: "Equipo borrado"}
 		require.NoError(t, db.Create(inst).Error)
-		require.NoError(t, db.Create(&dbs.GroupCalendarDay{
+		require.NoError(t, db.Create(&dbs.GroupAssignment{
 			GroupID: group.ID, Date: time.Now(), Kind: "training", SessionInstanceID: &inst.ID,
 		}).Error)
 		now := time.Now()

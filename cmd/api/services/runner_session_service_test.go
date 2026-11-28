@@ -475,14 +475,14 @@ func TestRunnerSessionService_Get_Self(t *testing.T) {
 // fns opcionales: nil en el constructor = sin gate ni hooks (comportamiento
 // previo, sin cambios).
 type mockPresencialGate struct {
-	checkFn          func(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupCalendarDay, *int64, error)
-	onCreatedFn      func(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupCalendarDay, gateOwnerID *int64) (*dbs.GroupCalendarDay, bool, error)
-	onFinishedFn     func(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupCalendarDay, bool, error)
+	checkFn          func(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupAssignment, *int64, error)
+	onCreatedFn      func(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupAssignment, gateOwnerID *int64) (*dbs.GroupAssignment, bool, error)
+	onFinishedFn     func(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupAssignment, bool, error)
 	checkInvoked     bool
 	onCreatedInvoked bool
 }
 
-func (m *mockPresencialGate) CheckAthleteEntry(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupCalendarDay, *int64, error) {
+func (m *mockPresencialGate) CheckAthleteEntry(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupAssignment, *int64, error) {
 	m.checkInvoked = true
 	if m.checkFn != nil {
 		return m.checkFn(ctx, sessionInstanceID, authUserID)
@@ -490,7 +490,7 @@ func (m *mockPresencialGate) CheckAthleteEntry(ctx *gin.Context, sessionInstance
 	return nil, nil, nil
 }
 
-func (m *mockPresencialGate) OnRunnerCreated(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupCalendarDay, gateOwnerID *int64) (*dbs.GroupCalendarDay, bool, error) {
+func (m *mockPresencialGate) OnRunnerCreated(ctx *gin.Context, sessionInstanceID, authUserID int64, gateDay *dbs.GroupAssignment, gateOwnerID *int64) (*dbs.GroupAssignment, bool, error) {
 	m.onCreatedInvoked = true
 	if m.onCreatedFn != nil {
 		return m.onCreatedFn(ctx, sessionInstanceID, authUserID, gateDay, gateOwnerID)
@@ -498,7 +498,7 @@ func (m *mockPresencialGate) OnRunnerCreated(ctx *gin.Context, sessionInstanceID
 	return nil, false, nil
 }
 
-func (m *mockPresencialGate) OnRunnerFinished(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupCalendarDay, bool, error) {
+func (m *mockPresencialGate) OnRunnerFinished(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupAssignment, bool, error) {
 	if m.onFinishedFn != nil {
 		return m.onFinishedFn(ctx, sessionInstanceID, authUserID)
 	}
@@ -524,7 +524,7 @@ func TestRunnerSessionService_Create_GatesAfterResolveAthlete(t *testing.T) {
 
 func TestRunnerSessionService_Create_GateAfterResolveAthlete_BeforeWrite(t *testing.T) {
 	blockedAtGate := false
-	gate := &mockPresencialGate{checkFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupCalendarDay, *int64, error) {
+	gate := &mockPresencialGate{checkFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupAssignment, *int64, error) {
 		blockedAtGate = true
 		return nil, nil, ErrRunnerSessionClosed
 	}}
@@ -546,8 +546,8 @@ func TestRunnerSessionService_Create_GateAfterResolveAthlete_BeforeWrite(t *test
 }
 
 func TestRunnerSessionService_Create_GatePasses(t *testing.T) {
-	gateDay := &dbs.GroupCalendarDay{ID: 9}
-	gate := &mockPresencialGate{checkFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupCalendarDay, *int64, error) {
+	gateDay := &dbs.GroupAssignment{ID: 9}
+	gate := &mockPresencialGate{checkFn: func(ctx *gin.Context, sessionInstanceID, authUserID int64) (*dbs.GroupAssignment, *int64, error) {
 		return gateDay, nil, nil
 	}}
 	mock := &mockRunnerSessionDao{
@@ -570,12 +570,12 @@ func TestRunnerSessionService_CreateThenHook_GateOwnerReused_UnaSolaLecturaCombi
 	own := fixturePresencialDay(5, nil, nil)
 	combined := 0
 	dayDao := &mockGroupCalendarDao{
-		findWithTeamOwnerFn: func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupCalendarDay, *int64, error) {
+		findWithTeamOwnerFn: func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, *int64, error) {
 			combined++
 			owner := int64(7)
 			return own, &owner, nil
 		},
-		setPresencialOpenedAtFn: func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupCalendarDay, bool, error) {
+		setPresencialOpenedAtFn: func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupAssignment, bool, error) {
 			own.PresencialOpenedAt = &at
 			return own, true, nil
 		},
@@ -614,13 +614,13 @@ func TestRunnerSessionService_CreateThenHook_CombinedLookupError_HookNoopWritePe
 	opened := time.Date(2026, 10, 2, 10, 0, 0, 0, time.UTC)
 	own := fixturePresencialDay(5, &opened, nil)
 	dayDao := &mockGroupCalendarDao{
-		findWithTeamOwnerFn: func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupCalendarDay, *int64, error) {
+		findWithTeamOwnerFn: func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, *int64, error) {
 			return nil, nil, errors.New("combined boom")
 		},
-		findBySessionInstanceIDFn: func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupCalendarDay, error) {
+		findBySessionInstanceIDFn: func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, error) {
 			return own, nil
 		},
-		setPresencialOpenedAtFn: func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupCalendarDay, bool, error) {
+		setPresencialOpenedAtFn: func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupAssignment, bool, error) {
 			t.Fatal("owner ausente: el hook no debe escribir")
 			return nil, false, nil
 		},

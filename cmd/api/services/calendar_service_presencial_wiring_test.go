@@ -27,8 +27,8 @@ func presencialRequest(fromH, toH int, sessionID *int64) calendar.CalendarDayReq
 	isPresencial := true
 	return calendar.CalendarDayRequest{
 		Kind: "training", SessionID: sessionID,
-		IsPresencial: &isPresencial, PresencialTimeFrom: strPtr(hhmm(fromH)),
-		PresencialTimeTo: strPtr(hhmm(toH)), PresencialLocation: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
+		IsPresencial: &isPresencial, TimeFrom: strPtr(hhmm(fromH)),
+		TimeTo: strPtr(hhmm(toH)), Location: &trainingplan.Location{Lat: -34.6, Lng: -58.4},
 	}
 }
 
@@ -42,7 +42,7 @@ func presencialPlan(t *testing.T, db *gorm.DB, ownerID int64, tag string, fromH,
 	locJSON, err := json.Marshal(trainingplan.Location{Lat: -34.6, Lng: -58.4})
 	require.NoError(t, err)
 	loc := string(locJSON)
-	pd := dbs.PlanDay{PlanID: plan.ID, SequenceNo: 1, Kind: "training", SessionID: &sessionID,
+	pd := dbs.PlanActivity{PlanID: plan.ID, SequenceNo: 1, Kind: "training", SessionID: &sessionID,
 		DefaultPresencial: true, DefaultTimeFrom: &from, DefaultTimeTo: &to, DefaultLocation: &loc}
 	require.NoError(t, db.Create(&pd).Error)
 	return plan
@@ -52,17 +52,17 @@ func presencialPlan(t *testing.T, db *gorm.DB, ownerID int64, tag string, fromH,
 // (la detección de colisiones consulta por DB, no por mocks).
 func presencialWiringSvc(db *gorm.DB, withPlanDaos bool) CalendarServiceInterface {
 	var planDao daos.TrainingPlanDaoInterface
-	var dayDao daos.PlanDayDaoInterface
+	var dayDao daos.PlanActivityDaoInterface
 	if withPlanDaos {
 		planDao = daos.NewTrainingPlanDao(db)
-		dayDao = daos.NewPlanDayDao(db)
+		dayDao = daos.NewPlanActivityDao(db)
 	}
-	return NewCalendarService(daos.NewGroupCalendarDayDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db),
+	return NewCalendarService(daos.NewGroupAssignmentDao(db), daos.NewGroupDao(db), daos.NewTeamDao(db),
 		daos.NewGroupUserDao(db), nil, planDao, dayDao, nil, db)
 }
 
 // 2.1 — PUT con colisión cross-team → 409 (error tipado) sin escribir el día.
-func TestPresencialWiring_UpsertDay_CrossTeamRechazaSinEscribir(t *testing.T) {
+func TestPresencialWiring_CreateAssignment_CrossTeamRechazaSinEscribir(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, groupA := task3OwnerGroup(t, db, "pwup1")
 	teamB := extraOwnerTeam(t, db, owner.ID, "pwup1-b")
@@ -72,7 +72,7 @@ func TestPresencialWiring_UpsertDay_CrossTeamRechazaSinEscribir(t *testing.T) {
 	seedPresencialServiceDay(t, db, groupB.ID, date, 9, 10)
 	svc := presencialWiringSvc(db, false)
 
-	resp, err := svc.UpsertDay(nil, groupA.ID, owner.ID, date, presencialRequest(9, 11, &session.ID))
+	resp, err := svc.CreateAssignment(nil, groupA.ID, owner.ID, withDate(date, presencialRequest(9, 11, &session.ID)))
 
 	require.Error(t, err)
 	assert.ErrorIs(t, err, ErrCalendarPresencialCollision)
@@ -82,13 +82,13 @@ func TestPresencialWiring_UpsertDay_CrossTeamRechazaSinEscribir(t *testing.T) {
 	assert.Equal(t, date.Format("2006-01-02"), conflicts[0].Date)
 	assert.Equal(t, "09:00", conflicts[0].PresencialTimeFrom)
 	assert.Nil(t, resp)
-	written, err := daos.NewGroupCalendarDayDao(db).FindByGroupAndDate(nil, groupA.ID, date)
+	written, err := daos.NewGroupAssignmentDao(db).FindByGroupAndDate(nil, groupA.ID, date)
 	require.NoError(t, err)
 	assert.Nil(t, written, "el día colisionante no debe quedar escrito (rollback)")
 }
 
 // 2.1 — PUT con superposición same-team → guarda y devuelve same_team_warnings.
-func TestPresencialWiring_UpsertDay_SameTeamGuardaConWarnings(t *testing.T) {
+func TestPresencialWiring_CreateAssignment_SameTeamGuardaConWarnings(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, groupA := task3OwnerGroup(t, db, "pwup2")
 	groupA2 := extraOwnerTeamGroup(t, db, groupA.TeamID, "pwup2-a2")
@@ -97,20 +97,20 @@ func TestPresencialWiring_UpsertDay_SameTeamGuardaConWarnings(t *testing.T) {
 	seedPresencialServiceDay(t, db, groupA2.ID, date, 9, 10)
 	svc := presencialWiringSvc(db, false)
 
-	resp, err := svc.UpsertDay(nil, groupA.ID, owner.ID, date, presencialRequest(9, 11, &session.ID))
+	resp, err := svc.CreateAssignment(nil, groupA.ID, owner.ID, withDate(date, presencialRequest(9, 11, &session.ID)))
 
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	require.Len(t, resp.SameTeamWarnings, 1)
 	assert.Equal(t, groupA2.ID, resp.SameTeamWarnings[0].GroupID)
 	assert.Equal(t, groupA.TeamID, resp.SameTeamWarnings[0].TeamID)
-	written, err := daos.NewGroupCalendarDayDao(db).FindByGroupAndDate(nil, groupA.ID, date)
+	written, err := daos.NewGroupAssignmentDao(db).FindByGroupAndDate(nil, groupA.ID, date)
 	require.NoError(t, err)
 	require.NotNil(t, written, "la superposición same-team no bloquea la escritura")
 }
 
 // 2.1 — bordes que se tocan (termina 10:00, arranca 10:00) no son colisión (D1).
-func TestPresencialWiring_UpsertDay_BordesQueSeTocanNoColisionan(t *testing.T) {
+func TestPresencialWiring_CreateAssignment_BordesQueSeTocanNoColisionan(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	owner, groupA := task3OwnerGroup(t, db, "pwup3")
 	teamB := extraOwnerTeam(t, db, owner.ID, "pwup3-b")
@@ -120,7 +120,7 @@ func TestPresencialWiring_UpsertDay_BordesQueSeTocanNoColisionan(t *testing.T) {
 	seedPresencialServiceDay(t, db, groupB.ID, date, 9, 10)
 	svc := presencialWiringSvc(db, false)
 
-	resp, err := svc.UpsertDay(nil, groupA.ID, owner.ID, date, presencialRequest(10, 11, &session.ID))
+	resp, err := svc.CreateAssignment(nil, groupA.ID, owner.ID, withDate(date, presencialRequest(10, 11, &session.ID)))
 
 	require.NoError(t, err)
 	require.NotNil(t, resp)
@@ -151,7 +151,7 @@ func TestPresencialWiring_Stamp_CrossRechazaYForceNoBypassa(t *testing.T) {
 	assert.ErrorIs(t, err, ErrCalendarPresencialCollision)
 	assert.Empty(t, respForced.Days)
 
-	written, err := daos.NewGroupCalendarDayDao(db).FindByGroupAndDate(nil, groupA.ID, start)
+	written, err := daos.NewGroupAssignmentDao(db).FindByGroupAndDate(nil, groupA.ID, start)
 	require.NoError(t, err)
 	assert.Nil(t, written, "nada se escribe: all-or-nothing")
 }
@@ -203,7 +203,7 @@ func TestPresencialWiring_Bulk_CrossRechazaLoteCompleto(t *testing.T) {
 	assert.Equal(t, d2.Format("2006-01-02"), PresencialCollisionConflicts(err)[0].Date)
 	assert.Empty(t, resp.Days)
 	for _, d := range []time.Time{d1, d2} {
-		written, err := daos.NewGroupCalendarDayDao(db).FindByGroupAndDate(nil, groupA.ID, d)
+		written, err := daos.NewGroupAssignmentDao(db).FindByGroupAndDate(nil, groupA.ID, d)
 		require.NoError(t, err)
 		assert.Nil(t, written, "all-or-nothing: ninguna fecha del lote se escribe")
 	}
@@ -274,7 +274,7 @@ func TestPresencialWiring_Shift_CrossEnFechaNuevaRechazaYRollback(t *testing.T) 
 	require.Len(t, PresencialCollisionConflicts(err), 1)
 	assert.Equal(t, groupB.ID, PresencialCollisionConflicts(err)[0].GroupID)
 	assert.Empty(t, resp.Days)
-	unchanged, err := daos.NewGroupCalendarDayDao(db).FindByGroupAndDate(nil, groupA.ID, d1)
+	unchanged, err := daos.NewGroupAssignmentDao(db).FindByGroupAndDate(nil, groupA.ID, d1)
 	require.NoError(t, err)
 	require.NotNil(t, unchanged)
 	assert.Equal(t, d1ID, unchanged.ID, "rollback: la fila sigue en su fecha original")

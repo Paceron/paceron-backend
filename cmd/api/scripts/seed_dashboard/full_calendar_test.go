@@ -46,7 +46,10 @@ func TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts(t *testing.T
 	before := fullCalendarTableCounts(t, db)
 	require.NoError(t, s.seedCatalogCalendar())
 	assert.Equal(t, before, fullCalendarTableCounts(t, db))
-	assert.Positive(t, s.ids.calendarDays["full_21_days_"+fullCalendarDate(s.now.AddDate(0, 0, -1)).Format("2006-01-02")])
+	// full_21_days arranca en now-21 (sequence_no 1); su última actividad es
+	// sequence_no 20 (now-2), no 21 (now-1, sin asignación — sin kind "rest"
+	// ese slot queda sin fila, design.md §7.3).
+	assert.Positive(t, s.ids.calendarDays["full_21_days_"+fullCalendarDate(s.now.AddDate(0, 0, -2)).Format("2006-01-02")])
 	assert.Positive(t, s.ids.sessionInstances["full_same_team_"+fullCalendarDate(s.now.AddDate(0, 0, 1)).Format("2006-01-02")])
 
 	rangeStart := fullCalendarDate(s.now.AddDate(0, 0, -21))
@@ -54,15 +57,22 @@ func TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts(t *testing.T
 	calendarService := fullCalendarService(db)
 	days, err := calendarService.GetRange(nil, s.ids.groups["group_a_main"], s.ids.users["trainer_1"], rangeStart, rangeEnd)
 	require.NoError(t, err)
-	require.Len(t, days, 36)
+	// 14, no 36: sin kind "rest" cada plan full solo estampa sus
+	// sequence_no con actividad asignada (design.md §7.3) — ya no una fila
+	// por cada día del rango que cubre. Las 14 son 12 fechas distintas más
+	// las 2 asignaciones extra que ensureFullMultiAssignmentDay (Tarea 17)
+	// agrega sobre la fecha de sequence_no 20 de full_21_days (hoy-2), que
+	// termina con 3 asignaciones en total — GetRange devuelve una fila por
+	// asignación, no por fecha.
+	require.Len(t, days, 14)
 
 	today := fullCalendarFindDay(t, days, s.now)
 	require.Equal(t, string(constants.GroupCalendarDayKindTraining), today.Kind)
 	require.True(t, today.IsPresencial)
 	require.NotNil(t, today.SessionInstance)
 	nowClock := fullClock(s.now)
-	assert.LessOrEqual(t, *today.PresencialTimeFrom, nowClock.Format("15:04"))
-	assert.GreaterOrEqual(t, *today.PresencialTimeTo, nowClock.Format("15:04"))
+	assert.LessOrEqual(t, *today.TimeFrom, nowClock.Format("15:04"))
+	assert.GreaterOrEqual(t, *today.TimeTo, nowClock.Format("15:04"))
 	roles := make(map[string]int, len(today.SessionInstance.Exercises))
 	for _, exercise := range today.SessionInstance.Exercises {
 		roles[exercise.Role]++
@@ -93,18 +103,53 @@ func TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts(t *testing.T
 	assert.Equal(t, string(constants.GroupCalendarDayKindCancelled), cancelled.Kind)
 	require.NotNil(t, cancelled.CancelledReason)
 	assert.NotEmpty(t, *cancelled.CancelledReason)
-	assertCalendarKindOnOffset(t, days, s.now, 14, string(constants.GroupCalendarDayKindRest))
 
+	// Tarea 17 (E17.2/8.6): el demo tiene que mostrar de verdad un día con 3
+	// asignaciones, no solo compilar — hoy-2 (sequence_no 20 de full_21_days)
+	// termina con 3 filas tras ensureFullMultiAssignmentDay: el training del
+	// plan más un "other" y un segundo training agregados vía Bulk aditivo.
+	multiDate := s.now.AddDate(0, 0, -2)
+	var multiKinds []string
+	for _, day := range days {
+		if day.Date == fullCalendarDate(multiDate).Format("2006-01-02") {
+			multiKinds = append(multiKinds, day.Kind)
+		}
+	}
+	require.Len(t, multiKinds, 3, "hoy-2 debe tener 3 asignaciones")
+	trainingCount, otherCount := 0, 0
+	for _, kind := range multiKinds {
+		switch kind {
+		case string(constants.GroupCalendarDayKindTraining):
+			trainingCount++
+		case string(constants.GroupCalendarDayKindOther):
+			otherCount++
+		}
+	}
+	assert.Equal(t, 2, trainingCount, "el training del plan + el training agregado por bulk")
+	assert.Equal(t, 1, otherCount, "el other agregado por bulk")
+	// offset 14 cae en sequence_no 14 de full_14_days, que no tiene entrada
+	// en fullTrainingPlanSpecs — sin kind "rest", ese slot queda sin fila
+	// (design.md §7.3): no hay ningún día de calendario para esa fecha.
+	fullCalendarAssertNoDay(t, days, s.now.AddDate(0, 0, 14))
+
+	// full_21_days tiene 6 actividades asignadas (sequence_no 2,5,8,14,17,20),
+	// no 21 filas — sin kind "rest" los demás sequence_no quedan sin fila
+	// (design.md §7.3), así que la cuenta de calendario estampado por este
+	// plan es len(assignments), no days. 8, no 6: ensureFullMultiAssignmentDay
+	// (Tarea 17) agrega 2 filas más sobre la fecha de sequence_no 20
+	// (hoy-2), backfilleadas con el mismo source_plan_id para que
+	// stampFullPlan las reconozca como propias en la segunda corrida del
+	// seed.
 	var pastCount int64
-	require.NoError(t, db.Model(&dbs.GroupCalendarDay{}).
+	require.NoError(t, db.Model(&dbs.GroupAssignment{}).
 		Where("group_id = ? AND date BETWEEN ? AND ? AND source_plan_id = ?", s.ids.groups["group_a_main"], rangeStart, fullCalendarDate(s.now.AddDate(0, 0, -1)), s.ids.trainingPlans["full_21_days"]).
 		Count(&pastCount).Error)
-	assert.Equal(t, int64(21), pastCount)
+	assert.Equal(t, int64(8), pastCount)
 
 	mainID := s.ids.sessionInstances["today_a_main"]
 	secondaryID := s.ids.sessionInstances["today_a_secondary"]
 	closedID := s.ids.sessionInstances["today_f_closed"]
-	var closedDay dbs.GroupCalendarDay
+	var closedDay dbs.GroupAssignment
 	require.NoError(t, db.Where("id = ?", s.ids.calendarDays["today_f_closed"]).Take(&closedDay).Error)
 	require.NotNil(t, closedDay.PresencialOpenedAt)
 	require.NotNil(t, closedDay.PresencialClosedAt)
@@ -124,22 +169,34 @@ func TestFullSeederSeedCatalogCalendar_SeedsCalendarAndAPIContracts(t *testing.T
 	assert.NotEmpty(t, nextPresencial.SessionName)
 
 	secondaryDay := fullCalendarDate(s.now.AddDate(0, 0, 1))
+	secondaryDayStr := secondaryDay.Format("2006-01-02")
 	from, to := "18:00", "20:00"
 	isPresencial := true
 	sessionID := s.ids.sessions["full_interval"]
 	location := trainingplan.Location{Lat: -31.4201, Lng: -64.1888, Label: strPtr("Parque del equipo")}
-	updated, err := calendarService.UpsertDay(nil, s.ids.groups["group_a_secondary"], s.ids.users["trainer_1"], secondaryDay, calendar.CalendarDayRequest{
+	// PUT (no POST) sobre la fila que ensureFullSameTeamTraining ya creó: con
+	// multi-asignación por día (D5), un segundo POST con el MISMO horario al
+	// MISMO grupo/fecha colisionaría consigo mismo (intra-grupo, bloqueante) —
+	// no hay fila nueva que crear, así que el camino real para re-confirmar
+	// el mismo contenido es editar la que ya existe. El self-exclusion por id
+	// del PUT (Task 14) deja pasar la edición igual, y la colisión same-team
+	// contra group_a_main sigue evaluándose igual que antes.
+	sameTeamID := s.ids.calendarDays["full_same_team_"+secondaryDayStr]
+	updated, err := calendarService.UpdateAssignment(nil, sameTeamID, s.ids.users["trainer_1"], calendar.CalendarDayRequest{
+		Date: &secondaryDayStr,
 		Kind: string(constants.GroupCalendarDayKindTraining), SessionID: &sessionID, IsPresencial: &isPresencial,
-		PresencialTimeFrom: &from, PresencialTimeTo: &to, PresencialLocation: &location,
+		TimeFrom: &from, TimeTo: &to, Location: &location,
 	})
 	require.NoError(t, err)
 	require.NotEmpty(t, updated.SameTeamWarnings)
 	assert.Equal(t, s.ids.groups["group_a_main"], updated.SameTeamWarnings[0].GroupID)
 
 	crossDay := fullCalendarDate(s.now.AddDate(0, 0, 1))
-	_, err = calendarService.UpsertDay(nil, s.ids.groups["group_f"], s.ids.users["trainer_1"], crossDay, calendar.CalendarDayRequest{
+	crossDayStr := crossDay.Format("2006-01-02")
+	_, err = calendarService.CreateAssignment(nil, s.ids.groups["group_f"], s.ids.users["trainer_1"], calendar.CalendarDayRequest{
+		Date: &crossDayStr,
 		Kind: string(constants.GroupCalendarDayKindTraining), SessionID: &sessionID, IsPresencial: &isPresencial,
-		PresencialTimeFrom: &from, PresencialTimeTo: &to, PresencialLocation: &location,
+		TimeFrom: &from, TimeTo: &to, Location: &location,
 	})
 	assert.ErrorIs(t, err, services.ErrCalendarPresencialCollision)
 
@@ -261,17 +318,17 @@ func TestFullSeederSeedCatalogCalendar_ClampsTodayWindowAtLocalDayBoundaries(t *
 			require.NoError(t, s.seedTeams())
 			require.NoError(t, s.seedCatalogCalendar())
 
-			var day dbs.GroupCalendarDay
+			var day dbs.GroupAssignment
 			require.NoError(t, db.Where("group_id = ? AND date = ?", s.ids.groups["group_a_main"], fullCalendarDate(s.now)).Take(&day).Error)
-			require.NotNil(t, day.PresencialTimeFrom)
-			require.NotNil(t, day.PresencialTimeTo)
+			require.NotNil(t, day.TimeFrom)
+			require.NotNil(t, day.TimeTo)
 			require.NotNil(t, day.PresencialOpenedAt)
 			assert.Nil(t, day.PresencialClosedAt)
-			assert.Equal(t, tc.wantFrom, day.PresencialTimeFrom.UTC().Format("15:04"))
-			assert.Equal(t, tc.wantTo, day.PresencialTimeTo.UTC().Format("15:04"))
+			assert.Equal(t, tc.wantFrom, day.TimeFrom.UTC().Format("15:04"))
+			assert.Equal(t, tc.wantTo, day.TimeTo.UTC().Format("15:04"))
 			assert.Equal(t, tc.wantOpened, day.PresencialOpenedAt.In(gametime.Location).Format("15:04"))
 
-			var closedDay dbs.GroupCalendarDay
+			var closedDay dbs.GroupAssignment
 			require.NoError(t, db.Where("group_id = ? AND date = ?", s.ids.groups["group_f"], fullCalendarDate(s.now)).Take(&closedDay).Error)
 			require.NotNil(t, closedDay.PresencialOpenedAt)
 			require.NotNil(t, closedDay.PresencialClosedAt)
@@ -346,12 +403,22 @@ func assertFullCatalogContents(t *testing.T, db *gorm.DB, s *fullSeeder) {
 		assert.Positive(t, roles[string(constants.SessionExerciseRoleCooldown)], spec.key)
 	}
 
+	// Sin kind "rest" (design.md §7.3): un plan.days de N no implica N filas
+	// de PlanActivity — solo los sequence_no presentes en spec.assignments
+	// tienen fila. day_count (spec.days) sigue siendo el valor autoritativo
+	// del plan, verificado abajo contra dbs.TrainingPlan, no contra
+	// len(days).
 	for _, spec := range fullTrainingPlanSpecs() {
-		var days []dbs.PlanDay
+		var plan dbs.TrainingPlan
+		require.NoError(t, db.First(&plan, s.ids.trainingPlans[spec.key]).Error)
+		assert.Equal(t, spec.days, plan.DayCount, spec.key)
+
+		var days []dbs.PlanActivity
 		require.NoError(t, db.Where("plan_id = ?", s.ids.trainingPlans[spec.key]).Order("sequence_no").Find(&days).Error)
-		require.Len(t, days, spec.days, spec.key)
-		for index, day := range days {
-			assert.Equal(t, index+1, day.SequenceNo, spec.key)
+		require.Len(t, days, len(spec.assignments), spec.key)
+		for _, day := range days {
+			_, ok := spec.assignments[day.SequenceNo]
+			assert.True(t, ok, "%s: sequence_no %d sin entrada en spec.assignments", spec.key, day.SequenceNo)
 		}
 	}
 }
@@ -361,7 +428,7 @@ func fullCalendarTableCounts(t *testing.T, db *gorm.DB) map[string]int64 {
 	counts := make(map[string]int64)
 	groupIDs := []int64{fullGroupAMainID, fullGroupASecondaryID, fullGroupBID, fullGroupCID, fullGroupDID, fullGroupEID, fullGroupFID}
 	models := map[string]any{
-		"calendar": &dbs.GroupCalendarDay{}, "session_instances": &dbs.SessionInstance{},
+		"calendar": &dbs.GroupAssignment{}, "session_instances": &dbs.SessionInstance{},
 		"exercise_instances": &dbs.ExerciseInstance{}, "session_exercise_instances": &dbs.SessionExerciseInstance{},
 	}
 	for key, model := range models {
@@ -383,7 +450,7 @@ func assertRunnerSessionStatus(t *testing.T, db *gorm.DB, instanceID, userID int
 	oldMode := gin.Mode()
 	gin.SetMode(gin.TestMode)
 	t.Cleanup(func() { gin.SetMode(oldMode) })
-	presencial := services.NewPresencialSessionService(daos.NewGroupCalendarDayDao(db))
+	presencial := services.NewPresencialSessionService(daos.NewGroupAssignmentDao(db))
 	runnerService := services.NewRunnerSessionServiceWithAccess(daos.NewRunnerSessionDao(db), daos.NewSessionInstanceDao(db), presencial)
 	controller := controllers.NewRunnerSessionController(runnerService, presencial, nil, nil, nil)
 	body, err := json.Marshal(runnersession.CreateRunnerSessionRequest{StartDate: now})
@@ -416,6 +483,19 @@ func fullCalendarFindDay(t *testing.T, days []calendar.CalendarDayResponse, date
 	}
 	t.Fatalf("no hay día calendario para %s", date.Format("2006-01-02"))
 	return calendar.CalendarDayResponse{}
+}
+
+// fullCalendarAssertNoDay: sin kind "rest", un sequence_no de plan sin
+// actividades asignadas no genera ninguna fila de calendario (design.md
+// §7.3) — el equivalente de "este día es de descanso" es, ahora, la
+// ausencia total de la fecha en la respuesta del GetRange.
+func fullCalendarAssertNoDay(t *testing.T, days []calendar.CalendarDayResponse, date time.Time) {
+	t.Helper()
+	for _, day := range days {
+		if day.Date == date.Format("2006-01-02") {
+			t.Fatalf("no debería haber día calendario para %s (slot sin actividades)", date.Format("2006-01-02"))
+		}
+	}
 }
 
 func fullCalendarHHMM(value time.Time) string {

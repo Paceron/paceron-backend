@@ -110,8 +110,8 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 		&dbs.Session{},
 		&dbs.SessionExercise{},
 		&dbs.TrainingPlan{},
-		&dbs.PlanDay{},
-		&dbs.GroupCalendarDay{},
+		&dbs.PlanActivity{},
+		&dbs.GroupAssignment{},
 		&dbs.WorkoutFeedback{},
 		&dbs.WorkoutFeedbackPoint{},
 		&dbs.RunnerSession{},
@@ -246,8 +246,8 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 	// Las columnas viejas se dropean: no hay migración limpia de un único valor
 	// a un rango (no se puede inferir el horario de fin a partir del de inicio).
 	migPresencialTimeRange := []string{
-		`ALTER TABLE group_calendar_days DROP COLUMN IF EXISTS presencial_time;`,
-		`ALTER TABLE plan_days DROP COLUMN IF EXISTS default_time;`,
+		`ALTER TABLE group_assignments DROP COLUMN IF EXISTS presencial_time;`,
+		`ALTER TABLE plan_activities DROP COLUMN IF EXISTS default_time;`,
 	}
 	for _, stmt := range migPresencialTimeRange {
 		if err := db.Exec(stmt).Error; err != nil {
@@ -256,11 +256,11 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 		}
 	}
 
-	// 8. asignacion-por-instanciacion (design.md D11): group_calendar_days.session_id
+	// 8. asignacion-por-instanciacion (design.md D11): group_assignments.session_id
 	// apuntaba al catálogo — sin backfill posible. La columna vieja se dropea
 	// junto con su índice si lo hubiera; session_instance_id la reemplaza.
-	if err := db.Exec(`ALTER TABLE group_calendar_days DROP COLUMN IF EXISTS session_id;`).Error; err != nil {
-		customlogger.Error(nil, "error dropping legacy group_calendar_days.session_id", err)
+	if err := db.Exec(`ALTER TABLE group_assignments DROP COLUMN IF EXISTS session_id;`).Error; err != nil {
+		customlogger.Error(nil, "error dropping legacy group_assignments.session_id", err)
 		return nil, err
 	}
 
@@ -366,7 +366,7 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 			ON workout_feedback (assigned_exercise_id)
 			WHERE deleted_at IS NULL;`,
 		`CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_group_calendar_days_source_plan_id
-			ON group_calendar_days (source_plan_id)
+			ON group_assignments (source_plan_id)
 			WHERE source_plan_id IS NOT NULL;`,
 	}
 	for _, stmt := range dashboardIndexes {

@@ -95,7 +95,7 @@ func setupWorkoutFeedbackHistoryFixture(t *testing.T, db *gorm.DB) *workoutFeedb
 	require.NoError(t, db.Create(exA).Error)
 	require.NoError(t, db.Create(exB).Error)
 
-	day := &dbs.GroupCalendarDay{
+	day := &dbs.GroupAssignment{
 		GroupID:           groupA.ID,
 		Date:              time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC),
 		Kind:              "training",
@@ -208,7 +208,7 @@ func TestWorkoutFeedbackDao_HistorySearch_IsPresencialAsyncDay(t *testing.T) {
 
 	asyncInst := &dbs.SessionInstance{Name: "WF Hist Async"}
 	require.NoError(t, db.Create(asyncInst).Error)
-	asyncDay := &dbs.GroupCalendarDay{
+	asyncDay := &dbs.GroupAssignment{
 		GroupID:           f.groupB.ID,
 		Date:              time.Date(2026, 1, 16, 0, 0, 0, 0, time.UTC),
 		Kind:              "training",

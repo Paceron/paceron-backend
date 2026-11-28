@@ -68,7 +68,7 @@ func TestCompetitionDAO_CreateWithInstanceRoute(t *testing.T) {
 
 	// La competencia persistió la FK opaca; sin día de calendario referenciándola.
 	var dayCount int64
-	require.NoError(t, db.Model(&dbs.GroupCalendarDay{}).Where("session_instance_id = ?", instanceID).Count(&dayCount).Error)
+	require.NoError(t, db.Model(&dbs.GroupAssignment{}).Where("session_instance_id = ?", instanceID).Count(&dayCount).Error)
 	assert.Zero(t, dayCount)
 
 	parts, err := dao.ListParticipantsByCompetitionIDs(nil, []int64{comp.ID})

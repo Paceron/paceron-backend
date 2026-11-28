@@ -133,7 +133,7 @@ func (d *sessionInstanceDao) TeamIDForSessionInstance(ctx *gin.Context, instance
 	var teamID int64
 	err := d.DB.Raw(`
 SELECT g.team_id
-FROM group_calendar_days gcd
+FROM group_assignments gcd
 JOIN groups g ON g.id = gcd.group_id AND g.deleted_at IS NULL
 JOIN teams t ON t.id = g.team_id AND t.deleted_at IS NULL
 WHERE gcd.session_instance_id = ?
@@ -207,7 +207,7 @@ SELECT
     ) AS belongs,
     COALESCE(
         NULLIF((SELECT g.team_id
-         FROM group_calendar_days gcd
+         FROM group_assignments gcd
          JOIN groups g ON g.id = gcd.group_id AND g.deleted_at IS NULL
          JOIN teams t ON t.id = g.team_id AND t.deleted_at IS NULL
          WHERE gcd.session_instance_id = $1
@@ -261,10 +261,10 @@ func (d *sessionInstanceDao) HasFeedback(ctx *gin.Context, id int64) (bool, erro
 
 func (d *sessionInstanceDao) HasInstanceAccess(ctx *gin.Context, instanceID, callerID int64) (bool, error) {
 	var dayCount int64
-	err := d.DB.Model(&dbs.GroupCalendarDay{}).
-		Joins("JOIN groups g ON g.id = group_calendar_days.group_id AND g.deleted_at IS NULL").
+	err := d.DB.Model(&dbs.GroupAssignment{}).
+		Joins("JOIN groups g ON g.id = group_assignments.group_id AND g.deleted_at IS NULL").
 		Joins("JOIN teams t ON t.id = g.team_id AND t.deleted_at IS NULL").
-		Where("group_calendar_days.session_instance_id = ? AND (t.owner_id = ? OR EXISTS (SELECT 1 FROM group_users gu WHERE gu.group_id = g.id AND gu.user_id = ? AND gu.deleted_at IS NULL AND (gu.date_end IS NULL OR gu.date_end > NOW())))", instanceID, callerID, callerID).
+		Where("group_assignments.session_instance_id = ? AND (t.owner_id = ? OR EXISTS (SELECT 1 FROM group_users gu WHERE gu.group_id = g.id AND gu.user_id = ? AND gu.deleted_at IS NULL AND (gu.date_end IS NULL OR gu.date_end > NOW())))", instanceID, callerID, callerID).
 		Count(&dayCount).Error
 	if err != nil {
 		return false, fmt.Errorf("error checking session instance day access: %w", err)
@@ -322,10 +322,10 @@ SELECT u.user_id
 FROM unnest($1::bigint[]) AS u(user_id)
 WHERE EXISTS (
     SELECT 1
-    FROM group_calendar_days
-    JOIN groups g ON g.id = group_calendar_days.group_id AND g.deleted_at IS NULL
+    FROM group_assignments
+    JOIN groups g ON g.id = group_assignments.group_id AND g.deleted_at IS NULL
     JOIN teams t ON t.id = g.team_id AND t.deleted_at IS NULL
-    WHERE group_calendar_days.session_instance_id = $2
+    WHERE group_assignments.session_instance_id = $2
       AND (t.owner_id = u.user_id
         OR EXISTS (
             SELECT 1 FROM group_users gu
