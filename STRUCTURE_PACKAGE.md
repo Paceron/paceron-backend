@@ -90,7 +90,7 @@ simple-arq-golang/
 ### `cmd/api/docs/`
 **Documentación Swagger generada automáticamente.** NO se edita manualmente. Se regenera con:
 ```bash
-swag init --parseDependency -g cmd/api/docs.go --output cmd/api/docs
+swag init -g cmd/api/main.go --output cmd/api/docs
 ```
 
 ### `cmd/api/app/`

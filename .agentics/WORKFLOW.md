@@ -31,9 +31,14 @@ go get github.com/example/pkg@v1.0.0   # Add dependency
 
 ## Swagger
 
+`cmd/api/main.go` es la fuente de las anotaciones generales de la API (título,
+versión, contacto). El output queda en `cmd/api/docs/` con package `docs`. No
+usar `--parseDependency`: con swag v1.16.4 renombra todos los `$ref` con el
+import path completo y reescribe miles de líneas ajenas al cambio.
+
 ```bash
 # Generate docs after changing annotations
-swag init --parseDependency -g cmd/api/docs.go --output cmd/api/docs
+swag init -g cmd/api/main.go --output cmd/api/docs
 
 # View at http://localhost:8080/swagger/index.html
 ```
