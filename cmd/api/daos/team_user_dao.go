@@ -15,6 +15,10 @@ type TeamUserDaoInterface interface {
 	Create(ctx *gin.Context, teamUser *dbs.TeamUser) error
 	FindByTeamAndUser(ctx *gin.Context, teamID, userID int64) (*dbs.TeamUser, error)
 	FindByTeamID(ctx *gin.Context, teamID int64) ([]dbs.TeamUser, error)
+	// FindActiveByTeamID devuelve solo las membresías activas (deleted_at IS
+	// NULL y status = 'active'). La vista previa pública la usa para no exponer
+	// filas inactivas; el roster member-only conserva FindByTeamID.
+	FindActiveByTeamID(ctx *gin.Context, teamID int64) ([]dbs.TeamUser, error)
 	FindByUserID(ctx *gin.Context, userID int64) ([]dbs.TeamUser, error)
 	CountActiveByTeam(ctx *gin.Context, teamID int64) (int64, error)
 	// CountActiveByTeams cuenta los miembros activos de varios equipos en
@@ -65,6 +69,20 @@ func (d *teamUserDao) FindByTeamID(ctx *gin.Context, teamID int64) ([]dbs.TeamUs
 	err := d.DB.Where("team_id = ? AND deleted_at IS NULL", teamID).Find(&teamUsers).Error
 	if err != nil {
 		return nil, fmt.Errorf("error finding team users: %w", err)
+	}
+	return teamUsers, nil
+}
+
+// FindActiveByTeamID devuelve las asociaciones de un equipo con deleted_at NULL
+// y status 'active'. Es la variante para la vista previa pública: las filas
+// inactivas no se exponen. No filtra por subscription_status, así que una
+// membresía con la primera cuota pendiente (subscription_status =
+// first_payment_pending) sigue contando, igual que en el roster member-only.
+func (d *teamUserDao) FindActiveByTeamID(ctx *gin.Context, teamID int64) ([]dbs.TeamUser, error) {
+	var teamUsers []dbs.TeamUser
+	err := d.DB.Where("team_id = ? AND deleted_at IS NULL AND status = ?", teamID, "active").Find(&teamUsers).Error
+	if err != nil {
+		return nil, fmt.Errorf("error finding active team users: %w", err)
 	}
 	return teamUsers, nil
 }

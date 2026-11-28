@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"simple-arq-golang/cmd/api/domains/apierror"
+	"simple-arq-golang/cmd/api/domains/group"
 	"simple-arq-golang/cmd/api/domains/team"
 	"simple-arq-golang/cmd/api/services"
 )
@@ -93,12 +94,20 @@ func (m *mockTeamService) Search(ctx *gin.Context, callerID int64, filters team.
 }
 
 type mockTeamDelegate struct {
-	createTeamFn func(ctx *gin.Context, ownerID int64, req *team.CreateTeamRequest) (*team.TeamResponse, error)
+	createTeamFn       func(ctx *gin.Context, ownerID int64, req *team.CreateTeamRequest) (*team.TeamResponse, error)
+	getPublicPreviewFn func(ctx *gin.Context, teamID int64) (*team.TeamPreviewResponse, error)
 }
 
 func (m *mockTeamDelegate) CreateTeam(ctx *gin.Context, ownerID int64, req *team.CreateTeamRequest) (*team.TeamResponse, error) {
 	if m.createTeamFn != nil {
 		return m.createTeamFn(ctx, ownerID, req)
+	}
+	return nil, nil
+}
+
+func (m *mockTeamDelegate) GetPublicPreview(ctx *gin.Context, teamID int64) (*team.TeamPreviewResponse, error) {
+	if m.getPublicPreviewFn != nil {
+		return m.getPublicPreviewFn(ctx, teamID)
 	}
 	return nil, nil
 }
@@ -915,4 +924,136 @@ func TestTeamController_UpdateAddress_LatLngValidaLlegaAlService(t *testing.T) {
 	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &result))
 	require.NotNil(t, result.Lat)
 	assert.Equal(t, -33.125, *result.Lat)
+}
+
+// TestTeamController_GetPublicPreview_NonMemberSuccess cubre el contrato del
+// endpoint: un usuario autenticado que no es miembro recibe la vista previa
+// completa (equipo, grupos y roster) sin email, rol ni estado de los miembros.
+func TestTeamController_GetPublicPreview_NonMemberSuccess(t *testing.T) {
+	photo := "https://media.test/users/7.jpg"
+	mockDelegate := &mockTeamDelegate{
+		getPublicPreviewFn: func(ctx *gin.Context, teamID int64) (*team.TeamPreviewResponse, error) {
+			return &team.TeamPreviewResponse{
+				Team: team.TeamResponse{ID: teamID, Name: "Alpha", CanReceivePayments: true},
+				Groups: []group.GroupResponse{
+					{ID: 10, Name: "Principal", TeamID: teamID, IsMain: true},
+				},
+				Members: []team.TeamPreviewMember{
+					{UserID: 7, Name: "Ana", Surname: "Pérez", PhotoURL: &photo, GroupIDs: []int64{10}},
+				},
+			}, nil
+		},
+	}
+	controller := NewTeamController(&mockTeamService{}, mockDelegate)
+	response := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(response)
+	c.Request, _ = http.NewRequest(http.MethodGet, "/api/v1/teams/1/preview", nil)
+	c.Params = []gin.Param{{Key: "id", Value: "1"}}
+	// 999 no es miembro de nada: el handler no debe consultar membresía.
+	setAuthUserID(c, 999)
+
+	controller.GetPublicPreview(c)
+
+	require.Equal(t, http.StatusOK, response.Code)
+	var result team.TeamPreviewResponse
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &result))
+	assert.Equal(t, int64(1), result.Team.ID)
+	assert.True(t, result.Team.CanReceivePayments)
+	require.Len(t, result.Groups, 1)
+	assert.Equal(t, int64(10), result.Groups[0].ID)
+	require.Len(t, result.Members, 1)
+	assert.Equal(t, int64(7), result.Members[0].UserID)
+	assert.Equal(t, "Ana", result.Members[0].Name)
+	assert.Equal(t, []int64{10}, result.Members[0].GroupIDs)
+	require.NotNil(t, result.Members[0].PhotoURL)
+	assert.Equal(t, photo, *result.Members[0].PhotoURL)
+
+	body := response.Body.String()
+	assert.NotContains(t, body, "email")
+	assert.NotContains(t, body, "role_in_team")
+	assert.Contains(t, body, "\"group_ids\"")
+}
+
+func TestTeamController_GetPublicPreview_InvalidID(t *testing.T) {
+	called := false
+	mockDelegate := &mockTeamDelegate{
+		getPublicPreviewFn: func(ctx *gin.Context, teamID int64) (*team.TeamPreviewResponse, error) {
+			called = true
+			return nil, nil
+		},
+	}
+	controller := NewTeamController(&mockTeamService{}, mockDelegate)
+	response := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(response)
+	c.Request, _ = http.NewRequest(http.MethodGet, "/api/v1/teams/abc/preview", nil)
+	c.Params = []gin.Param{{Key: "id", Value: "abc"}}
+
+	controller.GetPublicPreview(c)
+
+	assert.Equal(t, http.StatusBadRequest, response.Code)
+	assert.False(t, called)
+	var result apierror.APIError
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &result))
+	assert.Equal(t, "team id debe ser un número válido", result.Message)
+}
+
+func TestTeamController_GetPublicPreview_NotFound(t *testing.T) {
+	controller := NewTeamController(&mockTeamService{}, &mockTeamDelegate{
+		getPublicPreviewFn: func(ctx *gin.Context, teamID int64) (*team.TeamPreviewResponse, error) {
+			return nil, errors.New("equipo no encontrado")
+		},
+	})
+	response := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(response)
+	c.Request, _ = http.NewRequest(http.MethodGet, "/api/v1/teams/999/preview", nil)
+	c.Params = []gin.Param{{Key: "id", Value: "999"}}
+
+	controller.GetPublicPreview(c)
+
+	assert.Equal(t, http.StatusNotFound, response.Code)
+	var result apierror.APIError
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &result))
+	assert.Equal(t, "Not Found", result.Code)
+}
+
+func TestTeamController_GetPublicPreview_InternalError(t *testing.T) {
+	controller := NewTeamController(&mockTeamService{}, &mockTeamDelegate{
+		getPublicPreviewFn: func(ctx *gin.Context, teamID int64) (*team.TeamPreviewResponse, error) {
+			return nil, errors.New("error al obtener grupos")
+		},
+	})
+	response := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(response)
+	c.Request, _ = http.NewRequest(http.MethodGet, "/api/v1/teams/1/preview", nil)
+	c.Params = []gin.Param{{Key: "id", Value: "1"}}
+
+	controller.GetPublicPreview(c)
+
+	assert.Equal(t, http.StatusInternalServerError, response.Code)
+}
+
+func TestTeamController_GetPublicPreview_EmptyGroupsAndMembersSerializeAsArrays(t *testing.T) {
+	mockDelegate := &mockTeamDelegate{
+		getPublicPreviewFn: func(ctx *gin.Context, teamID int64) (*team.TeamPreviewResponse, error) {
+			return &team.TeamPreviewResponse{
+				Team:    team.TeamResponse{ID: teamID, Name: "Alpha", Visible: true},
+				Groups:  []group.GroupResponse{},
+				Members: []team.TeamPreviewMember{},
+			}, nil
+		},
+	}
+	controller := NewTeamController(&mockTeamService{}, mockDelegate)
+	response := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(response)
+	c.Request, _ = http.NewRequest(http.MethodGet, "/api/v1/teams/1/preview", nil)
+	c.Params = []gin.Param{{Key: "id", Value: "1"}}
+
+	controller.GetPublicPreview(c)
+
+	require.Equal(t, http.StatusOK, response.Code)
+	body := response.Body.String()
+	assert.Contains(t, body, `"groups":[]`)
+	assert.Contains(t, body, `"members":[]`)
+	assert.NotContains(t, body, `"groups":null`)
+	assert.NotContains(t, body, `"members":null`)
 }

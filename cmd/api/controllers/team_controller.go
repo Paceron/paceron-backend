@@ -22,6 +22,7 @@ type TeamController interface {
 	Delete(c *gin.Context)
 	GetByID(c *gin.Context)
 	GetAll(c *gin.Context)
+	GetPublicPreview(c *gin.Context)
 	UpdateAddress(c *gin.Context)
 	UploadIcon(c *gin.Context)
 	DeleteIcon(c *gin.Context)
@@ -235,6 +236,50 @@ func (tc *teamController) GetByID(c *gin.Context) {
 	}
 
 	response, err := tc.teamService.GetByID(c, id)
+	if err != nil {
+		errMsg := err.Error()
+		statusCode := http.StatusInternalServerError
+		code := "Internal Server Error"
+
+		if errMsg == "equipo no encontrado" {
+			statusCode = http.StatusNotFound
+			code = "Not Found"
+		}
+
+		c.JSON(statusCode, apierror.APIError{
+			StatusCode: statusCode,
+			Code:       code,
+			Message:    errMsg,
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, response)
+}
+
+// GetPublicPreview godoc
+// @Summary      Vista previa pública de un equipo
+// @Description  Devuelve el equipo, sus grupos y su roster público (nombre, apellido, foto y grupos; sin email, rol ni estado). Solo equipos visibles. Si show_groups_to_runners es false, groups y group_ids vuelven vacíos. Cualquier usuario autenticado puede consultarlo, incluso si no es miembro
+// @Tags         teams
+// @Produce      json
+// @Param        id    path      int  true  "Team ID"
+// @Success      200   {object}  team.TeamPreviewResponse
+// @Failure      400   {object}  apierror.APIError
+// @Failure      404   {object}  apierror.APIError
+// @Failure      500   {object}  apierror.APIError
+// @Router       /api/v1/teams/{id}/preview [get]
+func (tc *teamController) GetPublicPreview(c *gin.Context) {
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, apierror.APIError{
+			StatusCode: http.StatusBadRequest,
+			Code:       "Bad request",
+			Message:    "team id debe ser un número válido",
+		})
+		return
+	}
+
+	response, err := tc.teamDelegate.GetPublicPreview(c, id)
 	if err != nil {
 		errMsg := err.Error()
 		statusCode := http.StatusInternalServerError

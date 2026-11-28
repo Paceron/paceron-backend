@@ -222,13 +222,15 @@ func NewApplication() *Application {
 	// Team flow
 	teamService := services.NewTeamService(teamDao, userDao, userRoleDao, roleDao, teamUserDao, groupDao, groupUserDao, invitationDao, storageClientInstance, sellerConnDao)
 
-	// Team Delegate (coordina team + group)
-	teamDelegate := delegates.NewTeamDelegate(teamService, groupService)
-	teamController := controllers.NewTeamController(teamService, teamDelegate)
-	groupController := controllers.NewGroupController(groupService)
-
+	// Team User flow. Se construye antes del delegate porque la vista previa
+	// pública compone equipo + grupos + roster.
 	teamUserService := services.NewTeamUserService(teamUserDao, teamDao, userDao, groupDao, groupUserDao, mailerClient, pushTokenDao, expoPushClient, installmentDao, db)
 	teamUserController := controllers.NewTeamUserController(teamUserService)
+
+	// Team Delegate (coordina team + group + roster)
+	teamDelegate := delegates.NewTeamDelegate(teamService, groupService, teamUserService)
+	teamController := controllers.NewTeamController(teamService, teamDelegate)
+	groupController := controllers.NewGroupController(groupService)
 
 	// Group User flow
 	groupUserService := services.NewGroupUserService(groupUserDao, groupDao, userDao, teamUserDao)
