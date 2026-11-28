@@ -3,6 +3,7 @@ package services
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -11,6 +12,7 @@ import (
 	"simple-arq-golang/cmd/api/daos"
 	"simple-arq-golang/cmd/api/domains/constants"
 	"simple-arq-golang/cmd/api/domains/dbs"
+	"simple-arq-golang/cmd/api/domains/team"
 	"simple-arq-golang/cmd/api/domains/teamuser"
 	"simple-arq-golang/cmd/api/infrastructure/customlogger"
 	"simple-arq-golang/cmd/api/infrastructure/mailer"
@@ -26,6 +28,10 @@ type TeamUserServiceInterface interface {
 	AddUser(ctx *gin.Context, teamID int64, callerID int64, req *teamuser.AddTeamUserRequest) (*teamuser.TeamUserResponse, error)
 	RemoveUser(ctx *gin.Context, teamID, callerID, targetUserID int64) error
 	GetUsersByTeam(ctx *gin.Context, teamID int64, callerID int64) ([]teamuser.TeamUserResponse, error)
+	// GetPublicRoster arma el roster público (sin email/rol/estado) de un equipo
+	// para la vista previa. groupIDs son los grupos activos del equipo ya
+	// resueltos por el caller, para no releerlos acá.
+	GetPublicRoster(ctx *gin.Context, teamID int64, groupIDs []int64) ([]team.TeamPreviewMember, error)
 }
 
 type teamUserService struct {
@@ -464,4 +470,90 @@ func (s *teamUserService) GetUsersByTeam(ctx *gin.Context, teamID int64, callerI
 	}
 
 	return responses, nil
+}
+
+// GetPublicRoster arma el roster público de un equipo para la vista previa:
+// nombre, apellido, foto y grupos de cada miembro activo. No expone email, rol
+// ni estado.
+//
+// Son 3 lecturas batch (miembros activos, membresías de grupo y usuarios), sin
+// importar cuántos miembros tenga el equipo. Como el endpoint lo puede llamar
+// cualquier autenticado, el costo por request no puede escalar con el tamaño
+// del equipo.
+func (s *teamUserService) GetPublicRoster(ctx *gin.Context, teamID int64, groupIDs []int64) ([]team.TeamPreviewMember, error) {
+	teamUsers, err := s.teamUserDao.FindActiveByTeamID(ctx, teamID)
+	if err != nil {
+		customlogger.Error(ctx, "error listing active team users for public preview", err,
+			customlogger.Tag("team_id", fmt.Sprintf("%d", teamID)),
+			customlogger.TagMethod("GetPublicRoster"))
+		return nil, fmt.Errorf("error al obtener el roster del equipo")
+	}
+
+	groupUsers, err := s.groupUserDao.FindByGroupIDs(ctx, groupIDs)
+	if err != nil {
+		customlogger.Error(ctx, "error listing group users for public preview", err,
+			customlogger.Tag("team_id", fmt.Sprintf("%d", teamID)),
+			customlogger.TagMethod("GetPublicRoster"))
+		return nil, fmt.Errorf("error al obtener el roster del equipo")
+	}
+
+	groupIDsByUser := make(map[int64]map[int64]struct{}, len(groupUsers))
+	for _, gu := range groupUsers {
+		if groupIDsByUser[gu.UserID] == nil {
+			groupIDsByUser[gu.UserID] = make(map[int64]struct{})
+		}
+		groupIDsByUser[gu.UserID][gu.GroupID] = struct{}{}
+	}
+
+	userIDs := make([]int64, 0, len(teamUsers))
+	seenUsers := make(map[int64]struct{}, len(teamUsers))
+	for _, tu := range teamUsers {
+		if _, seen := seenUsers[tu.UserID]; seen {
+			continue
+		}
+		seenUsers[tu.UserID] = struct{}{}
+		userIDs = append(userIDs, tu.UserID)
+	}
+
+	usersByID := make(map[int64]*dbs.User, len(userIDs))
+	if len(userIDs) > 0 {
+		users, err := s.userDao.FindByIDs(ctx, userIDs)
+		if err != nil {
+			customlogger.Error(ctx, "error resolving user profiles for public preview", err,
+				customlogger.Tag("team_id", fmt.Sprintf("%d", teamID)),
+				customlogger.TagMethod("GetPublicRoster"))
+			return nil, fmt.Errorf("error al obtener el roster del equipo")
+		}
+		for _, u := range users {
+			usersByID[u.ID] = u
+		}
+	}
+
+	members := make([]team.TeamPreviewMember, 0, len(teamUsers))
+	for _, tu := range teamUsers {
+		member := team.TeamPreviewMember{
+			UserID:   tu.UserID,
+			GroupIDs: sortedGroupIDs(groupIDsByUser[tu.UserID]),
+			JoinedAt: tu.AssignmentDate,
+		}
+		if u := usersByID[tu.UserID]; u != nil {
+			member.Name = u.Name
+			member.Surname = u.Surname
+			member.PhotoURL = buildMediaURL(u.PhotoKey, u.PhotoUpdatedAt)
+		}
+		members = append(members, member)
+	}
+
+	return members, nil
+}
+
+// sortedGroupIDs devuelve los IDs de grupo de un miembro en orden ascendente y
+// nunca nil: el contrato del preview promete un array, no null.
+func sortedGroupIDs(set map[int64]struct{}) []int64 {
+	ids := make([]int64, 0, len(set))
+	for id := range set {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	return ids
 }

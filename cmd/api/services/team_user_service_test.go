@@ -1,6 +1,7 @@
 package services
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
@@ -9,9 +10,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"simple-arq-golang/cmd/api/daos"
 	"simple-arq-golang/cmd/api/domains/dbs"
+	"simple-arq-golang/cmd/api/domains/team"
 	"simple-arq-golang/cmd/api/domains/teamuser"
 	"simple-arq-golang/cmd/api/infrastructure/mailer"
 	"simple-arq-golang/cmd/api/testutils"
@@ -25,6 +28,7 @@ type mockTeamUserDao struct {
 	createFn                         func(ctx *gin.Context, tu *dbs.TeamUser) error
 	findByTeamAndUserFn              func(ctx *gin.Context, teamID, userID int64) (*dbs.TeamUser, error)
 	findByTeamIDFn                   func(ctx *gin.Context, teamID int64) ([]dbs.TeamUser, error)
+	findActiveByTeamIDFn             func(ctx *gin.Context, teamID int64) ([]dbs.TeamUser, error)
 	findByUserIDFn                   func(ctx *gin.Context, userID int64) ([]dbs.TeamUser, error)
 	countActiveByTeamFn              func(ctx *gin.Context, teamID int64) (int64, error)
 	countActiveByTeamsFn             func(ctx *gin.Context, teamIDs []int64) ([]dbs.TeamMemberCount, error)
@@ -51,6 +55,13 @@ func (m *mockTeamUserDao) FindByTeamAndUser(ctx *gin.Context, teamID, userID int
 func (m *mockTeamUserDao) FindByTeamID(ctx *gin.Context, teamID int64) ([]dbs.TeamUser, error) {
 	if m.findByTeamIDFn != nil {
 		return m.findByTeamIDFn(ctx, teamID)
+	}
+	return nil, nil
+}
+
+func (m *mockTeamUserDao) FindActiveByTeamID(ctx *gin.Context, teamID int64) ([]dbs.TeamUser, error) {
+	if m.findActiveByTeamIDFn != nil {
+		return m.findActiveByTeamIDFn(ctx, teamID)
 	}
 	return nil, nil
 }
@@ -1087,4 +1098,255 @@ func TestTeamUserService_RemoveUser_TrainerCanRemoveRunnerWithDebt(t *testing.T)
 
 	assert.NoError(t, err)
 	assert.True(t, softDeleted, "sacarlo perdona la deuda")
+}
+
+// previewRosterFixture crea un equipo con dos grupos, dos miembros y una foto,
+// y devuelve los IDs listos para GetPublicRoster. Las filas se crean con el db
+// real para ejercitar los DAOs batch del roster.
+func previewRosterFixture(t *testing.T, db *gorm.DB) (teamID int64, groupIDs []int64, memberIDs []int64, assignment time.Time) {
+	t.Helper()
+	newUser := func(dni, email, name, surname string, photoKey *string) *dbs.User {
+		u := &dbs.User{
+			Name: name, Surname: surname, Email: email, DNI: dni,
+			BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed",
+			PhotoKey: photoKey,
+		}
+		require.NoError(t, db.Create(u).Error)
+		return u
+	}
+
+	photoKey := "users/7.jpg"
+	owner := newUser("58000001", "preview-owner@test.com", "Ornella", "Owner", nil)
+	member := newUser("58000002", "preview-member@test.com", "Ana", "Pérez", &photoKey)
+
+	teamDB := &dbs.Team{Name: "Preview team", MaxMembers: 20, OwnerID: owner.ID}
+	require.NoError(t, db.Create(teamDB).Error)
+
+	mainGroup := &dbs.Group{Name: "Principal", TeamID: teamDB.ID, IsMain: true}
+	secondGroup := &dbs.Group{Name: "Avanzado", TeamID: teamDB.ID}
+	require.NoError(t, db.Create(mainGroup).Error)
+	require.NoError(t, db.Create(secondGroup).Error)
+
+	assignment = time.Now().UTC().Truncate(time.Second)
+	require.NoError(t, db.Create(&dbs.TeamUser{TeamID: teamDB.ID, UserID: owner.ID, RoleInTeam: "entrenador", Status: "active", AssignmentDate: assignment}).Error)
+	require.NoError(t, db.Create(&dbs.TeamUser{TeamID: teamDB.ID, UserID: member.ID, RoleInTeam: "corredor", Status: "active", AssignmentDate: assignment}).Error)
+
+	require.NoError(t, db.Create(&dbs.GroupUser{GroupID: mainGroup.ID, UserID: owner.ID, DateStart: assignment}).Error)
+	require.NoError(t, db.Create(&dbs.GroupUser{GroupID: secondGroup.ID, UserID: owner.ID, DateStart: assignment}).Error)
+	require.NoError(t, db.Create(&dbs.GroupUser{GroupID: mainGroup.ID, UserID: member.ID, DateStart: assignment}).Error)
+	// Duplicado activo del mismo grupo: el contrato promete IDs únicos.
+	require.NoError(t, db.Create(&dbs.GroupUser{GroupID: mainGroup.ID, UserID: member.ID, DateStart: assignment}).Error)
+
+	return teamDB.ID, []int64{mainGroup.ID, secondGroup.ID}, []int64{owner.ID, member.ID}, assignment
+}
+
+func TestTeamUserService_GetPublicRoster_MapsPublicFieldsOnly(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	teamID, groupIDs, memberIDs, assignment := previewRosterFixture(t, db)
+
+	svc := NewTeamUserService(daos.NewTeamUserDao(db), nil, daos.NewUserDao(db), nil, daos.NewGroupUserDao(db), nil, nil, nil, nil, nil)
+	members, err := svc.GetPublicRoster(nil, teamID, groupIDs)
+
+	require.NoError(t, err)
+	require.Len(t, members, 2)
+
+	byUser := make(map[int64]team.TeamPreviewMember, len(members))
+	for _, m := range members {
+		byUser[m.UserID] = m
+	}
+
+	owner, ok := byUser[memberIDs[0]]
+	require.True(t, ok)
+	assert.Equal(t, "Ornella", owner.Name)
+	assert.Equal(t, "Owner", owner.Surname)
+	assert.Nil(t, owner.PhotoURL)
+	assert.Equal(t, []int64{groupIDs[0], groupIDs[1]}, owner.GroupIDs)
+	assert.True(t, assignment.Equal(owner.JoinedAt))
+
+	member, ok := byUser[memberIDs[1]]
+	require.True(t, ok)
+	assert.Equal(t, "Ana", member.Name)
+	assert.Equal(t, "Pérez", member.Surname)
+	require.NotNil(t, member.PhotoURL)
+	assert.Contains(t, *member.PhotoURL, "users/7.jpg")
+	assert.Equal(t, []int64{groupIDs[0]}, member.GroupIDs, "group_ids deduplicado y ordenado")
+
+	// El JSON público no puede filtrar email, rol ni estado.
+	raw, err := json.Marshal(member)
+	require.NoError(t, err)
+	body := string(raw)
+	assert.NotContains(t, body, "email")
+	assert.NotContains(t, body, "role")
+	assert.NotContains(t, body, "status")
+	assert.Contains(t, body, `"group_ids":`)
+	assert.Contains(t, body, `"joined_at":`)
+}
+
+func TestTeamUserService_GetPublicRoster_NoGroups(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	teamID, _, _, _ := previewRosterFixture(t, db)
+
+	svc := NewTeamUserService(daos.NewTeamUserDao(db), nil, daos.NewUserDao(db), nil, daos.NewGroupUserDao(db), nil, nil, nil, nil, nil)
+	members, err := svc.GetPublicRoster(nil, teamID, nil)
+
+	require.NoError(t, err)
+	require.Len(t, members, 2)
+	for _, m := range members {
+		assert.NotNil(t, m.GroupIDs)
+		assert.Empty(t, m.GroupIDs)
+	}
+	raw, err := json.Marshal(members)
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), `"group_ids":[]`)
+	assert.NotContains(t, string(raw), `"group_ids":null`)
+}
+
+func TestTeamUserService_GetPublicRoster_QueryCountConstante(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	teamID, groupIDs, _, _ := previewRosterFixture(t, db)
+
+	counter := 0
+	cdb := countingDB(t, db, &counter)
+	svc := NewTeamUserService(daos.NewTeamUserDao(cdb), nil, daos.NewUserDao(cdb), nil, daos.NewGroupUserDao(cdb), nil, nil, nil, nil, nil)
+
+	members, err := svc.GetPublicRoster(nil, teamID, groupIDs)
+	require.NoError(t, err)
+	require.Len(t, members, 2)
+	assert.Equal(t, 3, counter, "miembros + membresías de grupo + usuarios")
+
+	for i := 0; i < 5; i++ {
+		user := &dbs.User{
+			Name: "Extra", Surname: fmt.Sprintf("Member %d", i), Email: fmt.Sprintf("preview-extra-%d@test.com", i),
+			DNI: fmt.Sprintf("5800010%d", i), BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed",
+		}
+		require.NoError(t, db.Create(user).Error)
+		require.NoError(t, db.Create(&dbs.TeamUser{TeamID: teamID, UserID: user.ID, RoleInTeam: "corredor", Status: "active", AssignmentDate: time.Now()}).Error)
+		require.NoError(t, db.Create(&dbs.GroupUser{GroupID: groupIDs[0], UserID: user.ID, DateStart: time.Now()}).Error)
+	}
+
+	counter = 0
+	members, err = svc.GetPublicRoster(nil, teamID, groupIDs)
+	require.NoError(t, err)
+	require.Len(t, members, 7)
+	assert.Equal(t, 3, counter, "el roster no escala el conteo de queries")
+}
+
+func TestTeamUserService_GetPublicRoster_TeamUsersError(t *testing.T) {
+	svc := NewTeamUserService(
+		&mockTeamUserDao{findActiveByTeamIDFn: func(ctx *gin.Context, teamID int64) ([]dbs.TeamUser, error) {
+			return nil, errors.New("db error")
+		}},
+		nil, &mockUserDaoForUserRole{}, nil, &mockGroupUserDao{}, nil, nil, nil, nil, nil,
+	)
+
+	_, err := svc.GetPublicRoster(nil, 1, []int64{1})
+
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "error al obtener el roster del equipo")
+}
+
+func TestTeamUserService_GetPublicRoster_GroupUsersError(t *testing.T) {
+	svc := NewTeamUserService(
+		&mockTeamUserDao{findActiveByTeamIDFn: func(ctx *gin.Context, teamID int64) ([]dbs.TeamUser, error) {
+			return []dbs.TeamUser{{TeamID: 1, UserID: 7}}, nil
+		}},
+		nil, &mockUserDaoForUserRole{}, nil,
+		&mockGroupUserDao{findByGroupIDsFn: func(ctx *gin.Context, groupIDs []int64) ([]dbs.GroupUser, error) {
+			return nil, errors.New("db error")
+		}},
+		nil, nil, nil, nil, nil,
+	)
+
+	_, err := svc.GetPublicRoster(nil, 1, []int64{10})
+
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "error al obtener el roster del equipo")
+}
+
+func TestTeamUserService_GetPublicRoster_UsersError(t *testing.T) {
+	svc := NewTeamUserService(
+		&mockTeamUserDao{findActiveByTeamIDFn: func(ctx *gin.Context, teamID int64) ([]dbs.TeamUser, error) {
+			return []dbs.TeamUser{{TeamID: 1, UserID: 7}}, nil
+		}},
+		nil,
+		&mockUserDaoForUserRole{findByIDsFn: func(ctx *gin.Context, userIDs []int64) ([]*dbs.User, error) {
+			return nil, errors.New("db error")
+		}},
+		nil, &mockGroupUserDao{}, nil, nil, nil, nil, nil,
+	)
+
+	_, err := svc.GetPublicRoster(nil, 1, nil)
+
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "error al obtener el roster del equipo")
+}
+
+func TestTeamPreviewMember_JSONHasNoEmail(t *testing.T) {
+	raw, err := json.Marshal(team.TeamPreviewMember{UserID: 7, Name: "Ana", Surname: "Pérez", GroupIDs: []int64{}})
+	require.NoError(t, err)
+
+	assert.NotContains(t, string(raw), "email")
+	assert.NotContains(t, string(raw), "role")
+	assert.NotContains(t, string(raw), "status")
+	assert.Contains(t, string(raw), `"group_ids":[]`)
+}
+
+func TestTeamUserService_GetPublicRoster_OnlyActiveMembers(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	newUser := func(dni, email string) *dbs.User {
+		u := &dbs.User{
+			Name: "Roster", Surname: dni, Email: email, DNI: dni,
+			BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed",
+		}
+		require.NoError(t, db.Create(u).Error)
+		return u
+	}
+
+	owner := newUser("58000201", "roster-active-owner@test.com")
+	pending := newUser("58000202", "roster-active-pending@test.com")
+	inactive := newUser("58000203", "roster-active-inactive@test.com")
+	deleted := newUser("58000204", "roster-active-deleted@test.com")
+	teamDB := &dbs.Team{Name: "Roster active team", MaxMembers: 20, OwnerID: owner.ID}
+	require.NoError(t, db.Create(teamDB).Error)
+
+	activeRow := &dbs.TeamUser{TeamID: teamDB.ID, UserID: owner.ID, RoleInTeam: "entrenador", Status: "active", AssignmentDate: time.Now()}
+	pendingRow := &dbs.TeamUser{TeamID: teamDB.ID, UserID: pending.ID, RoleInTeam: "corredor", Status: "active", SubscriptionStatus: "first_payment_pending", AssignmentDate: time.Now()}
+	inactiveRow := &dbs.TeamUser{TeamID: teamDB.ID, UserID: inactive.ID, RoleInTeam: "corredor", Status: "inactive", AssignmentDate: time.Now()}
+	deletedRow := &dbs.TeamUser{TeamID: teamDB.ID, UserID: deleted.ID, RoleInTeam: "corredor", Status: "active", AssignmentDate: time.Now()}
+	for _, tu := range []*dbs.TeamUser{activeRow, pendingRow, inactiveRow, deletedRow} {
+		require.NoError(t, db.Create(tu).Error)
+	}
+	require.NoError(t, db.Model(&dbs.TeamUser{}).Where("id = ?", deletedRow.ID).Update("deleted_at", time.Now()).Error)
+
+	svc := NewTeamUserService(daos.NewTeamUserDao(db), nil, daos.NewUserDao(db), nil, daos.NewGroupUserDao(db), nil, nil, nil, nil, nil)
+	members, err := svc.GetPublicRoster(nil, teamDB.ID, nil)
+
+	require.NoError(t, err)
+	require.Len(t, members, 2, "solo miembros activos: owner + first_payment_pending")
+	ids := []int64{members[0].UserID, members[1].UserID}
+	assert.Contains(t, ids, owner.ID)
+	assert.Contains(t, ids, pending.ID)
+	assert.NotContains(t, ids, inactive.ID)
+	assert.NotContains(t, ids, deleted.ID)
+}
+
+func TestTeamUserService_GetPublicRoster_EmptyRoster(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	owner := &dbs.User{
+		Name: "Empty", Surname: "Owner", Email: "roster-empty-owner@test.com", DNI: "58000301",
+		BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed",
+	}
+	require.NoError(t, db.Create(owner).Error)
+	teamDB := &dbs.Team{Name: "Empty roster team", MaxMembers: 20, OwnerID: owner.ID}
+	require.NoError(t, db.Create(teamDB).Error)
+
+	svc := NewTeamUserService(daos.NewTeamUserDao(db), nil, daos.NewUserDao(db), nil, daos.NewGroupUserDao(db), nil, nil, nil, nil, nil)
+	members, err := svc.GetPublicRoster(nil, teamDB.ID, nil)
+
+	require.NoError(t, err)
+	require.NotNil(t, members, "roster vacío debe ser [] no null")
+	assert.Empty(t, members)
+	raw, err := json.Marshal(members)
+	require.NoError(t, err)
+	assert.Equal(t, "[]", string(raw))
 }

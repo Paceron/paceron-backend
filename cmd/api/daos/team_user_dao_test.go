@@ -233,3 +233,44 @@ func TestTeamUserDao_CountActiveByTeams(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, counts)
 }
+
+func TestTeamUserDao_FindActiveByTeamID_OnlyActiveAndNotDeleted(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewTeamUserDao(db)
+	owner := persistUser(db, "tu-active-owner@test.com", "30000021")
+	pendingMember := persistUser(db, "tu-active-pending@test.com", "30000023")
+	inactiveMember := persistUser(db, "tu-active-inactive@test.com", "30000024")
+	deletedMember := persistUser(db, "tu-active-deleted@test.com", "30000025")
+	team := testTeam(db, "equipo_tu_active", owner.ID)
+
+	active := &dbs.TeamUser{TeamID: team.ID, UserID: owner.ID, RoleInTeam: "entrenador", Status: "active", AssignmentDate: time.Now()}
+	pending := &dbs.TeamUser{TeamID: team.ID, UserID: pendingMember.ID, RoleInTeam: "corredor", Status: "active", SubscriptionStatus: "first_payment_pending", AssignmentDate: time.Now()}
+	inactive := &dbs.TeamUser{TeamID: team.ID, UserID: inactiveMember.ID, RoleInTeam: "corredor", Status: "inactive", AssignmentDate: time.Now()}
+	deleted := &dbs.TeamUser{TeamID: team.ID, UserID: deletedMember.ID, RoleInTeam: "corredor", Status: "active", AssignmentDate: time.Now()}
+	for _, tu := range []*dbs.TeamUser{active, pending, inactive, deleted} {
+		require.NoError(t, dao.Create(nil, tu))
+	}
+	require.NoError(t, dao.SoftDelete(nil, deleted.ID))
+
+	found, err := dao.FindActiveByTeamID(nil, team.ID)
+
+	require.NoError(t, err)
+	ids := make([]int64, 0, len(found))
+	for _, f := range found {
+		ids = append(ids, f.ID)
+	}
+	assert.Contains(t, ids, active.ID)
+	assert.Contains(t, ids, pending.ID, "first_payment_pending conserva status active")
+	assert.NotContains(t, ids, inactive.ID)
+	assert.NotContains(t, ids, deleted.ID)
+}
+
+func TestTeamUserDao_FindActiveByTeamID_DBError(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	failing := testutils.FailingDB(t, db, nthFail("select", 1))
+
+	_, err := NewTeamUserDao(failing).FindActiveByTeamID(nil, 1)
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "error finding active team users")
+}

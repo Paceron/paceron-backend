@@ -26,6 +26,9 @@ func (m *mockTeamUserDaoGroup) FindByTeamAndUser(ctx *gin.Context, t, u int64) (
 func (m *mockTeamUserDaoGroup) FindByTeamID(ctx *gin.Context, t int64) ([]dbs.TeamUser, error) {
 	return nil, nil
 }
+func (m *mockTeamUserDaoGroup) FindActiveByTeamID(ctx *gin.Context, t int64) ([]dbs.TeamUser, error) {
+	return nil, nil
+}
 func (m *mockTeamUserDaoGroup) FindByUserID(ctx *gin.Context, u int64) ([]dbs.TeamUser, error) {
 	return nil, nil
 }

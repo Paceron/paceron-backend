@@ -270,7 +270,7 @@ Utilidades HTTP genéricas (ej: convertir string status a código HTTP).
 
 **NO EDITAR MANUALMENTE.** Se genera automáticamente con:
 ```bash
-swag init --parseDependency -g cmd/api/docs.go --output cmd/api/docs
+swag init -g cmd/api/main.go --output cmd/api/docs
 ```
 
 Contiene:

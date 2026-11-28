@@ -73,7 +73,7 @@ Contiene `docs.go`, `swagger.json` y `swagger.yaml` generados automáticamente p
 
 **Regeneración:**
 ```bash
-swag init --parseDependency -g cmd/api/docs.go --output cmd/api/docs
+swag init -g cmd/api/main.go --output cmd/api/docs
 ```
 
 ---

@@ -101,6 +101,7 @@ func mapUrls(r *gin.Engine, app *Application) {
 	r.GET("/api/v1/teams", app.teamController.GetAll)
 	r.GET("/api/v1/teams/search", app.teamController.Search)
 	r.GET("/api/v1/teams/:id", app.teamController.GetByID)
+	r.GET("/api/v1/teams/:id/preview", app.teamController.GetPublicPreview)
 	r.PUT("/api/v1/teams/:id", app.teamController.Update)
 	r.DELETE("/api/v1/teams/:id", app.teamController.Delete)
 	r.PUT("/api/v1/teams/:id/address", app.teamController.UpdateAddress)

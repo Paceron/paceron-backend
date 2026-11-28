@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 
+	"simple-arq-golang/cmd/api/domains/team"
 	"simple-arq-golang/cmd/api/domains/teamuser"
 	"simple-arq-golang/cmd/api/services"
 )
@@ -40,6 +41,10 @@ func (m *mockTeamUserService) GetUsersByTeam(ctx *gin.Context, teamID int64, cal
 	if m.getUsersByTeamFn != nil {
 		return m.getUsersByTeamFn(ctx, teamID, callerID)
 	}
+	return nil, nil
+}
+
+func (m *mockTeamUserService) GetPublicRoster(ctx *gin.Context, teamID int64, groupIDs []int64) ([]team.TeamPreviewMember, error) {
 	return nil, nil
 }
 
