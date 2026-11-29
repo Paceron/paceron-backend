@@ -62,9 +62,8 @@ type DashboardScopeServiceInterface interface {
 }
 
 type dashboardScopeService struct {
-	groupDao     daos.GroupDaoInterface
-	groupUserDao daos.GroupUserDaoInterface
-	teamDao      daos.TeamDaoInterface
+	groupDao daos.GroupDaoInterface
+	teamDao  daos.TeamDaoInterface
 }
 
 // GroupDao expone el DAO de grupos para el service del dashboard, que necesita
@@ -75,15 +74,15 @@ func (s *dashboardScopeService) FindGroup(ctx *gin.Context, id int64) (*dbs.Grou
 
 func NewDashboardScopeService(
 	groupDao daos.GroupDaoInterface,
-	groupUserDao daos.GroupUserDaoInterface,
 	teamDao daos.TeamDaoInterface,
 ) DashboardScopeServiceInterface {
-	return &dashboardScopeService{groupDao: groupDao, groupUserDao: groupUserDao, teamDao: teamDao}
+	return &dashboardScopeService{groupDao: groupDao, teamDao: teamDao}
 }
 
 // Resolve arma el scope del solicitante con los criterios que ya usa el resto del
 // repo (isGroupOwner/isGroupOwnerOrMember de calendar_service.go): los grupos
-// que administra vía teams.owner_id, más los grupos donde es miembro.
+// que administra vía teams.owner_id, más los grupos donde es miembro. Los grupos
+// salen de una sola query con flag owned; los equipos, de un solo batch.
 func (s *dashboardScopeService) Resolve(ctx *gin.Context, callerID int64) (*DashboardScope, error) {
 	scope := &DashboardScope{
 		CallerID:      callerID,
@@ -107,47 +106,18 @@ func (s *dashboardScopeService) Resolve(ctx *gin.Context, callerID int64) (*Dash
 		teamIDs = append(teamIDs, teamID)
 	}
 
-	ownedGroups, err := s.groupDao.FindByOwnerID(ctx, callerID)
+	groups, err := s.groupDao.FindScopeByUserID(ctx, callerID)
 	if err != nil {
-		customlogger.Error(ctx, "error resolving dashboard scope by owner", err,
+		customlogger.Error(ctx, "error resolving dashboard scope groups", err,
 			customlogger.TagMethod("DashboardScope.Resolve"))
 		return nil, fmt.Errorf("error al resolver el scope del dashboard")
 	}
-	for _, group := range ownedGroups {
-		scope.Groups[group.ID] = group
-		scope.OwnedGroupIDs[group.ID] = struct{}{}
-		addTeamID(group.TeamID, true)
-	}
-
-	memberships, err := s.groupUserDao.FindByUserID(ctx, callerID)
-	if err != nil {
-		customlogger.Error(ctx, "error resolving dashboard scope by membership", err,
-			customlogger.TagMethod("DashboardScope.Resolve"))
-		return nil, fmt.Errorf("error al resolver el scope del dashboard")
-	}
-	memberGroupIDs := make([]int64, 0, len(memberships))
-	seen := map[int64]struct{}{}
-	for _, membership := range memberships {
-		if _, dup := seen[membership.GroupID]; dup {
-			continue
+	for _, row := range groups {
+		scope.Groups[row.ID] = row.Group
+		if row.Owned {
+			scope.OwnedGroupIDs[row.ID] = struct{}{}
 		}
-		seen[membership.GroupID] = struct{}{}
-		memberGroupIDs = append(memberGroupIDs, membership.GroupID)
-	}
-	if len(memberGroupIDs) > 0 {
-		groups, err := s.groupDao.FindByIDs(ctx, memberGroupIDs)
-		if err != nil {
-			customlogger.Error(ctx, "error resolving dashboard member groups", err,
-				customlogger.TagMethod("DashboardScope.Resolve"))
-			return nil, fmt.Errorf("error al resolver el scope del dashboard")
-		}
-		for _, group := range groups {
-			if _, already := scope.Groups[group.ID]; already {
-				continue
-			}
-			scope.Groups[group.ID] = group
-			addTeamID(group.TeamID, false)
-		}
+		addTeamID(row.TeamID, row.Owned)
 	}
 
 	if len(teamIDs) > 0 {

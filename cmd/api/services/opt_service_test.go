@@ -137,7 +137,7 @@ type mockUserDao struct {
 	mockFindByEmail  func(ctx *gin.Context, email string) (*dbs.User, error)
 	mockUpdate       func(ctx *gin.Context, user *dbs.User) error
 	mockUpdateStatus func(ctx *gin.Context, userID int64, status string) error
-	mockSearchActive func(ctx *gin.Context, query string, limit int) ([]*dbs.User, error)
+	mockSearchActive func(ctx *gin.Context, query string, limit int) ([]dbs.UserContact, error)
 	mockFindByIDs    func(ctx *gin.Context, userIDs []int64) ([]*dbs.User, error)
 	mockUpdatePhoto  func(ctx *gin.Context, userID int64, key string, updatedAt time.Time) error
 	mockClearPhoto   func(ctx *gin.Context, userID int64) error
@@ -163,7 +163,7 @@ func (m mockUserDao) UpdateStatus(ctx *gin.Context, userID int64, status string)
 	return m.mockUpdateStatus(ctx, userID, status)
 }
 
-func (m mockUserDao) SearchActive(ctx *gin.Context, query string, limit int) ([]*dbs.User, error) {
+func (m mockUserDao) SearchActive(ctx *gin.Context, query string, limit int) ([]dbs.UserContact, error) {
 	return m.mockSearchActive(ctx, query, limit)
 }
 
@@ -279,10 +279,10 @@ func TestGetUser_DaoError(t *testing.T) {
 
 func TestUserService_Search_Success(t *testing.T) {
 	mockDao := mockUserDao{
-		mockSearchActive: func(ctx *gin.Context, query string, limit int) ([]*dbs.User, error) {
+		mockSearchActive: func(ctx *gin.Context, query string, limit int) ([]dbs.UserContact, error) {
 			assert.Equal(t, "ana", query)
 			assert.Equal(t, searchResultsLimit, limit)
-			return []*dbs.User{
+			return []dbs.UserContact{
 				{ID: 1, Name: "Ana", Surname: "Gomez", Email: "ana@test.com"},
 			}, nil
 		},
@@ -301,9 +301,9 @@ func TestUserService_Search_Success(t *testing.T) {
 
 func TestUserService_Search_TrimsQuery(t *testing.T) {
 	mockDao := mockUserDao{
-		mockSearchActive: func(ctx *gin.Context, query string, limit int) ([]*dbs.User, error) {
+		mockSearchActive: func(ctx *gin.Context, query string, limit int) ([]dbs.UserContact, error) {
 			assert.Equal(t, "ana", query)
-			return []*dbs.User{}, nil
+			return []dbs.UserContact{}, nil
 		},
 	}
 
@@ -330,7 +330,7 @@ func TestUserService_Search_BlankQuery(t *testing.T) {
 
 func TestUserService_Search_DaoError(t *testing.T) {
 	mockDao := mockUserDao{
-		mockSearchActive: func(ctx *gin.Context, query string, limit int) ([]*dbs.User, error) {
+		mockSearchActive: func(ctx *gin.Context, query string, limit int) ([]dbs.UserContact, error) {
 			return nil, errors.New("dao error")
 		},
 	}
@@ -346,8 +346,8 @@ func TestUserService_Search_PhotoURL(t *testing.T) {
 	photoUpdatedAt := time.Date(2026, time.October, 1, 12, 0, 0, 0, time.UTC)
 	photoKey := "avatars/user-1.jpg"
 	mockDao := mockUserDao{
-		mockSearchActive: func(ctx *gin.Context, query string, limit int) ([]*dbs.User, error) {
-			return []*dbs.User{
+		mockSearchActive: func(ctx *gin.Context, query string, limit int) ([]dbs.UserContact, error) {
+			return []dbs.UserContact{
 				{ID: 1, Name: "Ana", Surname: "Gomez", Email: "ana@test.com", PhotoKey: &photoKey, PhotoUpdatedAt: &photoUpdatedAt},
 				{ID: 2, Name: "Bob", Surname: "Perez", Email: "bob@test.com"},
 			}, nil

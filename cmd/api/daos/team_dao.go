@@ -126,7 +126,7 @@ func (d *teamDao) FindByIDs(ctx *gin.Context, ids []int64) ([]dbs.Team, error) {
 		return nil, nil
 	}
 	var teams []dbs.Team
-	err := d.DB.Where("id IN ? AND deleted_at IS NULL", ids).Find(&teams).Error
+	err := contextDB(ctx, d.DB).Where("id IN ? AND deleted_at IS NULL", ids).Find(&teams).Error
 	if err != nil {
 		return nil, fmt.Errorf("error finding teams by ids: %w", err)
 	}

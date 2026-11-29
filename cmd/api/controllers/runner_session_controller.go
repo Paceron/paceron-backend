@@ -228,10 +228,7 @@ func (rc *runnerSessionController) runFinishHooks(ctx *gin.Context, userID int64
 	if rc.streakTrigger == nil && rc.achievementsTrigger == nil {
 		return
 	}
-	hookCtx := ctx
-	if ctx != nil {
-		hookCtx = ctx.Copy()
-	}
+	hookCtx := utils.DetachContext(ctx)
 	dispatch := rc.asyncHook
 	if dispatch == nil {
 		dispatch = func(fn func()) { go fn() }

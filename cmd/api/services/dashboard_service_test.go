@@ -14,6 +14,7 @@ import (
 	"simple-arq-golang/cmd/api/domains/constants"
 	"simple-arq-golang/cmd/api/domains/dashboard"
 	"simple-arq-golang/cmd/api/domains/dbs"
+	"simple-arq-golang/cmd/api/domains/runnersession"
 	"simple-arq-golang/cmd/api/testutils"
 )
 
@@ -695,7 +696,7 @@ func TestDashboardService_LaSerieFueraDeRangoNoEsInvalida(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	service := NewDashboardService(
 		daos.NewDashboardDao(db),
-		NewDashboardScopeService(daos.NewGroupDao(db), daos.NewGroupUserDao(db), daos.NewTeamDao(db)),
+		NewDashboardScopeService(daos.NewGroupDao(db), daos.NewTeamDao(db)),
 		daos.NewUserDao(db),
 		daos.NewGroupUserDao(db),
 	)
@@ -885,7 +886,7 @@ func TestDashboardService_PermisosConDAOsReales(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	service := NewDashboardService(
 		daos.NewDashboardDao(db),
-		NewDashboardScopeService(daos.NewGroupDao(db), daos.NewGroupUserDao(db), daos.NewTeamDao(db)),
+		NewDashboardScopeService(daos.NewGroupDao(db), daos.NewTeamDao(db)),
 		daos.NewUserDao(db),
 		daos.NewGroupUserDao(db),
 	)
@@ -912,6 +913,93 @@ func TestDashboardService_PermisosConDAOsReales(t *testing.T) {
 		TeamID: 999999, From: "2020-01-01", To: "2021-01-01",
 	})
 	assert.ErrorIs(t, err, ErrDashboardForbidden)
+}
+
+// 2.2: con DAOs reales, Filters/Summary/Leaderboard resuelven el mismo scope en
+// los tres casos del change: owner sin fila en group_users, miembro de un grupo
+// de equipo ajeno y grupo mixto (owner + member) sin duplicados.
+func TestDashboardService_ScopeConDAOsReales_ParidadDeEndpoints(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	service := NewDashboardService(
+		daos.NewDashboardDao(db),
+		NewDashboardScopeService(daos.NewGroupDao(db), daos.NewTeamDao(db)),
+		daos.NewUserDao(db),
+		daos.NewGroupUserDao(db),
+	)
+
+	// El caller es dueño de su equipo/grupo y además tiene membresía en ese mismo
+	// grupo: el caso mixto que la query de scope tiene que devolver una vez.
+	caller, ownGroup := task3OwnerGroup(t, db, "scopeown")
+	require.NoError(t, daos.NewGroupUserDao(db).Create(nil, &dbs.GroupUser{
+		GroupID: ownGroup.ID, UserID: caller.ID, DateStart: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+	}))
+
+	// Y es miembro de un grupo de un equipo ajeno.
+	_, foreignGroup := task3OwnerGroup(t, db, "scopeforeign")
+	require.NoError(t, daos.NewGroupUserDao(db).Create(nil, &dbs.GroupUser{
+		GroupID: foreignGroup.ID, UserID: caller.ID, DateStart: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+	}))
+
+	query := func(teamID int64) MetricsQuery {
+		return MetricsQuery{TeamID: teamID, From: "2026-09-01", To: "2026-09-30"}
+	}
+
+	filters, err := service.Filters(nil, caller.ID, ownGroup.TeamID)
+	require.NoError(t, err, "el owner sin group_users entra a Filters")
+	require.Len(t, filters.Groups, 1, "el grupo mixto no se duplica")
+	assert.Equal(t, "owner", filters.Groups[0].Role)
+
+	_, err = service.Summary(nil, caller.ID, query(ownGroup.TeamID))
+	require.NoError(t, err)
+	_, err = service.Leaderboard(nil, caller.ID, query(ownGroup.TeamID))
+	require.NoError(t, err, "el owner del equipo accede al leaderboard")
+
+	foreignFilters, err := service.Filters(nil, caller.ID, foreignGroup.TeamID)
+	require.NoError(t, err, "ser miembro alcanza para ver los filtros")
+	require.Len(t, foreignFilters.Groups, 1)
+	assert.Equal(t, "member", foreignFilters.Groups[0].Role)
+
+	_, err = service.Summary(nil, caller.ID, query(foreignGroup.TeamID))
+	require.NoError(t, err, "ser miembro alcanza para ver el resumen")
+	_, err = service.Leaderboard(nil, caller.ID, query(foreignGroup.TeamID))
+	assert.ErrorIs(t, err, ErrDashboardForbidden, "ser miembro no habilita el leaderboard")
+}
+
+// 6.1: el EXISTS de CountOpenSessions conserva el caso "0 series pero wip" en los
+// tres endpoints que exponen data_quality.open_sessions.
+func TestDashboardService_OpenSessionsParidadEnLosTresEndpoints(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	service := NewDashboardService(
+		daos.NewDashboardDao(db),
+		NewDashboardScopeService(daos.NewGroupDao(db), daos.NewTeamDao(db)),
+		daos.NewUserDao(db),
+		daos.NewGroupUserDao(db),
+	)
+	scope := newDashboardRealScope(t, db, "wipparidad")
+	dashboardRealFeedback(t, db, scope, 1, int64Ptr(240000), int64Ptr(240000), 4000)
+	require.NoError(t, db.Create(&dbs.RunnerSession{
+		SessionInstanceID: scope.sessionID,
+		AthleteUserID:     scope.athleteID,
+		Status:            runnersession.RunnerSessionStatusWip,
+		StartDate:         scope.date,
+	}).Error)
+
+	query := MetricsQuery{TeamID: scope.teamID, From: "2026-09-14", To: "2026-09-16"}
+
+	summary, err := service.Summary(nil, scope.ownerID, query)
+	require.NoError(t, err)
+	assert.Equal(t, 0, summary.Totals.Series, "la wip no alimenta los indicadores")
+	assert.Equal(t, 1, summary.DataQuality.OpenSessions)
+
+	timeseries, err := service.TimeSeries(nil, scope.ownerID, query)
+	require.NoError(t, err)
+	assert.Empty(t, timeseries.Buckets)
+	assert.Equal(t, 1, timeseries.DataQuality.OpenSessions)
+
+	leaderboard, err := service.Leaderboard(nil, scope.ownerID, query)
+	require.NoError(t, err)
+	assert.Empty(t, leaderboard.Items)
+	assert.Equal(t, 1, leaderboard.DataQuality.OpenSessions)
 }
 
 func dashboardSeriesRow(athleteID, timeMs int64, distanceM float64, date time.Time) daos.DashboardSeriesRow {

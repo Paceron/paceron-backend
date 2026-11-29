@@ -287,6 +287,154 @@ func TestAttendanceDao_GetTeamUserRole_NotMember(t *testing.T) {
 	assert.Equal(t, "", role)
 }
 
+func TestAttendanceDao_EffectiveTeamRole_Matrix(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewAttendanceDao(db)
+	owner := persistUser(db, "att-eff-owner@test.com", "30000021")
+	coach := persistUser(db, "att-eff-coach@test.com", "30000022")
+	runner := persistUser(db, "att-eff-runner@test.com", "30000023")
+	outsider := persistUser(db, "att-eff-outsider@test.com", "30000024")
+	team := testTeam(db, "att_effective_role", owner.ID)
+	require.NoError(t, db.Create(&dbs.TeamUser{TeamID: team.ID, UserID: coach.ID, RoleInTeam: "entrenador", Status: "active", AssignmentDate: time.Now()}).Error)
+	require.NoError(t, db.Create(&dbs.TeamUser{TeamID: team.ID, UserID: runner.ID, RoleInTeam: "corredor", Status: "active", AssignmentDate: time.Now()}).Error)
+
+	// Owner sin fila en team_users: la regla vigente lo hace entrenador igual.
+	role, exists, err := dao.EffectiveTeamRole(nil, team.ID, owner.ID)
+	require.NoError(t, err)
+	assert.True(t, exists)
+	assert.Equal(t, "entrenador", role)
+
+	// Owner con fila de corredor: el owner gana sobre team_users.
+	require.NoError(t, db.Create(&dbs.TeamUser{TeamID: team.ID, UserID: owner.ID, RoleInTeam: "corredor", Status: "active", AssignmentDate: time.Now()}).Error)
+	role, exists, err = dao.EffectiveTeamRole(nil, team.ID, owner.ID)
+	require.NoError(t, err)
+	assert.True(t, exists)
+	assert.Equal(t, "entrenador", role)
+
+	role, exists, err = dao.EffectiveTeamRole(nil, team.ID, coach.ID)
+	require.NoError(t, err)
+	assert.True(t, exists)
+	assert.Equal(t, "entrenador", role)
+
+	role, exists, err = dao.EffectiveTeamRole(nil, team.ID, runner.ID)
+	require.NoError(t, err)
+	assert.True(t, exists)
+	assert.Equal(t, "corredor", role)
+
+	role, exists, err = dao.EffectiveTeamRole(nil, team.ID, outsider.ID)
+	require.NoError(t, err)
+	assert.True(t, exists)
+	assert.Equal(t, "", role)
+
+	role, exists, err = dao.EffectiveTeamRole(nil, 99999, owner.ID)
+	require.NoError(t, err)
+	assert.False(t, exists)
+	assert.Equal(t, "", role)
+
+	deletedAt := time.Now()
+	require.NoError(t, db.Model(&dbs.Team{}).Where("id = ?", team.ID).Update("deleted_at", deletedAt).Error)
+	role, exists, err = dao.EffectiveTeamRole(nil, team.ID, owner.ID)
+	require.NoError(t, err)
+	assert.False(t, exists)
+	assert.Equal(t, "corredor", role, "el team borrado no aplica owner, pero la membresía sigue resolviendo")
+}
+
+func TestAttendanceDao_EffectiveTeamRole_InactiveStatusNoPierdeRol(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewAttendanceDao(db)
+	owner := persistUser(db, "att-eff-inactive-owner@test.com", "30000025")
+	member := persistUser(db, "att-eff-inactive-member@test.com", "30000026")
+	team := testTeam(db, "att_effective_inactive", owner.ID)
+
+	// El filtro viejo (GetTeamUserRole) solo miraba deleted_at: status inactive
+	// no quitaba el rol, y EffectiveTeamRole tiene que mantener esa paridad.
+	require.NoError(t, db.Create(&dbs.TeamUser{
+		TeamID: team.ID, UserID: member.ID, RoleInTeam: "corredor",
+		Status: "inactive", AssignmentDate: time.Now(),
+	}).Error)
+
+	legacy, err := dao.GetTeamUserRole(nil, team.ID, member.ID)
+	require.NoError(t, err)
+	require.Equal(t, "corredor", legacy)
+
+	role, exists, err := dao.EffectiveTeamRole(nil, team.ID, member.ID)
+	require.NoError(t, err)
+	assert.True(t, exists)
+	assert.Equal(t, legacy, role)
+}
+
+func TestAttendanceDao_EffectiveTeamRole_SoftDeletedMembership(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewAttendanceDao(db)
+	owner := persistUser(db, "att-eff-deleted-owner@test.com", "30000027")
+	member := persistUser(db, "att-eff-deleted-member@test.com", "30000028")
+	team := testTeam(db, "att_effective_deleted_member", owner.ID)
+	deletedAt := time.Now()
+	require.NoError(t, db.Create(&dbs.TeamUser{
+		TeamID: team.ID, UserID: member.ID, RoleInTeam: "corredor",
+		Status: "active", DeletedAt: &deletedAt, AssignmentDate: time.Now(),
+	}).Error)
+
+	role, exists, err := dao.EffectiveTeamRole(nil, team.ID, member.ID)
+	require.NoError(t, err)
+	assert.True(t, exists, "el team sigue existiendo")
+	assert.Equal(t, "", role, "una membresía borrada no autoriza")
+}
+
+func TestAttendanceDao_EffectiveTeamRole_SoftDeletedTeamKeepsMembershipRole(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewAttendanceDao(db)
+	owner := persistUser(db, "att-eff-delteam-owner@test.com", "30000029")
+	coach := persistUser(db, "att-eff-delteam-coach@test.com", "30000030")
+	runner := persistUser(db, "att-eff-delteam-runner@test.com", "30000031")
+	team := testTeam(db, "att_effective_deleted_team", owner.ID)
+	require.NoError(t, db.Create(&dbs.TeamUser{TeamID: team.ID, UserID: coach.ID, RoleInTeam: "entrenador", Status: "active", AssignmentDate: time.Now()}).Error)
+	require.NoError(t, db.Create(&dbs.TeamUser{TeamID: team.ID, UserID: runner.ID, RoleInTeam: "corredor", Status: "active", AssignmentDate: time.Now()}).Error)
+	require.NoError(t, db.Model(&dbs.Team{}).Where("id = ?", team.ID).Update("deleted_at", time.Now()).Error)
+
+	// La membresía sigue resolviendo el rol aunque el team esté borrado: es la
+	// paridad con IsTeamOwner(false) + GetTeamUserRole(rol).
+	role, exists, err := dao.EffectiveTeamRole(nil, team.ID, coach.ID)
+	require.NoError(t, err)
+	assert.False(t, exists, "un team soft-deleteado no existe para el 404")
+	assert.Equal(t, "entrenador", role)
+
+	role, exists, err = dao.EffectiveTeamRole(nil, team.ID, runner.ID)
+	require.NoError(t, err)
+	assert.False(t, exists)
+	assert.Equal(t, "corredor", role)
+
+	// El owner de un team borrado tampoco gana por owner_id: solo cuenta su
+	// fila de team_users, que acá no tiene.
+	role, exists, err = dao.EffectiveTeamRole(nil, team.ID, owner.ID)
+	require.NoError(t, err)
+	assert.False(t, exists)
+	assert.Equal(t, "", role)
+}
+
+func TestAttendanceDao_EffectiveTeamRole_PicksLowestMembershipID(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewAttendanceDao(db)
+	owner := persistUser(db, "att-eff-order-owner@test.com", "30000032")
+	member := persistUser(db, "att-eff-order-member@test.com", "30000033")
+	team := testTeam(db, "att_effective_order", owner.ID)
+
+	first := &dbs.TeamUser{TeamID: team.ID, UserID: member.ID, RoleInTeam: "corredor", Status: "active", AssignmentDate: time.Now()}
+	require.NoError(t, db.Create(first).Error)
+	second := &dbs.TeamUser{TeamID: team.ID, UserID: member.ID, RoleInTeam: "entrenador", Status: "active", AssignmentDate: time.Now()}
+	require.NoError(t, db.Create(second).Error)
+	require.Less(t, first.ID, second.ID)
+
+	legacy, err := dao.GetTeamUserRole(nil, team.ID, member.ID)
+	require.NoError(t, err)
+	require.Equal(t, "corredor", legacy, "GetTeamUserRole usa First por PK")
+
+	role, exists, err := dao.EffectiveTeamRole(nil, team.ID, member.ID)
+	require.NoError(t, err)
+	assert.True(t, exists)
+	assert.Equal(t, legacy, role, "con varias membresías gana la de menor id")
+}
+
 // TestAttendanceDao_UniqueIndexExists verifica la precondición del ON CONFLICT de
 // BulkUpsertManual.
 //

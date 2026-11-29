@@ -76,6 +76,7 @@ type mockGroupDao struct {
 	getAllFn                    func(ctx *gin.Context) ([]dbs.Group, error)
 	getByTeamIDFn               func(ctx *gin.Context, teamID int64) ([]dbs.Group, error)
 	findByOwnerIDFn             func(ctx *gin.Context, ownerID int64) ([]dbs.Group, error)
+	findScopeByUserIDFn         func(ctx *gin.Context, userID int64) ([]daos.GroupScopeRow, error)
 	findByOwnerIDWithTeamNameFn func(ctx *gin.Context, ownerID int64) ([]daos.GroupWithTeamName, error)
 	findWithTeamOwnerByIDFn     func(ctx *gin.Context, id int64) (*daos.GroupWithTeamOwner, error)
 	findByIDsFn                 func(ctx *gin.Context, ids []int64) ([]dbs.Group, error)
@@ -123,6 +124,13 @@ func (m *mockGroupDao) GetByTeamID(ctx *gin.Context, teamID int64) ([]dbs.Group,
 func (m *mockGroupDao) FindByOwnerID(ctx *gin.Context, ownerID int64) ([]dbs.Group, error) {
 	if m.findByOwnerIDFn != nil {
 		return m.findByOwnerIDFn(ctx, ownerID)
+	}
+	return nil, nil
+}
+
+func (m *mockGroupDao) FindScopeByUserID(ctx *gin.Context, userID int64) ([]daos.GroupScopeRow, error) {
+	if m.findScopeByUserIDFn != nil {
+		return m.findScopeByUserIDFn(ctx, userID)
 	}
 	return nil, nil
 }

@@ -29,6 +29,13 @@ type GroupWithTeamOwner struct {
 	OwnerID *int64 `gorm:"column:owner_id"`
 }
 
+// GroupScopeRow es un grupo del scope del dashboard con el flag owned: true si
+// cuelga de un equipo administrado por el solicitante (teams.owner_id).
+type GroupScopeRow struct {
+	dbs.Group
+	Owned bool `gorm:"column:owned"`
+}
+
 // GroupDaoInterface define las operaciones de acceso a datos para grupos.
 type GroupDaoInterface interface {
 	Create(ctx *gin.Context, group *dbs.Group) error
@@ -39,6 +46,10 @@ type GroupDaoInterface interface {
 	// FindByOwnerID devuelve todos los grupos activos de todos los equipos
 	// administrados por ownerID (join a teams; grupos soft-deleted fuera).
 	FindByOwnerID(ctx *gin.Context, ownerID int64) ([]dbs.Group, error)
+	// FindScopeByUserID resuelve en una sola consulta los grupos activos del
+	// scope del dashboard: los administrados por userID más los de sus
+	// membresías activas, con el flag Owned por fila. Sin duplicados.
+	FindScopeByUserID(ctx *gin.Context, userID int64) ([]GroupScopeRow, error)
 	// FindByOwnerIDWithTeamName es la variante de FindByOwnerID que resuelve
 	// también el nombre del equipo en la misma consulta.
 	FindByOwnerIDWithTeamName(ctx *gin.Context, ownerID int64) ([]GroupWithTeamName, error)
@@ -136,6 +147,33 @@ func (d *groupDao) FindByOwnerID(ctx *gin.Context, ownerID int64) ([]dbs.Group, 
 		return nil, fmt.Errorf("error finding groups by owner: %w", err)
 	}
 	return groups, nil
+}
+
+// FindScopeByUserID resuelve en una sola consulta los grupos activos del scope
+// del dashboard: los que cuelgan de un equipo activo administrado por userID más
+// los grupos de sus membresías activas. El LEFT JOIN conserva el grupo huérfano
+// de un equipo soft-deleted cuando todavía tiene membresía vigente; ese grupo no
+// es owned.
+func (d *groupDao) FindScopeByUserID(ctx *gin.Context, userID int64) ([]GroupScopeRow, error) {
+	var rows []GroupScopeRow
+	err := contextDB(ctx, d.DB).Model(&dbs.Group{}).
+		Select("groups.*, (teams.id IS NOT NULL AND teams.owner_id = ?) AS owned", userID).
+		Joins("LEFT JOIN teams ON teams.id = groups.team_id AND teams.deleted_at IS NULL").
+		Where(`groups.deleted_at IS NULL
+			AND ((teams.id IS NOT NULL AND teams.owner_id = ?)
+				OR EXISTS (
+					SELECT 1 FROM group_users gu
+					WHERE gu.group_id = groups.id
+					  AND gu.user_id = ?
+					  AND gu.deleted_at IS NULL
+					  AND (gu.date_end IS NULL OR gu.date_end > NOW())
+				))`, userID, userID).
+		Order("groups.id").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("error finding dashboard scope groups: %w", err)
+	}
+	return rows, nil
 }
 
 // FindByIDs devuelve varios grupos activos en una sola consulta.

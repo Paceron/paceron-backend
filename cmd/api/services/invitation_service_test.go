@@ -51,7 +51,7 @@ func (m *mockUserDaoForInvitation) UpdateStatus(ctx *gin.Context, userID int64, 
 	return nil
 }
 
-func (m *mockUserDaoForInvitation) SearchActive(ctx *gin.Context, query string, limit int) ([]*dbs.User, error) {
+func (m *mockUserDaoForInvitation) SearchActive(ctx *gin.Context, query string, limit int) ([]dbs.UserContact, error) {
 	return nil, nil
 }
 

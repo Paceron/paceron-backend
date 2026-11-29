@@ -1107,6 +1107,23 @@ func TestDashboardDao_RangoDeSerieArmaElWhere(t *testing.T) {
 	assert.Empty(t, emptyArgs, "sin rango no se agrega nada a la consulta")
 }
 
+// 6.1: el COUNT con EXISTS sigue siendo una sola lectura, sin importar cuántos
+// feedback/instancias haya.
+func TestDashboardDao_OpenSessionsEsUnaSolaQuery(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	fixture := newDashboardFixture(t, db, "openquerycount")
+	fixture.persistFeedback(t, fixture.mainEx, fixture.athleteID, 1, 240000, floatPtrDAO(4000))
+	fixture.persistFeedback(t, fixture.mainEx, fixture.athleteID, 2, 250000, floatPtrDAO(4000))
+	fixture.persistRunnerSession(t, fixture.athleteID, runnersession.RunnerSessionStatusWip)
+
+	counting, counter := countingDB(db)
+	open, err := NewDashboardDao(counting).CountOpenSessions(nil, fixture.filter())
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, open.Sessions)
+	assert.Equal(t, int64(1), *counter, "el contador de wip es una sola query")
+}
+
 // CountOpenSessions cuenta sesiones, no series: el rango de datos no lo toca.
 func TestDashboardDao_OpenSessionsIgnoraElRangoDeSerie(t *testing.T) {
 	db := testutils.SetupTestDB(t)

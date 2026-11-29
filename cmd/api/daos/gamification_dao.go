@@ -23,10 +23,11 @@ type GamificationDAOInterface interface {
 	// ventana de membresía vigente).
 	FindActiveGroupMemberships(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error)
 	// FindTrainingDaysUntil devuelve los días kind='training' de los grupos
-	// dados hasta la fecha provista (inclusive) — rango ABIERTO hacia el
-	// pasado a propósito: best de racha se computa sobre TODO el histórico
-	// hasta ayer.
-	FindTrainingDaysUntil(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error)
+	// dados en [from, until] (ambos inclusive). from zero deja el rango
+	// ABIERTO hacia el pasado a propósito: best de racha se computa sobre TODO
+	// el histórico hasta ayer. Proyecta solo las columnas que usa el cálculo
+	// de rachas.
+	FindTrainingDaysUntil(ctx *gin.Context, groupIDs []int64, from, until time.Time) ([]dbs.GroupAssignment, error)
 	// FindFinishedRunnerSessions devuelve las runner sessions finished del
 	// atleta sobre las instancias indicadas (batch por IN, sin N+1).
 	FindFinishedRunnerSessions(ctx *gin.Context, sessionInstanceIDs []int64, athleteUserID int64) ([]dbs.RunnerSession, error)
@@ -57,7 +58,7 @@ func NewGamificationDao(database *gorm.DB) GamificationDAOInterface {
 
 func (d *gamificationDao) FindActiveGroupMemberships(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 	var memberships []dbs.GroupUser
-	err := d.DB.
+	err := contextDB(ctx, d.DB).
 		Where("user_id = ? AND deleted_at IS NULL AND (date_end IS NULL OR date_end > NOW())", userID).
 		Find(&memberships).Error
 	if err != nil {
@@ -66,15 +67,18 @@ func (d *gamificationDao) FindActiveGroupMemberships(ctx *gin.Context, userID in
 	return memberships, nil
 }
 
-func (d *gamificationDao) FindTrainingDaysUntil(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
+func (d *gamificationDao) FindTrainingDaysUntil(ctx *gin.Context, groupIDs []int64, from, until time.Time) ([]dbs.GroupAssignment, error) {
 	if len(groupIDs) == 0 {
 		return nil, nil
 	}
+	query := contextDB(ctx, d.DB).
+		Select("date, group_id, session_instance_id").
+		Where("group_id IN ? AND date <= ? AND kind = ?", groupIDs, until, string(constants.GroupCalendarDayKindTraining))
+	if !from.IsZero() {
+		query = query.Where("date >= ?", from)
+	}
 	var days []dbs.GroupAssignment
-	err := d.DB.
-		Where("group_id IN ? AND date <= ? AND kind = ?", groupIDs, until, string(constants.GroupCalendarDayKindTraining)).
-		Order("date").
-		Find(&days).Error
+	err := query.Order("date").Find(&days).Error
 	if err != nil {
 		return nil, fmt.Errorf("error finding gamification training days: %w", err)
 	}
@@ -86,7 +90,8 @@ func (d *gamificationDao) FindFinishedRunnerSessions(ctx *gin.Context, sessionIn
 		return nil, nil
 	}
 	var sessions []dbs.RunnerSession
-	err := d.DB.
+	err := contextDB(ctx, d.DB).
+		Select("session_instance_id").
 		Where("session_instance_id IN ? AND athlete_user_id = ? AND status = ?",
 			sessionInstanceIDs, athleteUserID, runnersession.RunnerSessionStatusFinished).
 		Find(&sessions).Error
@@ -98,7 +103,7 @@ func (d *gamificationDao) FindFinishedRunnerSessions(ctx *gin.Context, sessionIn
 
 func (d *gamificationDao) HasUnseenSection(ctx *gin.Context, userID int64, section string) (bool, error) {
 	var n int64
-	err := d.DB.Model(&dbs.GamificationUnseen{}).
+	err := contextDB(ctx, d.DB).Model(&dbs.GamificationUnseen{}).
 		Where("user_id = ? AND section = ?", userID, section).
 		Count(&n).Error
 	if err != nil {
@@ -108,7 +113,7 @@ func (d *gamificationDao) HasUnseenSection(ctx *gin.Context, userID int64, secti
 }
 
 func (d *gamificationDao) DeleteUnseen(ctx *gin.Context, userID int64, section string, teamID *int64) (int64, error) {
-	q := d.DB.Where("user_id = ? AND section = ?", userID, section)
+	q := contextDB(ctx, d.DB).Where("user_id = ? AND section = ?", userID, section)
 	if teamID != nil {
 		q = q.Where("team_id = ?", *teamID)
 	}
@@ -123,7 +128,7 @@ func (d *gamificationDao) InsertUnseen(ctx *gin.Context, unseen []dbs.Gamificati
 	if len(unseen) == 0 {
 		return nil
 	}
-	err := d.DB.Create(&unseen).Error
+	err := contextDB(ctx, d.DB).Create(&unseen).Error
 	if err != nil {
 		return fmt.Errorf("error inserting gamification unseen: %w", err)
 	}
@@ -132,7 +137,7 @@ func (d *gamificationDao) InsertUnseen(ctx *gin.Context, unseen []dbs.Gamificati
 
 func (d *gamificationDao) GetStreakState(ctx *gin.Context, userID int64) (*dbs.GamificationStreakState, error) {
 	var state dbs.GamificationStreakState
-	err := d.DB.Where("user_id = ?", userID).First(&state).Error
+	err := contextDB(ctx, d.DB).Where("user_id = ?", userID).First(&state).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -148,7 +153,7 @@ func (d *gamificationDao) UpsertStreakState(ctx *gin.Context, userID int64, stri
 		StrictCurrent:   strictCurrent,
 		FlexibleCurrent: flexibleCurrent,
 	}
-	err := d.DB.Clauses(clause.OnConflict{
+	err := contextDB(ctx, d.DB).Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "user_id"}},
 		DoUpdates: clause.AssignmentColumns([]string{"strict_current", "flexible_current", "updated_at"}),
 	}).Create(&state).Error

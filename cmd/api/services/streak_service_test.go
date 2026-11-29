@@ -26,9 +26,14 @@ import (
 
 type mockGamificationDao struct {
 	findMembershipsFn  func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error)
-	findTrainingDaysFn func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error)
+	findTrainingDaysFn func(ctx *gin.Context, groupIDs []int64, from, until time.Time) ([]dbs.GroupAssignment, error)
 	findFinishedFn     func(ctx *gin.Context, sessionInstanceIDs []int64, athleteUserID int64) ([]dbs.RunnerSession, error)
 	hasUnseenFn        func(ctx *gin.Context, userID int64, section string) (bool, error)
+	// Observaciones del path batch: cota inferior aplicada a la query de días y
+	// IDs de instancia que recibe la query de sesiones finished.
+	trainingDayCalls int
+	lastTrainingFrom time.Time
+	lastFinishedIDs  []int64
 	// Escrituras (Task 2: POST seen + trigger de racha).
 	deleteUnseenFn   func(ctx *gin.Context, userID int64, section string, teamID *int64) (int64, error)
 	deleteUnseenCall int
@@ -46,14 +51,17 @@ func (m *mockGamificationDao) FindActiveGroupMemberships(ctx *gin.Context, userI
 	return nil, nil
 }
 
-func (m *mockGamificationDao) FindTrainingDaysUntil(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
+func (m *mockGamificationDao) FindTrainingDaysUntil(ctx *gin.Context, groupIDs []int64, from, until time.Time) ([]dbs.GroupAssignment, error) {
+	m.trainingDayCalls++
+	m.lastTrainingFrom = from
 	if m.findTrainingDaysFn != nil {
-		return m.findTrainingDaysFn(ctx, groupIDs, until)
+		return m.findTrainingDaysFn(ctx, groupIDs, from, until)
 	}
 	return nil, nil
 }
 
 func (m *mockGamificationDao) FindFinishedRunnerSessions(ctx *gin.Context, sessionInstanceIDs []int64, athleteUserID int64) ([]dbs.RunnerSession, error) {
+	m.lastFinishedIDs = sessionInstanceIDs
 	if m.findFinishedFn != nil {
 		return m.findFinishedFn(ctx, sessionInstanceIDs, athleteUserID)
 	}
@@ -163,7 +171,7 @@ func TestStreakService_DayStatuses(t *testing.T) {
 		findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 			return []dbs.GroupUser{{GroupID: 10}}, nil
 		},
-		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
+		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, from, until time.Time) ([]dbs.GroupAssignment, error) {
 			var out []dbs.GroupAssignment
 			out = append(out, mkTrainingDays("2026-10-10", 101, 102)...)
 			out = append(out, mkTrainingDays("2026-10-09", 103)...)
@@ -205,7 +213,7 @@ func TestStreakService_DiasSinTrainingSkipped(t *testing.T) {
 		findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 			return []dbs.GroupUser{{GroupID: 10}}, nil
 		},
-		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
+		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, from, until time.Time) ([]dbs.GroupAssignment, error) {
 			return nil, nil
 		},
 	}
@@ -234,7 +242,7 @@ func TestStreakService_FailedCortaSkippedPasa(t *testing.T) {
 		findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 			return []dbs.GroupUser{{GroupID: 10}}, nil
 		},
-		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
+		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, from, until time.Time) ([]dbs.GroupAssignment, error) {
 			var out []dbs.GroupAssignment
 			out = append(out, mkTrainingDays("2026-10-12", 12)...)
 			out = append(out, mkTrainingDays("2026-10-10", 10)...)
@@ -268,7 +276,7 @@ func TestStreakService_BestNoEsLocalALaVentana(t *testing.T) {
 		findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 			return []dbs.GroupUser{{GroupID: 10}}, nil
 		},
-		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
+		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, from, until time.Time) ([]dbs.GroupAssignment, error) {
 			var out []dbs.GroupAssignment
 			for i := 1; i <= 7; i++ {
 				out = append(out, mkTrainingDays(fmt.Sprintf("2026-09-%02d", i), int64(i))...)
@@ -314,7 +322,7 @@ func TestStreakService_HistoriaPreMembresiaNoCorta(t *testing.T) {
 		findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 			return []dbs.GroupUser{{GroupID: 10, DateStart: time.Date(2026, 10, 6, 0, 0, 0, 0, time.UTC)}}, nil
 		},
-		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
+		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, from, until time.Time) ([]dbs.GroupAssignment, error) {
 			var out []dbs.GroupAssignment
 			out = append(out, mkTrainingDays("2026-10-02", 2)...)
 			out = append(out, mkTrainingDays("2026-10-04", 4)...)
@@ -354,7 +362,7 @@ func TestStreakService_AltaIncluidaEnLaRacha(t *testing.T) {
 		findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 			return []dbs.GroupUser{{GroupID: 10, DateStart: time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)}}, nil
 		},
-		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
+		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, from, until time.Time) ([]dbs.GroupAssignment, error) {
 			var out []dbs.GroupAssignment
 			out = append(out, mkTrainingDays("2026-10-03", 3)...)
 			out = append(out, mkTrainingDays("2026-10-04", 4)...)
@@ -391,7 +399,7 @@ func TestStreakService_TodayNoCorta(t *testing.T) {
 		findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 			return []dbs.GroupUser{{GroupID: 10}}, nil
 		},
-		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
+		findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, from, until time.Time) ([]dbs.GroupAssignment, error) {
 			var out []dbs.GroupAssignment
 			for i := 8; i <= 12; i++ {
 				out = append(out, mkTrainingDays(fmt.Sprintf("2026-10-%02d", i), int64(i))...)
@@ -451,7 +459,7 @@ func TestStreakService_DBErrorMensajesContractuales(t *testing.T) {
 			findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 				return []dbs.GroupUser{{GroupID: 10}}, nil
 			},
-			findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
+			findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, from, until time.Time) ([]dbs.GroupAssignment, error) {
 				return nil, boom
 			},
 		},
@@ -459,7 +467,7 @@ func TestStreakService_DBErrorMensajesContractuales(t *testing.T) {
 			findMembershipsFn: func(ctx *gin.Context, userID int64) ([]dbs.GroupUser, error) {
 				return []dbs.GroupUser{{GroupID: 10}}, nil
 			},
-			findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, until time.Time) ([]dbs.GroupAssignment, error) {
+			findTrainingDaysFn: func(ctx *gin.Context, groupIDs []int64, from, until time.Time) ([]dbs.GroupAssignment, error) {
 				return mkTrainingDays("2026-10-10", 101), nil
 			},
 			findFinishedFn: func(ctx *gin.Context, ids []int64, athleteID int64) ([]dbs.RunnerSession, error) { return nil, boom },
@@ -553,4 +561,251 @@ func TestStreakService_GetStreaks_FailingDBNoLeak(t *testing.T) {
 	svc = NewStreakService(daos.NewGamificationDao(failing))
 	_, err = svc.GetStreaks(nil, runner.ID, 42)
 	require.EqualError(t, err, "error al calcular rachas")
+}
+
+// --- Cota inferior por alta mínima (task 3.2) -----------------------------
+
+// streakTwoGroupFixture: dos grupos con altas distintas (A el Oct-1, B el
+// Oct-6), un día de cada grupo anterior a su alta, días con instancia NULL
+// (training que no puede completarse) y una corrida completed por día.
+// Hoy = Oct-13 → ayer = Oct-12.
+func streakTwoGroupFixture() ([]dbs.GroupUser, []dbs.GroupAssignment, []dbs.RunnerSession) {
+	ptr := func(id int64) *int64 { return &id }
+	day := func(groupID int64, date string, instanceID *int64) dbs.GroupAssignment {
+		d, _ := time.Parse("2006-01-02", date)
+		return dbs.GroupAssignment{GroupID: groupID, Date: d, Kind: "training", SessionInstanceID: instanceID}
+	}
+	memberships := []dbs.GroupUser{
+		{GroupID: 10, DateStart: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)},
+		{GroupID: 20, DateStart: time.Date(2026, 10, 6, 0, 0, 0, 0, time.UTC)},
+	}
+	days := []dbs.GroupAssignment{
+		day(10, "2026-09-25", ptr(325)), // pre-alta del grupo 10 (antes de la cota)
+		day(10, "2026-10-03", ptr(3)),
+		day(10, "2026-10-04", ptr(4)),
+		day(10, "2026-10-05", nil),     // sin instancia → failed, corta
+		day(20, "2026-10-02", ptr(20)), // pre-alta de B: después de la cota, lo filtra el service
+		day(20, "2026-10-06", ptr(6)),
+		day(20, "2026-10-07", ptr(7)),
+		day(20, "2026-10-08", ptr(8)),
+		day(20, "2026-10-09", nil),
+		day(20, "2026-10-10", ptr(10)),
+		day(20, "2026-10-11", ptr(11)),
+		day(20, "2026-10-12", ptr(12)),
+	}
+	finished := finishedRuns(325, 3, 4, 20, 6, 7, 8, 10, 11, 12)
+	return memberships, days, finished
+}
+
+// newStreakFixtureDao imita al DAO real: aplica la cota `from` sobre los días
+// (applyBound=false reproduce el DAO previo, sin cota) y filtra las sesiones
+// finished por los IDs recibidos. Devuelve cuántos días descartó la cota.
+func newStreakFixtureDao(memberships []dbs.GroupUser, days []dbs.GroupAssignment, finished []dbs.RunnerSession, applyBound bool) (*mockGamificationDao, *int) {
+	dropped := new(int)
+	return &mockGamificationDao{
+		findMembershipsFn: func(*gin.Context, int64) ([]dbs.GroupUser, error) { return memberships, nil },
+		findTrainingDaysFn: func(_ *gin.Context, _ []int64, from, _ time.Time) ([]dbs.GroupAssignment, error) {
+			out := make([]dbs.GroupAssignment, 0, len(days))
+			for _, d := range days {
+				if applyBound && !from.IsZero() && d.Date.Before(from) {
+					*dropped++
+					continue
+				}
+				out = append(out, d)
+			}
+			return out, nil
+		},
+		findFinishedFn: func(_ *gin.Context, ids []int64, _ int64) ([]dbs.RunnerSession, error) {
+			keep := make(map[int64]struct{}, len(ids))
+			for _, id := range ids {
+				keep[id] = struct{}{}
+			}
+			out := make([]dbs.RunnerSession, 0, len(finished))
+			for _, s := range finished {
+				if _, ok := keep[s.SessionInstanceID]; ok {
+					out = append(out, s)
+				}
+			}
+			return out, nil
+		},
+	}, dropped
+}
+
+// La cota es el alta más temprana y no cambia nada observable: mismo
+// current/best/earliest y mismos días que el cálculo sin cota. El día previo al
+// alta mínima se descarta en la query; el previo al alta del segundo grupo
+// sigue llegando y lo filtra daysBeforeMembership.
+func TestStreakService_CotaInferiorAltaMinima_Paridad(t *testing.T) {
+	fixStreakToday(t, 2026, 10, 13)
+	memberships, days, finished := streakTwoGroupFixture()
+
+	bounded, boundedDropped := newStreakFixtureDao(memberships, days, finished, true)
+	legacy, legacyDropped := newStreakFixtureDao(memberships, days, finished, false)
+	svcBounded := &streakService{dao: bounded}
+	svcLegacy := &streakService{dao: legacy}
+
+	histBounded, err := svcBounded.loadStreakHistory(nil, 7)
+	require.NoError(t, err)
+	histLegacy, err := svcLegacy.loadStreakHistory(nil, 7)
+	require.NoError(t, err)
+
+	// Piso de la query = alta más temprana (Oct-1), en el calendario UTC de la
+	// columna date; inclusive: el día del alta no se pierde.
+	assert.Equal(t, time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), bounded.lastTrainingFrom)
+	assert.Equal(t, 1, *boundedDropped, "solo el día previo al alta mínima sale de la query")
+	assert.Equal(t, 0, *legacyDropped)
+
+	assert.True(t, histLegacy.earliest.Equal(histBounded.earliest), "earliest no cambia con la cota")
+	assert.Equal(t, "2026-10-03", histBounded.earliest.Format("2006-01-02"))
+	assert.NotContains(t, histBounded.data.assigned, "2026-09-25", "pre-alta mínima fuera de la query")
+	assert.NotContains(t, histBounded.data.assigned, "2026-10-02", "pre-alta del segundo grupo la filtra el service")
+	assert.NotContains(t, bounded.lastFinishedIDs, int64(325), "la instancia del día recortado no se consulta")
+	assert.Contains(t, bounded.lastFinishedIDs, int64(3))
+	assert.Contains(t, bounded.lastFinishedIDs, int64(12))
+
+	respBounded, err := svcBounded.GetStreaks(nil, 7, 42)
+	require.NoError(t, err)
+	respLegacy, err := svcLegacy.GetStreaks(nil, 7, 42)
+	require.NoError(t, err)
+
+	// Paridad completa con el cálculo previo (sin cota).
+	assert.Equal(t, respLegacy.Strict, respBounded.Strict)
+	assert.Equal(t, respLegacy.Flexible, respBounded.Flexible)
+	assert.Equal(t, respLegacy.Days, respBounded.Days)
+
+	// Oct-5 y Oct-9 son training sin instancia → failed y cortan.
+	assert.Equal(t, 3, respBounded.Strict.Current, "Oct-10..12")
+	assert.Equal(t, 3, respBounded.Strict.Best, "Oct-6..8 / Oct-10..12")
+	assert.Equal(t, 3, respBounded.Flexible.Current)
+	assert.Equal(t, 3, respBounded.Flexible.Best)
+	assertDay(t, respBounded, "2026-09-25", gamification.DayStatusSkipped, gamification.DayStatusSkipped)
+	assertDay(t, respBounded, "2026-10-02", gamification.DayStatusSkipped, gamification.DayStatusSkipped)
+	assertDay(t, respBounded, "2026-10-03", gamification.DayStatusCompleted, gamification.DayStatusCompleted)
+	assertDay(t, respBounded, "2026-10-05", gamification.DayStatusFailed, gamification.DayStatusFailed)
+	assertDay(t, respBounded, "2026-10-09", gamification.DayStatusFailed, gamification.DayStatusFailed)
+	assertDay(t, respBounded, "2026-10-13", gamification.DayStatusPending, gamification.DayStatusPending)
+
+	// days solo recorta el array: current/best no dependen de la ventana.
+	resp7, err := svcBounded.GetStreaks(nil, 7, 7)
+	require.NoError(t, err)
+	require.Len(t, resp7.Days, 7)
+	assert.Equal(t, "2026-10-07", resp7.Days[0].Date)
+	assert.Equal(t, respBounded.Strict.Current, resp7.Strict.Current)
+	assert.Equal(t, respBounded.Strict.Best, resp7.Strict.Best)
+	assert.Equal(t, respBounded.Flexible.Best, resp7.Flexible.Best)
+}
+
+// Una membresía sin alta cargada no define cota: recortar por el alta de otro
+// grupo perdería su histórico, que sí puede contar.
+func TestStreakService_CotaInferior_MembresiaSinAltaNoRecorta(t *testing.T) {
+	fixStreakToday(t, 2026, 10, 13)
+	memberships := []dbs.GroupUser{
+		{GroupID: 10},
+		{GroupID: 20, DateStart: time.Date(2026, 10, 6, 0, 0, 0, 0, time.UTC)},
+	}
+	d, _ := time.Parse("2006-01-02", "2026-09-25")
+	dao, dropped := newStreakFixtureDao(memberships, []dbs.GroupAssignment{
+		{GroupID: 10, Date: d, Kind: "training"},
+	}, nil, true)
+
+	hist, err := (&streakService{dao: dao}).loadStreakHistory(nil, 7)
+	require.NoError(t, err)
+	assert.True(t, dao.lastTrainingFrom.IsZero(), "sin alta no se aplica cota")
+	assert.Zero(t, *dropped)
+	assert.Equal(t, "2026-09-25", hist.earliest.Format("2006-01-02"))
+}
+
+// Usuario sin membresías activas: no hay query de días ni de sesiones.
+func TestStreakService_SinMembresiasNoConsultaDias(t *testing.T) {
+	fixStreakToday(t, 2026, 10, 13)
+	dao := &mockGamificationDao{}
+
+	snapshot, err := (&streakService{dao: dao}).ComputeSnapshot(nil, 7)
+	require.NoError(t, err)
+	assert.Zero(t, snapshot.StrictCurrent)
+	assert.Zero(t, snapshot.StrictBest)
+	assert.Zero(t, snapshot.FlexibleCurrent)
+	assert.Zero(t, snapshot.FlexibleBest)
+	assert.Zero(t, dao.trainingDayCalls)
+	assert.Nil(t, dao.lastFinishedIDs)
+}
+
+// seedStreakTwoGroupScene arma runner + dos grupos con altas distintas
+// (Sept-15 y Sept-25), un día training previo al alta de cada grupo, y
+// `extraDays` días contables (finished) por grupo desde Oct-1.
+func seedStreakTwoGroupScene(t *testing.T, db *gorm.DB, tag string, extraDays int) *dbs.User {
+	t.Helper()
+	runner := &dbs.User{Name: "Cota", Surname: tag, Email: "cota-streak-" + tag + "@test.com", DNI: "5240" + tag, BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
+	require.NoError(t, db.Create(runner).Error)
+	team := &dbs.Team{Name: "Cota streak team " + tag, MaxMembers: 10, OwnerID: runner.ID}
+	require.NoError(t, db.Create(team).Error)
+
+	groups := []dbs.Group{
+		{Name: "Cota streak A " + tag, TeamID: team.ID, IsMain: true},
+		{Name: "Cota streak B " + tag, TeamID: team.ID},
+	}
+	altas := []time.Time{
+		time.Date(2026, 9, 15, 0, 0, 0, 0, time.UTC),
+		time.Date(2026, 9, 25, 0, 0, 0, 0, time.UTC),
+	}
+	// Día previo al alta de cada grupo: el de A cae antes de la cota mínima
+	// (Sept-15), el de B después de la cota pero antes de su alta.
+	preAlta := []time.Time{
+		time.Date(2026, 9, 10, 0, 0, 0, 0, time.UTC),
+		time.Date(2026, 9, 20, 0, 0, 0, 0, time.UTC),
+	}
+	for i := range groups {
+		require.NoError(t, db.Create(&groups[i]).Error)
+		require.NoError(t, db.Create(&dbs.GroupUser{GroupID: groups[i].ID, UserID: runner.ID, DateStart: altas[i]}).Error)
+	}
+
+	createDay := func(groupID int64, day time.Time, name string, finished bool) {
+		inst := &dbs.SessionInstance{Name: name}
+		require.NoError(t, db.Create(inst).Error)
+		require.NoError(t, db.Create(&dbs.GroupAssignment{GroupID: groupID, Date: day, Kind: "training", SessionInstanceID: &inst.ID}).Error)
+		if finished {
+			require.NoError(t, db.Create(&dbs.RunnerSession{SessionInstanceID: inst.ID, AthleteUserID: runner.ID, Status: "finished", StartDate: day.Add(6 * time.Hour)}).Error)
+		}
+	}
+	for g, group := range groups {
+		createDay(group.ID, preAlta[g], fmt.Sprintf("cota %s pre %d", tag, g), true)
+		for i := 0; i < extraDays; i++ {
+			createDay(group.ID, time.Date(2026, 10, 1+i, 0, 0, 0, 0, time.UTC), fmt.Sprintf("cota %s %d %d", tag, g, i), true)
+		}
+	}
+	return runner
+}
+
+// ComputeSnapshot mantiene 3 queries fijas (memberships + días + finished)
+// aunque haya dos grupos con altas distintas y cambie la cantidad de días.
+func TestStreakService_ComputeSnapshot_QueriesConstantes(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	fixStreakToday(t, 2026, 10, 13)
+
+	runner := seedStreakTwoGroupScene(t, db, "q3", 4)
+	counter := 0
+	svc := NewStreakService(daos.NewGamificationDao(txCountingDB(t, db, &counter)))
+
+	first, err := svc.ComputeSnapshot(nil, runner.ID)
+	require.NoError(t, err)
+	firstQueries := counter
+	t.Logf("snapshot con 2 grupos y 8 días contables: %d queries", firstQueries)
+	assert.Equal(t, 3, firstQueries, "3 fijo: memberships + días training + sesiones finished")
+
+	// Más días en el histórico no agregan queries.
+	runnerBig := seedStreakTwoGroupScene(t, db, "q3big", 12)
+	counter = 0
+	second, err := svc.ComputeSnapshot(nil, runnerBig.ID)
+	require.NoError(t, err)
+	t.Logf("snapshot con 2 grupos y 24 días contables: %d queries", counter)
+	assert.Equal(t, firstQueries, counter)
+	assert.Equal(t, 3, counter)
+
+	// La fixture es real: Oct-1..4 finished en ambos grupos = 4 de racha; los
+	// días previos al alta no cuentan.
+	assert.Equal(t, 4, first.StrictCurrent)
+	assert.Equal(t, 4, first.StrictBest)
+	assert.Equal(t, 4, first.FlexibleCurrent)
+	assert.Equal(t, 12, second.StrictCurrent)
+	assert.Equal(t, 12, second.FlexibleBest)
 }

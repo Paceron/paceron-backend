@@ -202,27 +202,30 @@ func (f DashboardScopeFilter) rangeConditions() ([]string, []interface{}) {
 	return conditions, args
 }
 
-// countOpenSessionsSQL cuenta sesiones wip del mismo scope. Los mismos cuatro
-// joins y el mismo filtro de rol: una sesión a medias no es un dato que el
-// dashboard pueda usar, pero su existencia tiene que quedar visible.
+// countOpenSessionsSQL cuenta sesiones wip del mismo scope. Los joins de
+// ejercicio son semijoins (EXISTS): solo importa que la instancia y el vínculo
+// role main existan, y así el planner no arrastra filas que el COUNT no usa.
+// Una sesión a medias no es un dato que el dashboard pueda usar, pero su
+// existencia tiene que quedar visible.
 const countOpenSessionsSQL = `
 SELECT COUNT(DISTINCT (wf.assigned_session_id, wf.athlete_user_id)) AS sessions
 FROM group_assignments gcd
 JOIN workout_feedback wf
 	ON wf.assigned_session_id = gcd.session_instance_id
-JOIN exercise_instances ei
-	ON ei.id = wf.assigned_exercise_id
-JOIN session_exercise_instances sei
-	ON sei.session_instance_id = wf.assigned_session_id
-	AND sei.exercise_instance_id = wf.assigned_exercise_id
 JOIN runner_session rs
 	ON rs.session_instance_id = wf.assigned_session_id
 	AND rs.athlete_user_id = wf.athlete_user_id
 WHERE gcd.group_id IN ?
   AND gcd.date BETWEEN ? AND ?
-  AND sei.role = 'main'
   AND wf.deleted_at IS NULL
-  AND rs.status = ?` + membershipWindowEXISTS
+  AND rs.status = ?
+  AND EXISTS (SELECT 1 FROM exercise_instances ei WHERE ei.id = wf.assigned_exercise_id)
+  AND EXISTS (
+	SELECT 1 FROM session_exercise_instances sei
+	WHERE sei.session_instance_id = wf.assigned_session_id
+	  AND sei.exercise_instance_id = wf.assigned_exercise_id
+	  AND sei.role = 'main'
+  )` + membershipWindowEXISTS
 
 // scopeDateRangeSQL trae MIN/MAX de session_date dentro del scope. Aplica los
 // mismos filtros que las series —role main y estado de runner_session— para que
@@ -407,7 +410,7 @@ func (d *dashboardDao) FindSeries(ctx *gin.Context, filter DashboardScopeFilter)
 		HasRunnerSession    bool      `gorm:"column:has_runner_session"`
 		ResolvedByName      bool      `gorm:"column:resolved_by_name"`
 	}
-	if err := d.DB.Raw(query, args...).Scan(&rows).Error; err != nil {
+	if err := contextDB(ctx, d.DB).Raw(query, args...).Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("error finding dashboard series: %w", err)
 	}
 
@@ -489,7 +492,7 @@ func (d *dashboardDao) FindRunnerSeries(ctx *gin.Context, athleteUserID int64, f
 	}
 	args := []interface{}{athleteUserID, from, to, constants.DashboardMetricKinds(),
 		runnersession.RunnerSessionStatusFinished, runnersession.RunnerSessionStatusInterrupted}
-	if err := d.DB.Raw(query, args...).Scan(&rows).Error; err != nil {
+	if err := contextDB(ctx, d.DB).Raw(query, args...).Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("error finding runner series: %w", err)
 	}
 
@@ -537,7 +540,7 @@ func (d *dashboardDao) CountOpenSessions(ctx *gin.Context, filter DashboardScope
 	if len(filter.AthleteUserIDs) > 0 {
 		query += " AND wf.athlete_user_id IN ?"
 	}
-	if err := d.DB.Raw(query, args...).Scan(&out).Error; err != nil {
+	if err := contextDB(ctx, d.DB).Raw(query, args...).Scan(&out).Error; err != nil {
 		return DashboardOpenSessions{}, fmt.Errorf("error counting dashboard open sessions: %w", err)
 	}
 	return DashboardOpenSessions{Sessions: out.Sessions}, nil
@@ -555,7 +558,7 @@ func (d *dashboardDao) ScopeDateRange(ctx *gin.Context, groupIDs []int64) (minDa
 		MaxDate *time.Time `gorm:"column:max_date"`
 	}
 	args := []interface{}{groupIDs, runnersession.RunnerSessionStatusFinished, runnersession.RunnerSessionStatusInterrupted}
-	if err := d.DB.Raw(scopeDateRangeSQL, args...).Scan(&out).Error; err != nil {
+	if err := contextDB(ctx, d.DB).Raw(scopeDateRangeSQL, args...).Scan(&out).Error; err != nil {
 		return nil, nil, fmt.Errorf("error finding dashboard date range: %w", err)
 	}
 	return out.MinDate, out.MaxDate, nil
@@ -574,7 +577,7 @@ func (d *dashboardDao) UnlinkedExerciseInstances(ctx *gin.Context, groupIDs []in
 		Name               string `gorm:"column:name"`
 		OwnerID            int64  `gorm:"column:owner_id"`
 	}
-	if err := d.DB.Raw(unlinkedExerciseInstancesSQL, groupIDs, from, to).Scan(&rows).Error; err != nil {
+	if err := contextDB(ctx, d.DB).Raw(unlinkedExerciseInstancesSQL, groupIDs, from, to).Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("error finding unlinked exercise instances: %w", err)
 	}
 	out := make([]UnlinkedExerciseInstance, 0, len(rows))
@@ -597,7 +600,7 @@ func (d *dashboardDao) ScopeAthletes(ctx *gin.Context, groupIDs []int64) ([]int6
 		return nil, nil
 	}
 	var rows []int64
-	if err := d.DB.Raw(`SELECT DISTINCT gu.user_id
+	if err := contextDB(ctx, d.DB).Raw(`SELECT DISTINCT gu.user_id
 FROM group_users gu
 WHERE gu.group_id IN ? AND gu.deleted_at IS NULL
 ORDER BY gu.user_id`, groupIDs).Scan(&rows).Error; err != nil {
@@ -634,7 +637,7 @@ func (d *dashboardDao) FindCatalogExercisesByOwner(ctx *gin.Context, ownerID int
 		Minutes   *int   `gorm:"column:minutes"`
 		DistanceM *int   `gorm:"column:distance_m"`
 	}
-	if err := d.DB.Raw(`SELECT id, owner_id, name, kind, minutes, distance_m
+	if err := contextDB(ctx, d.DB).Raw(`SELECT id, owner_id, name, kind, minutes, distance_m
 FROM exercises
 WHERE owner_id = ? AND deleted_at IS NULL AND kind IN ?
 ORDER BY name, id`, ownerID, kinds).Scan(&rows).Error; err != nil {
@@ -660,7 +663,7 @@ func (d *dashboardDao) FindDashboardCatalogExerciseByID(ctx *gin.Context, id int
 		Minutes   *int   `gorm:"column:minutes"`
 		DistanceM *int   `gorm:"column:distance_m"`
 	}
-	if err := d.DB.Raw(`SELECT id, owner_id, name, kind, minutes, distance_m
+	if err := contextDB(ctx, d.DB).Raw(`SELECT id, owner_id, name, kind, minutes, distance_m
 FROM exercises
 WHERE id = ? AND deleted_at IS NULL`, id).Scan(&row).Error; err != nil {
 		return nil, fmt.Errorf("error finding dashboard catalog exercise: %w", err)
@@ -688,7 +691,7 @@ func (d *dashboardDao) FindDashboardCatalogExercisesByIDs(ctx *gin.Context, ids 
 		Minutes   *int   `gorm:"column:minutes"`
 		DistanceM *int   `gorm:"column:distance_m"`
 	}
-	if err := d.DB.Raw(`SELECT id, owner_id, name, kind, minutes, distance_m
+	if err := contextDB(ctx, d.DB).Raw(`SELECT id, owner_id, name, kind, minutes, distance_m
 FROM exercises
 WHERE id IN ? AND deleted_at IS NULL
 ORDER BY id`, ids).Scan(&rows).Error; err != nil {

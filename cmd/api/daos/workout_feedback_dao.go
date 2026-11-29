@@ -122,10 +122,9 @@ type WorkoutFeedbackDAOInterface interface {
 	// filtrada por el primer nivel alimenta los dos agregados (UNION ALL).
 	HistoryAvailablePools(ctx *gin.Context, filters WorkoutFeedbackHistoryFilters) (athletes, exercises []dbs.IDName, err error)
 
-	// UsersByIDs/TeamsByIDs/GroupsByIDs resuelven nombres en batch para el
-	// historial (design.md D1: 1 query por entidad con IN, sin N+1). Delegan en
-	// los DAOs de cada entidad. Slice vacío → nil sin tocar la DB.
-	UsersByIDs(ctx *gin.Context, userIDs []int64) ([]*dbs.User, error)
+	// TeamsByIDs/GroupsByIDs resuelven nombres en batch para el historial
+	// (design.md D1: 1 query por entidad con IN, sin N+1). Delegan en los DAOs de
+	// cada entidad. Slice vacío → nil sin tocar la DB.
 	TeamsByIDs(ctx *gin.Context, teamIDs []int64) ([]dbs.Team, error)
 	GroupsByIDs(ctx *gin.Context, groupIDs []int64) ([]dbs.Group, error)
 
@@ -139,7 +138,6 @@ type WorkoutFeedbackDAOInterface interface {
 type workoutFeedbackDao struct {
 	DB         *gorm.DB
 	membership TeamMembershipDAOInterface
-	users      UserDaoInterface
 	teams      TeamDaoInterface
 	groups     GroupDaoInterface
 }
@@ -149,7 +147,6 @@ func NewWorkoutFeedbackDao(database *gorm.DB) WorkoutFeedbackDAOInterface {
 	return &workoutFeedbackDao{
 		DB:         database,
 		membership: NewTeamMembershipDao(database),
-		users:      NewUserDao(database),
 		teams:      NewTeamDao(database),
 		groups:     NewGroupDao(database),
 	}
@@ -159,7 +156,7 @@ func NewWorkoutFeedbackDao(database *gorm.DB) WorkoutFeedbackDAOInterface {
 // unique_feedback_per_set) → ErrWorkoutFeedbackDuplicate. Soft-deleteados no
 // bloquean: el índice es WHERE deleted_at IS NULL.
 func (d *workoutFeedbackDao) Create(ctx *gin.Context, feedback *dbs.WorkoutFeedback) error {
-	err := d.DB.Create(feedback).Error
+	err := contextDB(ctx, d.DB).Create(feedback).Error
 	if err == nil {
 		return nil
 	}
@@ -175,7 +172,7 @@ func (d *workoutFeedbackDao) Create(ctx *gin.Context, feedback *dbs.WorkoutFeedb
 // ErrWorkoutFeedbackNotFound.
 func (d *workoutFeedbackDao) GetByID(ctx *gin.Context, id int64) (*dbs.WorkoutFeedback, error) {
 	var feedback dbs.WorkoutFeedback
-	err := d.DB.Where("id = ? AND deleted_at IS NULL", id).First(&feedback).Error
+	err := contextDB(ctx, d.DB).Where("id = ? AND deleted_at IS NULL", id).First(&feedback).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrWorkoutFeedbackNotFound
@@ -207,7 +204,7 @@ func (d *workoutFeedbackDao) Update(ctx *gin.Context, id int64, updates map[stri
 	args = append(args, id)
 
 	var updated dbs.WorkoutFeedback
-	res := d.DB.Raw(
+	res := contextDB(ctx, d.DB).Raw(
 		"UPDATE workout_feedback SET "+strings.Join(assignments, ", ")+
 			" WHERE id = ? AND deleted_at IS NULL RETURNING *",
 		args...,
@@ -228,7 +225,7 @@ func (d *workoutFeedbackDao) Update(ctx *gin.Context, id int64, updates map[stri
 // SoftDelete setea deleted_at = now sobre el feedback activo. Sin feedback activo
 // → ErrWorkoutFeedbackNotFound.
 func (d *workoutFeedbackDao) SoftDelete(ctx *gin.Context, id int64) error {
-	res := d.DB.Model(&dbs.WorkoutFeedback{}).
+	res := contextDB(ctx, d.DB).Model(&dbs.WorkoutFeedback{}).
 		Where("id = ? AND deleted_at IS NULL", id).
 		Update("deleted_at", time.Now())
 	if res.Error != nil {
@@ -243,7 +240,7 @@ func (d *workoutFeedbackDao) SoftDelete(ctx *gin.Context, id int64) error {
 // Search construye un WHERE dinámico con el scope y los filtros ya autorizados,
 // excluyendo siempre los feedbacks soft-deleteados.
 func (d *workoutFeedbackDao) Search(ctx *gin.Context, filters WorkoutFeedbackSearchFilters) ([]dbs.WorkoutFeedback, error) {
-	query := d.DB.Model(&dbs.WorkoutFeedback{}).Where("deleted_at IS NULL")
+	query := contextDB(ctx, d.DB).Model(&dbs.WorkoutFeedback{}).Where("deleted_at IS NULL")
 
 	if filters.SelfUserID != nil {
 		query = query.Where("(athlete_user_id = ? OR feedback_owner_user_id = ?)", *filters.SelfUserID, *filters.SelfUserID)
@@ -286,7 +283,7 @@ func (d *workoutFeedbackDao) BulkCreatePoints(ctx *gin.Context, feedbackID int64
 	for i := range points {
 		points[i].FeedbackID = feedbackID
 	}
-	res := d.DB.Clauses(clause.OnConflict{
+	res := contextDB(ctx, d.DB).Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "feedback_id"}, {Name: "order"}},
 		DoNothing: true,
 	}).Create(&points)
@@ -300,7 +297,7 @@ func (d *workoutFeedbackDao) BulkCreatePoints(ctx *gin.Context, feedbackID int64
 // "order" (el ordinal 0-based del punto dentro de la serie).
 func (d *workoutFeedbackDao) GetPointsByFeedback(ctx *gin.Context, feedbackID int64) ([]dbs.WorkoutFeedbackPoint, error) {
 	var points []dbs.WorkoutFeedbackPoint
-	if err := d.DB.
+	if err := contextDB(ctx, d.DB).
 		Where("feedback_id = ?", feedbackID).
 		Order(`"order"`).
 		Find(&points).Error; err != nil {
@@ -314,7 +311,7 @@ func (d *workoutFeedbackDao) GetPointsByFeedback(ctx *gin.Context, feedbackID in
 // (recompute completo → idempotente ante reintentos y subidas parciales).
 func (d *workoutFeedbackDao) BulkCreatePointsRecompute(ctx *gin.Context, feedbackID int64, points []dbs.WorkoutFeedbackPoint) (int64, error) {
 	var created int64
-	err := d.DB.Transaction(func(tx *gorm.DB) error {
+	err := contextDB(ctx, d.DB).Transaction(func(tx *gorm.DB) error {
 		for i := range points {
 			points[i].FeedbackID = feedbackID
 		}
@@ -370,7 +367,7 @@ func (d *workoutFeedbackDao) BulkCreatePointsRecompute(ctx *gin.Context, feedbac
 // serie tiene trayectoria GPS para dibujar, y hacerlo con N queries sobre
 // workout_feedback_points sería un N+1 sobre toda la sesión.
 func (d *workoutFeedbackDao) GetBySession(ctx *gin.Context, sessionInstanceID int64, athleteUserID *int64) ([]dbs.WorkoutFeedback, error) {
-	query := d.DB.Model(&dbs.WorkoutFeedback{}).
+	query := contextDB(ctx, d.DB).Model(&dbs.WorkoutFeedback{}).
 		Where("assigned_session_id = ? AND deleted_at IS NULL", sessionInstanceID)
 	if athleteUserID != nil {
 		query = query.Where("athlete_user_id = ?", *athleteUserID)
@@ -401,7 +398,7 @@ func (d *workoutFeedbackDao) attachPointsCounts(ctx *gin.Context, feedbacks []db
 		FeedbackID int64
 		Count      int64
 	}
-	err := d.DB.Model(&dbs.WorkoutFeedbackPoint{}).
+	err := contextDB(ctx, d.DB).Model(&dbs.WorkoutFeedbackPoint{}).
 		Select("feedback_id, COUNT(*) AS count").
 		Where("feedback_id IN ?", ids).
 		Group("feedback_id").
@@ -487,7 +484,7 @@ func applyHistoryFilters(query *gorm.DB, filters WorkoutFeedbackHistoryFilters, 
 // todos LEFT: los huérfanos (sin día de calendario o sin fila de instancia)
 // quedan dentro con los nulls correspondientes (decisión del usuario, D1).
 func (d *workoutFeedbackDao) HistorySearch(ctx *gin.Context, filters WorkoutFeedbackHistoryFilters, sortCol string, order string, limit int, offset int) ([]dbs.WorkoutFeedbackHistoryRow, error) {
-	query := d.DB.Table("workout_feedback AS wf").
+	query := contextDB(ctx, d.DB).Table("workout_feedback AS wf").
 		Select(`wf.id, wf.athlete_user_id, u.name AS athlete_name, wf.team_id,
 			gcd.group_id, wf.session_date,
 			COALESCE(gcd.is_presencial, false) AS is_presencial,
@@ -521,7 +518,7 @@ func (d *workoutFeedbackDao) HistorySearch(ctx *gin.Context, filters WorkoutFeed
 // (los demás filtros son columnas de wf); COUNT DISTINCT por si algún día el
 // join llegara a multiplicar filas (D5).
 func (d *workoutFeedbackDao) HistoryCount(ctx *gin.Context, filters WorkoutFeedbackHistoryFilters) (int64, error) {
-	query := d.DB.Table("workout_feedback AS wf")
+	query := contextDB(ctx, d.DB).Table("workout_feedback AS wf")
 	if filters.GroupID != nil {
 		query = query.Joins("LEFT JOIN group_assignments gcd ON gcd.session_instance_id = wf.assigned_session_id")
 	}
@@ -543,7 +540,7 @@ func (d *workoutFeedbackDao) HistoryCount(ctx *gin.Context, filters WorkoutFeedb
 // feedbacks en el primer nivel, INNER JOIN users (sin fila de user no hay nombre
 // útil para el filtro de la UI).
 func (d *workoutFeedbackDao) HistoryAvailableAthletes(ctx *gin.Context, filters WorkoutFeedbackHistoryFilters) ([]dbs.IDName, error) {
-	query := d.DB.Table("workout_feedback AS wf").
+	query := contextDB(ctx, d.DB).Table("workout_feedback AS wf").
 		Select("DISTINCT wf.athlete_user_id AS id, u.name AS name").
 		Joins("JOIN users u ON u.id = wf.athlete_user_id")
 	if filters.GroupID != nil {
@@ -566,7 +563,7 @@ func (d *workoutFeedbackDao) HistoryAvailableAthletes(ctx *gin.Context, filters 
 // (de ahí sale el nombre). INNER JOIN exercise_instances: un feedback huérfano
 // sin instancia no aporta un item filtrable.
 func (d *workoutFeedbackDao) HistoryAvailableExercises(ctx *gin.Context, filters WorkoutFeedbackHistoryFilters) ([]dbs.IDName, error) {
-	inner := d.DB.Table("workout_feedback AS wf").
+	inner := contextDB(ctx, d.DB).Table("workout_feedback AS wf").
 		Select("DISTINCT ON (COALESCE(ei.source_exercise_id, ei.id)) COALESCE(ei.source_exercise_id, ei.id) AS id, ei.name AS name").
 		Joins("JOIN exercise_instances ei ON ei.id = wf.assigned_exercise_id")
 	if filters.GroupID != nil {
@@ -575,7 +572,7 @@ func (d *workoutFeedbackDao) HistoryAvailableExercises(ctx *gin.Context, filters
 	inner = applyHistoryFilters(inner, filters, false).
 		Order("COALESCE(ei.source_exercise_id, ei.id) ASC, ei.id ASC")
 	var exercises []dbs.IDName
-	err := d.DB.Table("(?) AS pool", inner).
+	err := contextDB(ctx, d.DB).Table("(?) AS pool", inner).
 		Order("name ASC, id ASC").
 		Scan(&exercises).Error
 	if err != nil {
@@ -589,7 +586,7 @@ func (d *workoutFeedbackDao) HistoryAvailableExercises(ctx *gin.Context, filters
 // evita que el planner la inlinee y escanee dos veces) y alimenta ambos
 // agregados. Mantiene el contrato de los dos pools individuales.
 func (d *workoutFeedbackDao) HistoryAvailablePools(ctx *gin.Context, filters WorkoutFeedbackHistoryFilters) (athletes, exercises []dbs.IDName, err error) {
-	filtered := d.DB.Table("workout_feedback AS wf").
+	filtered := contextDB(ctx, d.DB).Table("workout_feedback AS wf").
 		Select("wf.athlete_user_id, wf.assigned_exercise_id")
 	if filters.GroupID != nil {
 		filtered = filtered.Joins("LEFT JOIN group_assignments gcd ON gcd.session_instance_id = wf.assigned_session_id")
@@ -601,12 +598,7 @@ func (d *workoutFeedbackDao) HistoryAvailablePools(ctx *gin.Context, filters Wor
 		ID   int64  `gorm:"column:id"`
 		Name string `gorm:"column:name"`
 	}
-	// gin.Context no expone Done/Err salvo con ContextWithFallback; el contexto
-	// HTTP real (el que se cancela con la request) es el del Request.
-	query := d.DB
-	if ctx != nil && ctx.Request != nil {
-		query = query.WithContext(ctx.Request.Context())
-	}
+	query := contextDB(ctx, d.DB)
 	err = query.Raw(`WITH filtered AS MATERIALIZED (?)
 SELECT 'athlete' AS pool, f.athlete_user_id AS id, u.name AS name
 FROM filtered f
@@ -640,15 +632,6 @@ ORDER BY pool, name ASC, id ASC`, filtered).Scan(&rows).Error
 // TeamExists indica si existe un team activo (sin soft-delete) con ese id.
 func (d *workoutFeedbackDao) TeamExists(ctx *gin.Context, teamID int64) (bool, error) {
 	return d.membership.TeamExists(ctx, teamID)
-}
-
-// UsersByIDs delega en UserDao para el batch de nombres de atletas del
-// historial (misma fuente users.name que el pool de available_athletes).
-func (d *workoutFeedbackDao) UsersByIDs(ctx *gin.Context, userIDs []int64) ([]*dbs.User, error) {
-	if len(userIDs) == 0 {
-		return nil, nil
-	}
-	return d.users.FindByIDs(ctx, userIDs)
 }
 
 // TeamsByIDs resuelve solo id/name de los equipos del historial (el caller

@@ -1,16 +1,47 @@
 package daos
 
 import (
+	"context"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
+	gl "gorm.io/gorm/logger"
 
 	"simple-arq-golang/cmd/api/domains/dbs"
 	"simple-arq-golang/cmd/api/testutils"
 )
+
+// sqlCaptureLogger recolecta el SQL explicado de una sesión DryRun.
+type sqlCaptureLogger struct {
+	sql []string
+}
+
+func (l *sqlCaptureLogger) LogMode(gl.LogLevel) gl.Interface { return l }
+func (l *sqlCaptureLogger) Info(context.Context, string, ...interface{}) {
+}
+func (l *sqlCaptureLogger) Warn(context.Context, string, ...interface{}) {
+}
+func (l *sqlCaptureLogger) Error(context.Context, string, ...interface{}) {
+}
+func (l *sqlCaptureLogger) Trace(_ context.Context, _ time.Time, fc func() (string, int64), _ error) {
+	sql, _ := fc()
+	l.sql = append(l.sql, sql)
+}
+
+// dryRunSQL ejecuta la llamada al DAO sobre una sesión DryRun (sin tocar la DB)
+// y devuelve el SQL que GORM habría enviado.
+func dryRunSQL(t *testing.T, db *gorm.DB, call func(GamificationDAOInterface) error) string {
+	t.Helper()
+	capture := &sqlCaptureLogger{}
+	dry := db.Session(&gorm.Session{DryRun: true, Logger: capture})
+	require.NoError(t, call(NewGamificationDao(dry)))
+	require.NotEmpty(t, capture.sql)
+	return strings.Join(capture.sql, "\n")
+}
 
 // TestDateColumnScanProbe documenta el round-trip de la columna date de
 // group_assignments: el driver la devuelve como medianoche UTC (el DSN fija
@@ -102,16 +133,57 @@ func TestGamificationDAO_FindTrainingDaysUntil(t *testing.T) {
 	}
 
 	until := time.Date(2026, 10, 12, 3, 0, 0, 0, time.UTC) // medianoche de ayer en Cordoba
-	days, err := dao.FindTrainingDaysUntil(nil, []int64{group.ID}, until)
+	days, err := dao.FindTrainingDaysUntil(nil, []int64{group.ID}, time.Time{}, until)
 	require.NoError(t, err)
 	require.Len(t, days, 2)
 	assert.Equal(t, "2026-10-01", days[0].Date.UTC().Format("2006-01-02"))
 	assert.Equal(t, "2026-10-02", days[1].Date.UTC().Format("2006-01-02"))
 
+	// Cota inferior inclusive: el día del alta sigue entrando.
+	from := time.Date(2026, 10, 2, 0, 0, 0, 0, time.UTC)
+	days, err = dao.FindTrainingDaysUntil(nil, []int64{group.ID}, from, until)
+	require.NoError(t, err)
+	require.Len(t, days, 1)
+	assert.Equal(t, "2026-10-02", days[0].Date.UTC().Format("2006-01-02"))
+
 	// Sin grupos: vacío, evita IN () inválido.
-	days, err = dao.FindTrainingDaysUntil(nil, []int64{}, until)
+	days, err = dao.FindTrainingDaysUntil(nil, []int64{}, time.Time{}, until)
 	require.NoError(t, err)
 	assert.Empty(t, days)
+}
+
+// selectList extrae la lista de columnas proyectadas del SQL.
+func selectList(t *testing.T, sql string) string {
+	t.Helper()
+	idx := strings.Index(sql, "SELECT ")
+	require.GreaterOrEqual(t, idx, 0, "el SQL debe empezar con un SELECT")
+	rest := sql[idx+len("SELECT "):]
+	end := strings.Index(rest, " FROM ")
+	require.GreaterOrEqual(t, end, 0)
+	return strings.Trim(strings.TrimSpace(rest[:end]), `"`)
+}
+
+// La proyección evita traer columnas que el cálculo de rachas no usa (jsonb de
+// ubicación, horarios, etc.): solo fecha, grupo e instancia.
+func TestGamificationDAO_FindTrainingDaysUntil_Proyeccion(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	sql := dryRunSQL(t, db, func(dao GamificationDAOInterface) error {
+		_, err := dao.FindTrainingDaysUntil(nil, []int64{1}, time.Time{}, time.Date(2026, 10, 12, 3, 0, 0, 0, time.UTC))
+		return err
+	})
+	assert.Equal(t, "date, group_id, session_instance_id", selectList(t, sql))
+	for _, column := range []string{"location", "time_from", "time_to", "other_name", "cancelled_reason", "is_presencial", "position"} {
+		assert.NotContains(t, sql, column, "no se proyectan columnas que rachas no usa")
+	}
+
+	sql = dryRunSQL(t, db, func(dao GamificationDAOInterface) error {
+		_, err := dao.FindFinishedRunnerSessions(nil, []int64{1}, 7)
+		return err
+	})
+	assert.Equal(t, "session_instance_id", selectList(t, sql))
+	for _, column := range []string{"start_date", "end_date", "competition_id", "created_at", "updated_at"} {
+		assert.NotContains(t, sql, column, "no se proyectan columnas que rachas no usa")
+	}
 }
 
 func TestGamificationDAO_FindFinishedRunnerSessions(t *testing.T) {
