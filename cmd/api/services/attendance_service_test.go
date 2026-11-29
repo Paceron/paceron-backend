@@ -778,6 +778,33 @@ func (m *attendanceUserStub) FindNamesByIDs(ctx *gin.Context, userIDs []int64) (
 	return out, nil
 }
 
+func (m *attendanceUserStub) FindCardsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserCard, error) {
+	users, err := m.FindByIDs(ctx, userIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dbs.UserCard, 0, len(users))
+	for _, u := range users {
+		out = append(out, dbs.UserCard{ID: u.ID, Name: u.Name, Surname: u.Surname, PhotoKey: u.PhotoKey, PhotoUpdatedAt: u.PhotoUpdatedAt})
+	}
+	return out, nil
+}
+
+func (m *attendanceUserStub) FindContactsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserContact, error) {
+	users, err := m.FindByIDs(ctx, userIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dbs.UserContact, 0, len(users))
+	for _, u := range users {
+		out = append(out, dbs.UserContact{
+			ID: u.ID, Name: u.Name, Surname: u.Surname, Email: u.Email,
+			PhotoKey: u.PhotoKey, PhotoUpdatedAt: u.PhotoUpdatedAt,
+		})
+	}
+	return out, nil
+}
+
 func (m *attendanceUserStub) GetByID(ctx *gin.Context, userID int64) (*dbs.User, error) {
 	return nil, errors.New("no usado en asistencia")
 }
@@ -1053,26 +1080,26 @@ func TestAttendanceService_GetSessionAttendance(t *testing.T) {
 // el mismo corredor apareceria escrito de dos formas distintas.
 func TestAttendanceService_ComposeUserName(t *testing.T) {
 	tests := []struct {
-		name string
-		user dbs.User
-		want string
+		name           string
+		fullName       string
+		surname, email string
+		want           string
 	}{
-		{"nombre y apellido", dbs.User{Name: "Ana", Surname: "Gomez", Email: "a@m.com"}, "Ana Gomez"},
+		{"nombre y apellido", "Ana", "Gomez", "a@m.com", "Ana Gomez"},
 		// Los espacios de los extremos se recortan, pero los INTERNOS se conservan
 		// a proposito: el roster del front hace `${name} ${surname}`.trim()
 		// (hooks/use-team-roster.js:60) y tampoco colapsa los internos. Colapsarlos
 		// aca haria que la grilla y el roster escribieran distinto al mismo
 		// corredor, que es justo lo que la spec quiere evitar.
-		{"espacios de los extremos se recortan", dbs.User{Name: "  Ana ", Surname: "  Gomez  ", Email: "a@m.com"}, "Ana    Gomez"},
-		{"solo nombre", dbs.User{Name: "Ana", Surname: "", Email: "a@m.com"}, "Ana"},
-		{"solo apellido", dbs.User{Name: "", Surname: "Gomez", Email: "a@m.com"}, "Gomez"},
-		{"ambos vacios cae al email", dbs.User{Name: "   ", Surname: "  ", Email: "a@m.com"}, "a@m.com"},
-		{"ambos nil cae al email", dbs.User{Name: "", Surname: "", Email: "a@m.com"}, "a@m.com"},
+		{"espacios de los extremos se recortan", "  Ana ", "  Gomez  ", "a@m.com", "Ana    Gomez"},
+		{"solo nombre", "Ana", "", "a@m.com", "Ana"},
+		{"solo apellido", "", "Gomez", "a@m.com", "Gomez"},
+		{"ambos vacios cae al email", "   ", "  ", "a@m.com", "a@m.com"},
+		{"ambos nil cae al email", "", "", "a@m.com", "a@m.com"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			u := tt.user
-			assert.Equal(t, tt.want, composeUserName(&u))
+			assert.Equal(t, tt.want, composeUserName(tt.fullName, tt.surname, tt.email))
 		})
 	}
 }

@@ -369,7 +369,9 @@ func TestGroupUserDao_EndActiveByTeamAndUser_PreservesHistory(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, pastActive, "el histórico de asistencia debe seguir viendo al corredor")
 
-	futureActive, err := dao.IsActiveGroupMember(nil, groupA.ID, target.ID, time.Now().AddDate(0, 0, 1))
+	// +3 días evita el borde de fecha cuando la test corre cerca de medianoche
+	// local y el cast ::date cae en el día siguiente.
+	futureActive, err := dao.IsActiveGroupMember(nil, groupA.ID, target.ID, time.Now().AddDate(0, 0, 3))
 	require.NoError(t, err)
 	assert.False(t, futureActive, "el calendario futuro ya no debe incluir al corredor")
 

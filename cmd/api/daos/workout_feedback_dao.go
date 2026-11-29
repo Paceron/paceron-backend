@@ -118,6 +118,9 @@ type WorkoutFeedbackDAOInterface interface {
 	// vengan seteados en filters).
 	HistoryAvailableAthletes(ctx *gin.Context, filters WorkoutFeedbackHistoryFilters) ([]dbs.IDName, error)
 	HistoryAvailableExercises(ctx *gin.Context, filters WorkoutFeedbackHistoryFilters) ([]dbs.IDName, error)
+	// HistoryAvailablePools devuelve ambos pools en una sola lectura: una CTE
+	// filtrada por el primer nivel alimenta los dos agregados (UNION ALL).
+	HistoryAvailablePools(ctx *gin.Context, filters WorkoutFeedbackHistoryFilters) (athletes, exercises []dbs.IDName, err error)
 
 	// UsersByIDs/TeamsByIDs/GroupsByIDs resuelven nombres en batch para el
 	// historial (design.md D1: 1 query por entidad con IN, sin N+1). Delegan en
@@ -579,6 +582,59 @@ func (d *workoutFeedbackDao) HistoryAvailableExercises(ctx *gin.Context, filters
 		return nil, fmt.Errorf("error listing workout feedback history exercises: %w", err)
 	}
 	return exercises, nil
+}
+
+// HistoryAvailablePools devuelve los pools de atletas y ejercicios en una sola
+// lectura: la CTE filtrada por el primer nivel se evalúa una vez (MATERIALIZED
+// evita que el planner la inlinee y escanee dos veces) y alimenta ambos
+// agregados. Mantiene el contrato de los dos pools individuales.
+func (d *workoutFeedbackDao) HistoryAvailablePools(ctx *gin.Context, filters WorkoutFeedbackHistoryFilters) (athletes, exercises []dbs.IDName, err error) {
+	filtered := d.DB.Table("workout_feedback AS wf").
+		Select("wf.athlete_user_id, wf.assigned_exercise_id")
+	if filters.GroupID != nil {
+		filtered = filtered.Joins("LEFT JOIN group_assignments gcd ON gcd.session_instance_id = wf.assigned_session_id")
+	}
+	filtered = applyHistoryFilters(filtered, filters, false)
+
+	var rows []struct {
+		Pool string `gorm:"column:pool"`
+		ID   int64  `gorm:"column:id"`
+		Name string `gorm:"column:name"`
+	}
+	// gin.Context no expone Done/Err salvo con ContextWithFallback; el contexto
+	// HTTP real (el que se cancela con la request) es el del Request.
+	query := d.DB
+	if ctx != nil && ctx.Request != nil {
+		query = query.WithContext(ctx.Request.Context())
+	}
+	err = query.Raw(`WITH filtered AS MATERIALIZED (?)
+SELECT 'athlete' AS pool, f.athlete_user_id AS id, u.name AS name
+FROM filtered f
+JOIN users u ON u.id = f.athlete_user_id
+GROUP BY f.athlete_user_id, u.name
+UNION ALL
+SELECT 'exercise' AS pool, fam.id AS id, fam.name AS name
+FROM (
+	SELECT DISTINCT ON (COALESCE(ei.source_exercise_id, ei.id))
+		COALESCE(ei.source_exercise_id, ei.id) AS id,
+		ei.name AS name
+	FROM filtered f
+	JOIN exercise_instances ei ON ei.id = f.assigned_exercise_id
+	ORDER BY COALESCE(ei.source_exercise_id, ei.id) ASC, ei.id ASC
+) fam
+ORDER BY pool, name ASC, id ASC`, filtered).Scan(&rows).Error
+	if err != nil {
+		return nil, nil, fmt.Errorf("error listing workout feedback history pools: %w", err)
+	}
+	for _, row := range rows {
+		switch row.Pool {
+		case "athlete":
+			athletes = append(athletes, dbs.IDName{ID: row.ID, Name: row.Name})
+		case "exercise":
+			exercises = append(exercises, dbs.IDName{ID: row.ID, Name: row.Name})
+		}
+	}
+	return athletes, exercises, nil
 }
 
 // TeamExists indica si existe un team activo (sin soft-delete) con ese id.

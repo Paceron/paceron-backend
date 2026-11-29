@@ -32,3 +32,23 @@ func TestConfigDB_ErrorDeConexionDevuelveError(t *testing.T) {
 
 	require.Error(t, err)
 }
+
+func TestEffectivePoolSettings_Defaults(t *testing.T) {
+	maxIdle, maxOpen, lifetime := effectivePoolSettings(config.DB{})
+
+	assert.Equal(t, defaultDBPoolSize, maxIdle)
+	assert.Equal(t, defaultDBPoolSize, maxOpen)
+	assert.Equal(t, defaultDBConnMaxLifetime, lifetime)
+}
+
+func TestEffectivePoolSettings_PreservesConfiguredValues(t *testing.T) {
+	maxIdle, maxOpen, lifetime := effectivePoolSettings(config.DB{
+		MaxIdleConnections: 3,
+		MaxOpenConnections: 12,
+		ConnMaxLifetime:    45 * time.Minute,
+	})
+
+	assert.Equal(t, 3, maxIdle)
+	assert.Equal(t, 12, maxOpen)
+	assert.Equal(t, 45*time.Minute, lifetime)
+}

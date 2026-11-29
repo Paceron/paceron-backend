@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"simple-arq-golang/cmd/api/domains/dbs"
 	"simple-arq-golang/cmd/api/testutils"
 )
 
@@ -252,4 +253,90 @@ func TestUserDao_FindNamesByIDs_DBError(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "error finding user names by ids")
+}
+
+func TestUserDao_FindCardsByIDs(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewUserDao(db)
+	user1 := persistUser(db, "cards1@test.com", "11100025")
+	user2 := persistUser(db, "cards2@test.com", "11100026")
+	persistUser(db, "cards3@test.com", "11100027")
+	photoUpdatedAt := time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
+	require.NoError(t, dao.UpdatePhoto(nil, user1.ID, "users/card-1.jpg", photoUpdatedAt))
+
+	cards, err := dao.FindCardsByIDs(nil, []int64{user1.ID, user2.ID, 999999})
+
+	require.NoError(t, err)
+	require.Len(t, cards, 2)
+	byID := make(map[int64]dbs.UserCard, len(cards))
+	for _, card := range cards {
+		byID[card.ID] = card
+	}
+	assert.Equal(t, user1.Name, byID[user1.ID].Name)
+	require.NotNil(t, byID[user1.ID].PhotoKey)
+	assert.Equal(t, "users/card-1.jpg", *byID[user1.ID].PhotoKey)
+	require.NotNil(t, byID[user1.ID].PhotoUpdatedAt)
+	assert.True(t, photoUpdatedAt.Equal(*byID[user1.ID].PhotoUpdatedAt))
+	assert.Nil(t, byID[user2.ID].PhotoKey)
+}
+
+func TestUserDao_FindCardsByIDs_EmptyInput(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+
+	cards, err := NewUserDao(db).FindCardsByIDs(nil, nil)
+
+	require.NoError(t, err)
+	assert.Nil(t, cards)
+}
+
+func TestUserDao_FindCardsByIDs_DBError(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	failing := testutils.FailingDB(t, db, nthFail("select", 1))
+
+	_, err := NewUserDao(failing).FindCardsByIDs(nil, []int64{1})
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "error finding user cards by ids")
+}
+
+func TestUserDao_FindContactsByIDs(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewUserDao(db)
+	user1 := persistUser(db, "contacts1@test.com", "11100028")
+	user2 := persistUser(db, "contacts2@test.com", "11100029")
+	persistUser(db, "contacts3@test.com", "11100030")
+	photoUpdatedAt := time.Date(2026, 10, 2, 9, 30, 0, 0, time.UTC)
+	require.NoError(t, dao.UpdatePhoto(nil, user2.ID, "users/contact-2.jpg", photoUpdatedAt))
+
+	contacts, err := dao.FindContactsByIDs(nil, []int64{user1.ID, user2.ID, 999999})
+
+	require.NoError(t, err)
+	require.Len(t, contacts, 2)
+	byID := make(map[int64]dbs.UserContact, len(contacts))
+	for _, contact := range contacts {
+		byID[contact.ID] = contact
+	}
+	assert.Equal(t, user1.Email, byID[user1.ID].Email)
+	assert.Nil(t, byID[user1.ID].PhotoKey)
+	require.NotNil(t, byID[user2.ID].PhotoKey)
+	assert.Equal(t, "users/contact-2.jpg", *byID[user2.ID].PhotoKey)
+}
+
+func TestUserDao_FindContactsByIDs_EmptyInput(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+
+	contacts, err := NewUserDao(db).FindContactsByIDs(nil, nil)
+
+	require.NoError(t, err)
+	assert.Nil(t, contacts)
+}
+
+func TestUserDao_FindContactsByIDs_DBError(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	failing := testutils.FailingDB(t, db, nthFail("select", 1))
+
+	_, err := NewUserDao(failing).FindContactsByIDs(nil, []int64{1})
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "error finding user contacts by ids")
 }

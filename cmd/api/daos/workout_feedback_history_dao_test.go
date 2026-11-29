@@ -1,9 +1,13 @@
 package daos
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgtype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -703,4 +707,93 @@ func TestWorkoutFeedbackDao_NameBatches_DBError(t *testing.T) {
 	_, err = groupsDao.GroupsByIDs(nil, []int64{1})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "error finding group names by ids")
+}
+
+// HistoryAvailablePools devuelve exactamente los mismos pools que las dos
+// lecturas individuales y los resuelve en una sola consulta, con los filtros de
+// primer nivel (incluido group_id). El caso sin filas devuelve nil en ambos.
+func TestWorkoutFeedbackDao_HistoryAvailablePools_ParidadYQueryCount(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewWorkoutFeedbackDao(db)
+	f := setupWorkoutFeedbackHistoryFixture(t, db)
+	jan := func(d int) time.Time { return time.Date(2026, 1, d, 0, 0, 0, 0, time.UTC) }
+	teamA := f.teamA.ID
+	set1 := 1
+	athleteB := f.athleteB.ID
+
+	counting, counter := countingDB(db)
+	countingDao := NewWorkoutFeedbackDao(counting)
+
+	cases := []struct {
+		name    string
+		filters WorkoutFeedbackHistoryFilters
+	}{
+		{"sin filtros", WorkoutFeedbackHistoryFilters{}},
+		{"team", WorkoutFeedbackHistoryFilters{TeamID: &teamA}},
+		{"group_id", WorkoutFeedbackHistoryFilters{GroupID: &f.groupA.ID}},
+		{"rango", WorkoutFeedbackHistoryFilters{TeamID: &teamA, DateFrom: ptrTime(jan(15)), DateTo: ptrTime(jan(15))}},
+		{"segundo nivel ignorado", WorkoutFeedbackHistoryFilters{
+			TeamID: &teamA, ExerciseInstanceID: &f.sourceA, SetNumber: &set1, AthleteFilterUserID: &athleteB,
+		}},
+		{"sin filas", WorkoutFeedbackHistoryFilters{
+			TeamID: &teamA, DateFrom: ptrTime(time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)),
+			DateTo: ptrTime(time.Date(2020, 1, 2, 0, 0, 0, 0, time.UTC)),
+		}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			*counter = 0
+			athletes, exercises, err := countingDao.HistoryAvailablePools(nil, tc.filters)
+			require.NoError(t, err)
+			assert.EqualValues(t, 1, *counter, "ambos pools en una sola lectura")
+
+			wantAthletes, err := dao.HistoryAvailableAthletes(nil, tc.filters)
+			require.NoError(t, err)
+			wantExercises, err := dao.HistoryAvailableExercises(nil, tc.filters)
+			require.NoError(t, err)
+			assert.Equal(t, wantAthletes, athletes)
+			assert.Equal(t, wantExercises, exercises)
+			assert.Equal(t, wantAthletes == nil, athletes == nil, "el vacío mantiene el nil del contrato")
+			assert.Equal(t, wantExercises == nil, exercises == nil, "el vacío mantiene el nil del contrato")
+		})
+	}
+}
+
+// El pool combinado respeta el orden name ASC, id ASC de cada lado, incluso
+// cuando los nombres empatan (desempate por id).
+func TestWorkoutFeedbackDao_HistoryAvailablePools_OrdenPorNombreYID(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewWorkoutFeedbackDao(db)
+	f := setupWorkoutFeedbackHistoryFixture(t, db)
+	teamA := f.teamA.ID
+
+	athletes, exercises, err := dao.HistoryAvailablePools(nil, WorkoutFeedbackHistoryFilters{TeamID: &teamA})
+
+	require.NoError(t, err)
+	assert.Equal(t, []dbs.IDName{
+		{ID: f.athleteA.ID, Name: "Anita"},
+		{ID: f.athleteB.ID, Name: "Benja"},
+	}, athletes)
+	assert.Equal(t, []dbs.IDName{
+		{ID: f.exB.ID, Name: "Fartlek corto"},
+		{ID: 4242, Name: "Zancada larga"},
+	}, exercises)
+}
+
+// Un request cancelado corta la consulta antes de tocar la base: el contexto
+// llega a GORM y no queda una lectura corriendo por un cliente que se fue.
+func TestWorkoutFeedbackDao_HistoryAvailablePools_ContextoCancelado(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewWorkoutFeedbackDao(db)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	ginCtx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	ginCtx.Request = httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+
+	_, _, err := dao.HistoryAvailablePools(ginCtx, WorkoutFeedbackHistoryFilters{})
+
+	require.Error(t, err)
+	assert.ErrorIs(t, err, context.Canceled)
 }

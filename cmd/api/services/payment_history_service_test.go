@@ -1,16 +1,23 @@
 package services
 
 import (
+	"context"
+	"database/sql"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"simple-arq-golang/cmd/api/daos"
+	"simple-arq-golang/cmd/api/domains/constants"
+	"simple-arq-golang/cmd/api/domains/dbs"
 	"simple-arq-golang/cmd/api/domains/payment"
+	"simple-arq-golang/cmd/api/testutils"
 )
 
 type mockPaymentHistoryDao struct {
@@ -280,19 +287,11 @@ func TestPaymentHistoryService_GetReceivedSummary_InvalidMonths(t *testing.T) {
 }
 
 func TestPaymentHistoryService_GetReceivedSummary_EmptyWindow(t *testing.T) {
-	var since, until time.Time
-	svc := newSummaryService(&mockPaymentHistoryDao{listReceivedBetweenFn: func(ctx *gin.Context, sellerID int64, f, to time.Time) ([]daos.ReceivedPaymentRow, error) {
-		since, until = f, to
-		return nil, nil
-	}})
+	svc := newSummaryService(&mockPaymentHistoryDao{})
 
 	resp, err := svc.GetReceivedSummary(nil, 7, 6, "")
 
 	require.NoError(t, err)
-	// 1/4/2026 00:00 en Argentina.
-	assert.True(t, since.Equal(time.Date(2026, 4, 1, 3, 0, 0, 0, time.UTC)), since)
-	// Fin exclusivo: 1/10/2026 00:00 en Argentina.
-	assert.True(t, until.Equal(time.Date(2026, 10, 1, 3, 0, 0, 0, time.UTC)), until)
 	assert.Nil(t, resp.EarliestMonth)
 	assert.Equal(t, "ARS", resp.CurrencyID)
 	assert.Equal(t, 6, resp.Months)
@@ -307,6 +306,34 @@ func TestPaymentHistoryService_GetReceivedSummary_EmptyWindow(t *testing.T) {
 	assert.NotNil(t, resp.ByTeam)
 	assert.Empty(t, resp.ByTeam)
 	assert.Equal(t, "2026-09-26T18:00:00Z", resp.GeneratedAt)
+}
+
+// La ventana [1/4/2026 00:00 ART, 1/10/2026 00:00 ART) se recorta en Go sobre
+// la única lectura del historial; los bordes no suman a meses ni a equipos,
+// pero sí cuentan para earliest y para el selector de corredores.
+func TestPaymentHistoryService_GetReceivedSummary_WindowFilter(t *testing.T) {
+	justBefore := time.Date(2026, 4, 1, 2, 59, 59, 0, time.UTC) // 31/03 23:59:59 ART
+	justAtEnd := time.Date(2026, 10, 1, 3, 0, 0, 0, time.UTC)   // 01/10 00:00 ART
+	rows := []daos.ReceivedPaymentRow{
+		receivedRow(1, 601, 50, "Antes", "approved", 1000, nil, justBefore),
+		receivedRow(2, 602, 51, "Fin", "approved", 2000, nil, justAtEnd),
+	}
+	rows[0].PayerID = 70
+	rows[1].PayerID = 71
+	svc := newSummaryService(&mockPaymentHistoryDao{listReceivedAllFn: func(*gin.Context, int64) ([]daos.ReceivedPaymentRow, error) {
+		return rows, nil
+	}})
+
+	resp, err := svc.GetReceivedSummary(nil, 7, 6, "")
+
+	require.NoError(t, err)
+	for _, m := range resp.Monthly {
+		assert.Zero(t, m.GrossAmount, m.Month)
+	}
+	assert.Empty(t, resp.ByTeam)
+	require.NotNil(t, resp.EarliestMonth)
+	assert.Equal(t, "2026-03", *resp.EarliestMonth)
+	assert.Len(t, resp.Payers, 2, "el selector de corredores mira todo el historial")
 }
 
 func TestPaymentHistoryService_GetReceivedSummary_Aggregates(t *testing.T) {
@@ -331,7 +358,7 @@ func TestPaymentHistoryService_GetReceivedSummary_Aggregates(t *testing.T) {
 	}
 	// Comisión del intento pendiente: el neto de lo pendiente la descuenta.
 	rows[5].FeeAmount = 750
-	svc := newSummaryService(&mockPaymentHistoryDao{listReceivedBetweenFn: func(*gin.Context, int64, time.Time, time.Time) ([]daos.ReceivedPaymentRow, error) {
+	svc := newSummaryService(&mockPaymentHistoryDao{listReceivedAllFn: func(*gin.Context, int64) ([]daos.ReceivedPaymentRow, error) {
 		return rows, nil
 	}})
 
@@ -380,10 +407,10 @@ func TestPaymentHistoryService_GetReceivedSummary_TeamOrderTiesAndOutOfWindow(t 
 		receivedRow(1, 201, 30, "Beta", "approved", 5000, nil, at),
 		receivedRow(2, 202, 31, "Alfa", "approved", 5000, nil, at),
 		receivedRow(3, 203, 29, "Alfa", "approved", 5000, nil, at),
-		// Defensivo: una fila anterior a la ventana suma al equipo pero no a ningún mes.
+		// Fuera de la ventana: no suma ni al equipo ni a ningún mes.
 		receivedRow(4, 204, 40, "Viejo", "approved", 1000, nil, time.Date(2026, 1, 5, 12, 0, 0, 0, time.UTC)),
 	}
-	svc := newSummaryService(&mockPaymentHistoryDao{listReceivedBetweenFn: func(*gin.Context, int64, time.Time, time.Time) ([]daos.ReceivedPaymentRow, error) {
+	svc := newSummaryService(&mockPaymentHistoryDao{listReceivedAllFn: func(*gin.Context, int64) ([]daos.ReceivedPaymentRow, error) {
 		return rows, nil
 	}})
 
@@ -397,7 +424,7 @@ func TestPaymentHistoryService_GetReceivedSummary_TeamOrderTiesAndOutOfWindow(t 
 	for _, tm := range resp.ByTeam {
 		ids = append(ids, tm.TeamID)
 	}
-	assert.Equal(t, []int64{29, 31, 30, 40}, ids)
+	assert.Equal(t, []int64{29, 31, 30}, ids)
 }
 
 func TestPaymentHistoryService_GetReceivedSummary_LatestAttemptTieBreaksByID(t *testing.T) {
@@ -406,7 +433,7 @@ func TestPaymentHistoryService_GetReceivedSummary_LatestAttemptTieBreaksByID(t *
 		receivedRow(51, 301, 12, "Runners", "pending", 100, nil, at),
 		receivedRow(50, 301, 12, "Runners", "rejected", 100, nil, at),
 	}
-	svc := newSummaryService(&mockPaymentHistoryDao{listReceivedBetweenFn: func(*gin.Context, int64, time.Time, time.Time) ([]daos.ReceivedPaymentRow, error) {
+	svc := newSummaryService(&mockPaymentHistoryDao{listReceivedAllFn: func(*gin.Context, int64) ([]daos.ReceivedPaymentRow, error) {
 		return rows, nil
 	}})
 
@@ -418,7 +445,7 @@ func TestPaymentHistoryService_GetReceivedSummary_LatestAttemptTieBreaksByID(t *
 }
 
 func TestPaymentHistoryService_GetReceivedSummary_DaoError(t *testing.T) {
-	svc := newSummaryService(&mockPaymentHistoryDao{listReceivedBetweenFn: func(*gin.Context, int64, time.Time, time.Time) ([]daos.ReceivedPaymentRow, error) {
+	svc := newSummaryService(&mockPaymentHistoryDao{listReceivedAllFn: func(*gin.Context, int64) ([]daos.ReceivedPaymentRow, error) {
 		return nil, errors.New("db caída")
 	}})
 	_, err := svc.GetReceivedSummary(nil, 7, 6, "")
@@ -427,22 +454,24 @@ func TestPaymentHistoryService_GetReceivedSummary_DaoError(t *testing.T) {
 }
 
 func TestPaymentHistoryService_GetReceivedSummary_Until(t *testing.T) {
-	var from, to time.Time
 	may := time.Date(2026, 5, 20, 15, 0, 0, 0, time.UTC)
-	svc := newSummaryService(&mockPaymentHistoryDao{listReceivedBetweenFn: func(ctx *gin.Context, sellerID int64, f, tt time.Time) ([]daos.ReceivedPaymentRow, error) {
-		from, to = f, tt
-		return []daos.ReceivedPaymentRow{receivedRow(1, 401, 12, "Runners", "approved", 9000, nil, may)}, nil
+	jun := time.Date(2026, 6, 20, 15, 0, 0, 0, time.UTC)
+	svc := newSummaryService(&mockPaymentHistoryDao{listReceivedAllFn: func(*gin.Context, int64) ([]daos.ReceivedPaymentRow, error) {
+		return []daos.ReceivedPaymentRow{
+			receivedRow(1, 401, 12, "Runners", "approved", 9000, nil, may),
+			receivedRow(2, 402, 13, "Después", "approved", 9000, nil, jun),
+		}, nil
 	}})
 
 	resp, err := svc.GetReceivedSummary(nil, 7, 6, "2026-05")
 
 	require.NoError(t, err)
-	assert.True(t, from.Equal(time.Date(2025, 12, 1, 3, 0, 0, 0, time.UTC)), from)
-	assert.True(t, to.Equal(time.Date(2026, 6, 1, 3, 0, 0, 0, time.UTC)), to)
 	require.Len(t, resp.Monthly, 6)
 	assert.Equal(t, "2025-12", resp.Monthly[0].Month)
 	assert.Equal(t, "2026-05", resp.Monthly[5].Month)
 	assert.Equal(t, float64(9000), resp.Monthly[5].GrossAmount)
+	require.Len(t, resp.ByTeam, 1, "el mes posterior a until queda fuera de la ventana")
+	assert.Equal(t, int64(12), resp.ByTeam[0].TeamID)
 }
 
 func TestPaymentHistoryService_GetReceivedSummary_UntilCurrentMonthIsValid(t *testing.T) {
@@ -461,10 +490,15 @@ func TestPaymentHistoryService_GetReceivedSummary_InvalidUntil(t *testing.T) {
 }
 
 func TestPaymentHistoryService_GetReceivedSummary_EarliestMonth(t *testing.T) {
-	// 01/02 a la 01:00 UTC es el 31/01 en Argentina.
+	// 01/02 a la 01:00 UTC es el 31/01 en Argentina. La fila está fuera de la
+	// ventana del gráfico pero define earliest_month.
 	first := time.Date(2026, 2, 1, 1, 0, 0, 0, time.UTC)
-	svc := newSummaryService(&mockPaymentHistoryDao{earliestReceivedAtFn: func(*gin.Context, int64) (*time.Time, error) {
-		return &first, nil
+	sep := time.Date(2026, 9, 10, 15, 0, 0, 0, time.UTC)
+	svc := newSummaryService(&mockPaymentHistoryDao{listReceivedAllFn: func(*gin.Context, int64) ([]daos.ReceivedPaymentRow, error) {
+		return []daos.ReceivedPaymentRow{
+			receivedRow(1, 701, 12, "Runners", "approved", 100, nil, sep),
+			receivedRow(2, 702, 12, "Runners", "approved", 100, nil, first),
+		}, nil
 	}})
 
 	resp, err := svc.GetReceivedSummary(nil, 7, 6, "")
@@ -474,13 +508,38 @@ func TestPaymentHistoryService_GetReceivedSummary_EarliestMonth(t *testing.T) {
 	assert.Equal(t, "2026-01", *resp.EarliestMonth)
 }
 
-func TestPaymentHistoryService_GetReceivedSummary_EarliestError(t *testing.T) {
-	svc := newSummaryService(&mockPaymentHistoryDao{earliestReceivedAtFn: func(*gin.Context, int64) (*time.Time, error) {
-		return nil, errors.New("db caída")
-	}})
-	_, err := svc.GetReceivedSummary(nil, 7, 6, "")
-	require.Error(t, err)
-	assert.NotErrorIs(t, err, ErrInvalidPaymentHistoryQuery)
+// El resumen hace una sola lectura del historial: la ventana, los KPI
+// históricos y el earliest salen de ese mismo set.
+func TestPaymentHistoryService_GetReceivedSummary_QueryCountUnaLectura(t *testing.T) {
+	sep := time.Date(2026, 9, 10, 15, 0, 0, 0, time.UTC)
+	rows := []daos.ReceivedPaymentRow{receivedRow(1, 801, 12, "Runners", "approved", 1000, floatPtr(950), sep)}
+	var allCalls, betweenCalls, earliestCalls int
+	svc := newSummaryService(&mockPaymentHistoryDao{
+		listReceivedAllFn: func(*gin.Context, int64) ([]daos.ReceivedPaymentRow, error) {
+			allCalls++
+			return rows, nil
+		},
+		listReceivedBetweenFn: func(*gin.Context, int64, time.Time, time.Time) ([]daos.ReceivedPaymentRow, error) {
+			betweenCalls++
+			return nil, nil
+		},
+		earliestReceivedAtFn: func(*gin.Context, int64) (*time.Time, error) {
+			earliestCalls++
+			return nil, nil
+		},
+	})
+
+	resp, err := svc.GetReceivedSummary(nil, 7, 6, "")
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, allCalls)
+	assert.Zero(t, betweenCalls)
+	assert.Zero(t, earliestCalls)
+	assert.Equal(t, float64(1000), resp.Monthly[5].GrossAmount)
+	require.NotNil(t, resp.EarliestMonth)
+	assert.Equal(t, "2026-09", *resp.EarliestMonth)
+	require.Len(t, resp.ByTeam, 1)
+	assert.Equal(t, 1, resp.ByTeam[0].ApprovedCount)
 }
 
 func TestPaymentHistoryService_GetReceivedSummary_PendingPeriods(t *testing.T) {
@@ -524,9 +583,6 @@ func TestPaymentHistoryService_GetReceivedSummary_RejectedPeriods(t *testing.T) 
 	}
 	rows[0].FeeAmount = 50
 	svc := newSummaryService(&mockPaymentHistoryDao{
-		listReceivedBetweenFn: func(*gin.Context, int64, time.Time, time.Time) ([]daos.ReceivedPaymentRow, error) {
-			return rows, nil
-		},
 		listReceivedAllFn: func(*gin.Context, int64) ([]daos.ReceivedPaymentRow, error) {
 			return rows, nil
 		},
@@ -561,4 +617,105 @@ func TestPaymentHistoryService_GetReceivedSummary_Payers(t *testing.T) {
 	assert.Equal(t, int64(24), resp.Payers[0].ID)
 	assert.Equal(t, "DEV", resp.Payers[0].Surname)
 	assert.Equal(t, int64(25), resp.Payers[1].ID)
+}
+
+// paymentRecordingPool captura las sentencias SQL para verificar cuántas lecturas
+// hace el resumen con el DAO real.
+type paymentRecordingPool struct {
+	underlying gorm.ConnPool
+	queries    []string
+}
+
+func (p *paymentRecordingPool) record(query string) { p.queries = append(p.queries, query) }
+
+func (p *paymentRecordingPool) QueryContext(ctx context.Context, query string, args ...interface{}) (*sql.Rows, error) {
+	p.record(query)
+	return p.underlying.QueryContext(ctx, query, args...)
+}
+
+func (p *paymentRecordingPool) ExecContext(ctx context.Context, query string, args ...interface{}) (sql.Result, error) {
+	p.record(query)
+	return p.underlying.ExecContext(ctx, query, args...)
+}
+
+func (p *paymentRecordingPool) QueryRowContext(ctx context.Context, query string, args ...interface{}) *sql.Row {
+	p.record(query)
+	return p.underlying.QueryRowContext(ctx, query, args...)
+}
+
+func (p *paymentRecordingPool) PrepareContext(ctx context.Context, query string) (*sql.Stmt, error) {
+	return p.underlying.PrepareContext(ctx, query)
+}
+
+func paymentRecordingDB(db *gorm.DB) (*gorm.DB, *paymentRecordingPool) {
+	pool := &paymentRecordingPool{underlying: db.Statement.ConnPool}
+	sess := db.Session(&gorm.Session{Context: db.Statement.Context, NewDB: true})
+	sess.Statement.ConnPool = pool
+	return sess, pool
+}
+
+// Con el DAO real, GetReceivedSummary hace UNA sola lectura del historial de
+// cobros: no queda ninguna consulta de ventana ni de MIN(created_at). La segunda
+// sentencia es la lectura pre-existente de membresías para obligaciones.
+func TestPaymentHistoryService_GetReceivedSummary_UnaSentenciaConDBReal(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+
+	seller := &dbs.User{Name: "Vendedor", Surname: "QC", Email: "pay-qc-seller@test.com", DNI: "94000001",
+		BirthDate: time.Date(1985, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
+	require.NoError(t, db.Create(seller).Error)
+	payer := &dbs.User{Name: "Pagador", Surname: "QC", Email: "pay-qc-payer@test.com", DNI: "94000002",
+		BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
+	require.NoError(t, db.Create(payer).Error)
+	team := &dbs.Team{Name: "Equipo QC", MaxMembers: 10, OwnerID: seller.ID}
+	require.NoError(t, db.Create(team).Error)
+
+	sep10 := time.Date(2026, 9, 10, 15, 0, 0, 0, time.UTC)
+	feb10 := time.Date(2026, 2, 10, 15, 0, 0, 0, time.UTC)
+	inWindow := &dbs.Installment{TeamID: &team.ID, UserID: payer.ID, InstallmentNumber: 1, Status: "paid", Amount: 1000}
+	outOfWindow := &dbs.Installment{TeamID: &team.ID, UserID: payer.ID, InstallmentNumber: 2, Status: "pending", Amount: 500}
+	require.NoError(t, db.Create(inWindow).Error)
+	require.NoError(t, db.Create(outOfWindow).Error)
+	require.NoError(t, db.Create(&dbs.Payment{
+		PaymentID: "mp-qc-1", Concept: string(constants.PaymentConceptTeamSubscription),
+		Amount: 1000, CurrencyID: "ARS", Status: "approved", PaymentMethodID: "visa",
+		SellerUserID: &seller.ID, InstallmentID: &inWindow.ID, CreatedAt: sep10,
+	}).Error)
+	require.NoError(t, db.Create(&dbs.Payment{
+		PaymentID: "mp-qc-2", Concept: string(constants.PaymentConceptTeamSubscription),
+		Amount: 500, CurrencyID: "ARS", Status: "rejected", PaymentMethodID: "visa",
+		SellerUserID: &seller.ID, InstallmentID: &outOfWindow.ID, CreatedAt: feb10,
+	}).Error)
+
+	recording, recorder := paymentRecordingDB(db)
+	svc := &paymentHistoryService{dao: daos.NewPaymentHistoryDao(recording), now: func() time.Time { return summaryNow }}
+
+	resp, err := svc.GetReceivedSummary(nil, seller.ID, 6, "")
+
+	require.NoError(t, err)
+	historyReads := 0
+	for _, query := range recorder.queries {
+		if strings.Contains(query, "FROM payments AS p") {
+			historyReads++
+		}
+		assert.NotContains(t, query, "MIN(p.created_at)", "no queda la lectura de earliest")
+		assert.NotContains(t, query, "p.created_at >=", "no queda la lectura de ventana")
+	}
+	assert.Equal(t, 1, historyReads, "una sola lectura del historial")
+	assert.Len(t, recorder.queries, 2, "historial + membresías de obligaciones")
+
+	// Paridad de totales/earliest con la lectura única.
+	require.Len(t, resp.Monthly, 6)
+	sep := resp.Monthly[5]
+	assert.Equal(t, "2026-09", sep.Month)
+	assert.Equal(t, float64(1000), sep.GrossAmount)
+	assert.Equal(t, 1, sep.ApprovedCount)
+	require.NotNil(t, sep.NetAmount)
+	assert.Equal(t, 950.0, *sep.NetAmount)
+	require.NotNil(t, resp.EarliestMonth)
+	assert.Equal(t, "2026-02", *resp.EarliestMonth)
+	require.Len(t, resp.ByTeam, 1)
+	assert.Equal(t, int64(1000), int64(resp.ByTeam[0].GrossAmount))
+	assert.Equal(t, 1, resp.ByTeam[0].ApprovedCount)
+	assert.Zero(t, resp.RejectedCount, "la rechazada está fuera de la ventana")
+	assert.Equal(t, 1, resp.RejectedPeriods.All.Count, "los períodos de rechazadas miran todo el historial")
 }

@@ -316,20 +316,22 @@ func (s *dashboardService) Leaderboard(ctx *gin.Context, callerID int64, query M
 	}
 	sort.Slice(athleteIDs, func(i, j int) bool { return athleteIDs[i] < athleteIDs[j] })
 
-	names, err := s.athleteNames(ctx, athleteIDs)
-	if err != nil {
-		return nil, err
-	}
+	// Los nombres se resuelven después de ordenar/paginar: solo se piden los de
+	// la página (y los empates que la cruzan).
 	entries := make([]dashboard.LeaderboardEntry, 0, len(athleteIDs))
 	for _, athleteID := range athleteIDs {
-		name := names[athleteID]
-		entries = append(entries, dashboard.NewLeaderboardEntry(athleteID, name.Name, name.Surname,
+		entries = append(entries, dashboard.NewLeaderboardEntry(athleteID, "", "",
 			byAthlete[athleteID], prepared.Tolerance))
 	}
 
 	quality := dashboard.BuildDataQuality(rows, openSessions)
-	response := dashboard.BuildLeaderboard(entries, prepared.Sort, prepared.Order,
-		prepared.Page, prepared.PageSize, callerID, quality)
+	response, err := dashboard.BuildLeaderboardLazy(entries, prepared.Sort, prepared.Order,
+		prepared.Page, prepared.PageSize, callerID, quality, func(ids []int64) (map[int64]dashboard.AthleteName, error) {
+			return s.athleteNames(ctx, ids)
+		})
+	if err != nil {
+		return nil, err
+	}
 	return &response, nil
 }
 
@@ -495,11 +497,12 @@ func (s *dashboardService) SessionComparison(ctx *gin.Context, callerID int64, r
 			dashboard.FormatDate(from), dashboard.FormatDate(to))
 	}
 
-	a, err := s.sessionComparisonSide(ctx, callerID, scope, request.TeamID, from, to, *request.A)
+	cache := newComparisonCache()
+	a, err := s.sessionComparisonSide(ctx, callerID, scope, request.TeamID, from, to, *request.A, cache)
 	if err != nil {
 		return nil, err
 	}
-	b, err := s.sessionComparisonSide(ctx, callerID, scope, request.TeamID, from, to, *request.B)
+	b, err := s.sessionComparisonSide(ctx, callerID, scope, request.TeamID, from, to, *request.B, cache)
 	if err != nil {
 		return nil, err
 	}
@@ -514,6 +517,7 @@ func (s *dashboardService) sessionComparisonSide(
 	teamID int64,
 	from, to time.Time,
 	ref dashboard.SessionExerciseRef,
+	cache *comparisonCache,
 ) (dashboard.SessionComparisonSide, error) {
 	if ref.GroupID <= 0 || ref.AthleteUserID <= 0 || ref.SessionInstanceID <= 0 || ref.ExerciseID <= 0 {
 		return dashboard.SessionComparisonSide{}, newDashboardParamError(constants.ErrorCodeInvalidRange,
@@ -531,15 +535,13 @@ func (s *dashboardService) sessionComparisonSide(
 	if !scope.OwnsTeam(teamID) && ref.AthleteUserID != callerID {
 		return dashboard.SessionComparisonSide{}, newDashboardAthleteForbidden(ref.AthleteUserID)
 	}
-	if err := s.validateAthletes(ctx, scope, groupIDs, []int64{ref.AthleteUserID}); err != nil {
+	if err := s.validateComparisonAthlete(ctx, groupIDs, ref.AthleteUserID, cache); err != nil {
 		return dashboard.SessionComparisonSide{}, err
 	}
 
-	catalog, err := s.dashboardDao.FindDashboardCatalogExerciseByID(ctx, ref.ExerciseID)
+	catalog, err := s.comparisonCatalog(ctx, ref.ExerciseID, cache)
 	if err != nil {
-		customlogger.Error(ctx, "error resolving session comparison catalog exercise", err,
-			customlogger.TagMethod("Dashboard.SessionComparison"))
-		return dashboard.SessionComparisonSide{}, fmt.Errorf("error al resolver el ejercicio de la comparación")
+		return dashboard.SessionComparisonSide{}, err
 	}
 	if catalog == nil {
 		return dashboard.SessionComparisonSide{}, ErrDashboardNotFound
@@ -548,7 +550,7 @@ func (s *dashboardService) sessionComparisonSide(
 		return dashboard.SessionComparisonSide{}, ErrDashboardForbidden
 	}
 	prepared := &validatedMetricsQuery{Scope: scope, TeamID: teamID, GroupIDs: groupIDs, From: from, To: to}
-	legacyIDs, err := s.resolveLegacyInstances(ctx, prepared, ref.ExerciseID)
+	legacyIDs, err := s.resolveComparisonLegacyInstances(ctx, prepared, catalog, cache)
 	if err != nil {
 		return dashboard.SessionComparisonSide{}, err
 	}
@@ -581,11 +583,10 @@ func (s *dashboardService) sessionComparisonSide(
 		}
 	}
 
-	names, err := s.athleteNames(ctx, []int64{ref.AthleteUserID})
+	athleteName, err := s.comparisonAthleteName(ctx, ref.AthleteUserID, cache)
 	if err != nil {
 		return dashboard.SessionComparisonSide{}, err
 	}
-	athleteName := names[ref.AthleteUserID]
 	context := dashboard.SessionComparisonContext{
 		TeamID: teamID, GroupID: group.ID, GroupName: group.Name,
 		AthleteUserID: ref.AthleteUserID, AthleteName: athleteName.Name,
@@ -593,6 +594,108 @@ func (s *dashboardService) sessionComparisonSide(
 		ExerciseID: catalog.ID, ExerciseName: catalog.Name,
 	}
 	return dashboard.BuildSessionComparisonSide(context, mapSeriesRows(rows)), nil
+}
+
+// comparisonCache memoiza por request lo que el lado A ya resolvió y el lado B
+// puede reusar si comparte grupo/ejercicio/atleta. Nunca adelanta lecturas de B:
+// cada lado consulta en su paso original y solo evita repetir lo cacheado.
+type comparisonCache struct {
+	catalogs map[int64]*daos.DashboardCatalogExercises
+	members  map[string]map[int64]struct{}
+	legacy   map[string][]daos.UnlinkedExerciseInstance
+	names    map[int64]dashboard.AthleteName
+}
+
+func newComparisonCache() *comparisonCache {
+	return &comparisonCache{
+		catalogs: map[int64]*daos.DashboardCatalogExercises{},
+		members:  map[string]map[int64]struct{}{},
+		legacy:   map[string][]daos.UnlinkedExerciseInstance{},
+		names:    map[int64]dashboard.AthleteName{},
+	}
+}
+
+// groupSetKey identifica un conjunto de grupos dentro del request.
+func groupSetKey(groupIDs []int64) string {
+	parts := make([]string, len(groupIDs))
+	for i, id := range groupIDs {
+		parts[i] = strconv.FormatInt(id, 10)
+	}
+	return strings.Join(parts, ",")
+}
+
+// comparisonCatalog resuelve el catálogo del ejercicio del lado que lo pide en
+// su paso original; si A ya lo resolvió, B lo reusa sin consultar.
+func (s *dashboardService) comparisonCatalog(ctx *gin.Context, exerciseID int64, cache *comparisonCache) (*daos.DashboardCatalogExercises, error) {
+	if catalog, ok := cache.catalogs[exerciseID]; ok {
+		return catalog, nil
+	}
+	catalog, err := s.dashboardDao.FindDashboardCatalogExerciseByID(ctx, exerciseID)
+	if err != nil {
+		customlogger.Error(ctx, "error resolving session comparison catalog exercise", err,
+			customlogger.TagMethod("Dashboard.SessionComparison"))
+		return nil, fmt.Errorf("error al resolver el ejercicio de la comparación")
+	}
+	cache.catalogs[exerciseID] = catalog
+	return catalog, nil
+}
+
+// resolveComparisonLegacyInstances reusa las ExerciseInstance sin origen ya
+// leídas para los grupos y el rango del request; la resolución por nombre sigue
+// siendo por ejercicio.
+func (s *dashboardService) resolveComparisonLegacyInstances(ctx *gin.Context, prepared *validatedMetricsQuery, catalog *daos.DashboardCatalogExercises, cache *comparisonCache) ([]int64, error) {
+	key := groupSetKey(prepared.GroupIDs)
+	unlinked, ok := cache.legacy[key]
+	if !ok {
+		var err error
+		unlinked, err = s.dashboardDao.UnlinkedExerciseInstances(ctx, prepared.GroupIDs, prepared.From, prepared.To)
+		if err != nil {
+			customlogger.Error(ctx, "error listing unlinked exercise instances", err,
+				customlogger.TagMethod("Dashboard.resolveLegacyInstances"))
+			return nil, fmt.Errorf("error al resolver el histórico del ejercicio")
+		}
+		cache.legacy[key] = unlinked
+	}
+	return legacyInstanceIDs(ctx, catalog, unlinked), nil
+}
+
+// validateComparisonAthlete valida un corredor contra las membresías de sus
+// grupos, memoizadas por conjunto de grupos.
+func (s *dashboardService) validateComparisonAthlete(ctx *gin.Context, groupIDs []int64, athleteUserID int64, cache *comparisonCache) error {
+	key := groupSetKey(groupIDs)
+	allowed, ok := cache.members[key]
+	if !ok {
+		members, err := s.groupUserDao.FindByGroupIDs(ctx, groupIDs)
+		if err != nil {
+			customlogger.Error(ctx, "error validating dashboard athletes", err,
+				customlogger.TagMethod("Dashboard.validateAthletes"))
+			return fmt.Errorf("error al validar los corredores del dashboard")
+		}
+		allowed = make(map[int64]struct{}, len(members))
+		for _, member := range members {
+			allowed[member.UserID] = struct{}{}
+		}
+		cache.members[key] = allowed
+	}
+	if _, ok := allowed[athleteUserID]; !ok {
+		return newDashboardAthleteForbidden(athleteUserID)
+	}
+	return nil
+}
+
+// comparisonAthleteName resuelve el nombre del atleta que pide el lado, en su
+// paso original; si A ya lo resolvió (mismo atleta), B lo reusa.
+func (s *dashboardService) comparisonAthleteName(ctx *gin.Context, athleteUserID int64, cache *comparisonCache) (dashboard.AthleteName, error) {
+	if name, ok := cache.names[athleteUserID]; ok {
+		return name, nil
+	}
+	names, err := s.athleteNames(ctx, []int64{athleteUserID})
+	if err != nil {
+		return dashboard.AthleteName{}, err
+	}
+	name := names[athleteUserID]
+	cache.names[athleteUserID] = name
+	return name, nil
 }
 
 // ---------- KPIs del Home del corredor ----------
@@ -1058,8 +1161,14 @@ func (s *dashboardService) resolveLegacyInstances(ctx *gin.Context, prepared *va
 			customlogger.TagMethod("Dashboard.resolveLegacyInstances"))
 		return nil, fmt.Errorf("error al resolver el histórico del ejercicio")
 	}
+	return legacyInstanceIDs(ctx, catalog, unlinked), nil
+}
+
+// legacyInstanceIDs resuelve, para un catálogo, las ExerciseInstance sin origen
+// que matchean por nombre normalizado acotado al mismo dueño.
+func legacyInstanceIDs(ctx *gin.Context, catalog *daos.DashboardCatalogExercises, unlinked []daos.UnlinkedExerciseInstance) []int64 {
 	if len(unlinked) == 0 {
-		return nil, nil
+		return nil
 	}
 
 	index := dashboard.NewNameIndex([]dashboard.CatalogExercise{{
@@ -1084,7 +1193,7 @@ func (s *dashboardService) resolveLegacyInstances(ctx *gin.Context, prepared *va
 			customlogger.Tag("ambiguous_names", strconv.Itoa(len(ambiguous))),
 			customlogger.Tag("resolved_instances", strconv.Itoa(len(resolved))))
 	}
-	return resolved, nil
+	return resolved
 }
 
 // ---------- consultas ----------

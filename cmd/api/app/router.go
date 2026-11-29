@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 
 	"simple-arq-golang/cmd/api/config"
 	"simple-arq-golang/cmd/api/infrastructure/customlogger"
@@ -118,7 +120,11 @@ func StartApp() {
 		go warmup.Run(warmupContext, warmupConfig)
 	}
 
-	if err := router.Run(":8080"); err != nil {
+	baseCtx, cancelBaseCtx := context.WithCancel(context.Background())
+	defer cancelBaseCtx()
+
+	server := newHTTPServer(":8080", router, baseCtx)
+	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		customlogger.Error(nil, "error when trying to start the application", err)
 		panic(err)
 	}

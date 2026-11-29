@@ -294,9 +294,9 @@ func (s *invitationService) batchInvitationResponses(ctx *gin.Context, method st
 			}
 		}
 	}
-	userByID := make(map[int64]*dbs.User, len(userIDs))
+	userByID := make(map[int64]dbs.UserName, len(userIDs))
 	if len(userIDs) > 0 {
-		users, err := s.userDao.FindByIDs(ctx, userIDs)
+		users, err := s.userDao.FindNamesByIDs(ctx, userIDs)
 		if err != nil {
 			customlogger.Error(ctx, "error finding users for invitation listing", err,
 				customlogger.TagMethod(method))
@@ -339,7 +339,10 @@ func (s *invitationService) batchInvitationResponses(ctx *gin.Context, method st
 		if team != nil {
 			canReceive = canReceiveByOwner[team.OwnerID]
 		}
-		responses = append(responses, s.invitationResponseFrom(ctx, inv, team, userByID[inv.InviteeID], userByID[inv.InviterID], method, canReceive))
+		invitee := userByID[inv.InviteeID]
+		inviter := userByID[inv.InviterID]
+		responses = append(responses, s.invitationResponseFrom(ctx, inv, team,
+			invitee.Name, invitee.Email, inviter.Name, method, canReceive))
 	}
 	return responses
 }
@@ -393,25 +396,22 @@ func (s *invitationService) toInvitationResponse(ctx *gin.Context, inv dbs.Invit
 			customlogger.TagMethod(method))
 	}
 
-	return s.invitationResponseFrom(ctx, inv, teamDB, inviteeUser, inviterUser, method, s.teamOwnerCanReceivePayments(ctx, teamDB, method))
-}
-
-// invitationResponseFrom arma el DTO con los users/team ya resueltos (listado
-// batch o detalle) y el flag can_receive_payments ya resuelto por el caller
-// (batch de connections en listados, lookup puntual en el detalle). Missings
-// degradan igual que el FindByID original: campos vacíos, fee 0, can_receive false.
-func (s *invitationService) invitationResponseFrom(ctx *gin.Context, inv dbs.Invitation, teamDB *dbs.Team, inviteeUser, inviterUser *dbs.User, method string, canReceivePayments bool) invitation.InvitationResponse {
-	inviteeName, inviteeEmail := "", ""
+	inviteeName, inviteeEmail, inviterName := "", "", ""
 	if inviteeUser != nil {
 		inviteeName = inviteeUser.Name
 		inviteeEmail = inviteeUser.Email
 	}
-
-	inviterName := ""
 	if inviterUser != nil {
 		inviterName = inviterUser.Name
 	}
+	return s.invitationResponseFrom(ctx, inv, teamDB, inviteeName, inviteeEmail, inviterName, method, s.teamOwnerCanReceivePayments(ctx, teamDB, method))
+}
 
+// invitationResponseFrom arma el DTO con los nombres/team ya resueltos (listado
+// batch o detalle) y el flag can_receive_payments ya resuelto por el caller
+// (batch de connections en listados, lookup puntual en el detalle). Missings
+// degradan igual que el FindByID original: campos vacíos, fee 0, can_receive false.
+func (s *invitationService) invitationResponseFrom(ctx *gin.Context, inv dbs.Invitation, teamDB *dbs.Team, inviteeName, inviteeEmail, inviterName, method string, canReceivePayments bool) invitation.InvitationResponse {
 	teamName := ""
 	if teamDB != nil {
 		teamName = teamDB.Name

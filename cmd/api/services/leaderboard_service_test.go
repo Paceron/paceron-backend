@@ -32,6 +32,7 @@ type mockLeaderboardDAO struct {
 	sessionsCalls    int
 	attendCalls      int
 	usersCalls       int
+	requestedUserIDs []int64
 }
 
 func (m *mockLeaderboardDAO) IsTeamGroupMember(ctx *gin.Context, teamID, userID int64) (bool, error) {
@@ -74,12 +75,13 @@ func (m *mockLeaderboardDAO) AggregateAttendances(ctx *gin.Context, teamID int64
 	return nil, nil
 }
 
-func (m *mockLeaderboardDAO) UsersByIDs(ctx *gin.Context, userIDs []int64) ([]*dbs.User, error) {
+func (m *mockLeaderboardDAO) CardsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserCard, error) {
 	m.usersCalls++
-	out := make([]*dbs.User, 0, len(userIDs))
+	m.requestedUserIDs = append([]int64(nil), userIDs...)
+	out := make([]dbs.UserCard, 0, len(userIDs))
 	for _, id := range userIDs {
 		if id <= 9 {
-			out = append(out, &dbs.User{ID: id, Name: fmt.Sprintf("user-%d", id)})
+			out = append(out, dbs.UserCard{ID: id, Name: fmt.Sprintf("user-%d", id)})
 		}
 	}
 	return out, nil
@@ -364,6 +366,67 @@ func TestLeaderboardService_Top5YViewerFueraDelPodio(t *testing.T) {
 	require.NotNil(t, resp.ViewerRank)
 	assert.Equal(t, 8, resp.ViewerRank.Rank)
 	assert.InDelta(t, 2000.0, resp.ViewerRank.Value, 0.0001)
+}
+
+func TestLeaderboardService_SoloResuelveTopViewerYRecord(t *testing.T) {
+	dao := newLeaderboardDAOStub()
+	dao.aggregateFeedbackFn = func(teamID int64, from, to *string) ([]dbs.LeaderboardFeedbackAgg, error) {
+		rows := make([]dbs.LeaderboardFeedbackAgg, 0, 9)
+		for i := 1; i <= 9; i++ {
+			rows = append(rows, feedbackAggRow(int64(i), float64(1000*i), 1, "2026-10-05"))
+		}
+		return rows, nil
+	}
+	svc := NewLeaderboardService(dao)
+	resp, err := svc.GetLeaderboard(nil, 4, 2, "distance", "all", nil, nil)
+	require.NoError(t, err)
+
+	assert.Equal(t, []int64{9, 8, 7, 6, 5, 4}, dao.requestedUserIDs,
+		"top 5 + viewer + récord, sin el resto del roster")
+	assert.Equal(t, "user-9", resp.Rows[0].Name)
+	assert.Equal(t, "user-9", resp.Record.Name)
+
+	// Viewer dentro del top: no se duplica en el batch.
+	dao = newLeaderboardDAOStub()
+	dao.aggregateFeedbackFn = func(teamID int64, from, to *string) ([]dbs.LeaderboardFeedbackAgg, error) {
+		rows := make([]dbs.LeaderboardFeedbackAgg, 0, 9)
+		for i := 1; i <= 9; i++ {
+			rows = append(rows, feedbackAggRow(int64(i), float64(1000*i), 1, "2026-10-05"))
+		}
+		return rows, nil
+	}
+	svc = NewLeaderboardService(dao)
+	_, err = svc.GetLeaderboard(nil, 9, 2, "distance", "all", nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, []int64{9, 8, 7, 6, 5}, dao.requestedUserIDs)
+}
+
+// El récord puede quedar fuera del top 5 cuando el empate se define por
+// achieved_at y no por la cantidad de actividades: su nombre igual se resuelve.
+func TestLeaderboardService_RecordFueraDelTop5SeResuelve(t *testing.T) {
+	dao := newLeaderboardDAOStub()
+	dao.aggregateFeedbackFn = func(teamID int64, from, to *string) ([]dbs.LeaderboardFeedbackAgg, error) {
+		rows := make([]dbs.LeaderboardFeedbackAgg, 0, 6)
+		for i := 1; i <= 5; i++ {
+			rows = append(rows, feedbackAggRow(int64(i), 10000, int64(i), fmt.Sprintf("2026-10-0%d", i)))
+		}
+		// Mismo valor máximo con peor desempate (6 actividades), pero fecha más
+		// reciente: gana el récord sin entrar al top 5.
+		rows = append(rows, feedbackAggRow(6, 10000, 6, "2026-10-09"))
+		return rows, nil
+	}
+	svc := NewLeaderboardService(dao)
+	resp, err := svc.GetLeaderboard(nil, 1, 2, "distance", "all", nil, nil)
+	require.NoError(t, err)
+
+	require.Len(t, resp.Rows, 5)
+	for _, row := range resp.Rows {
+		assert.NotEqual(t, int64(6), row.UserID, "el récord no está en el podio")
+	}
+	require.NotNil(t, resp.Record)
+	assert.Equal(t, int64(6), resp.Record.UserID)
+	assert.Equal(t, "user-6", resp.Record.Name, "el récord fuera del top también resuelve nombre")
+	assert.Equal(t, []int64{1, 2, 3, 4, 5, 6}, dao.requestedUserIDs)
 }
 
 func TestLeaderboardService_Record_AllConEmpateMasReciente(t *testing.T) {

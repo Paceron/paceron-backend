@@ -146,8 +146,10 @@ func (m *mockDashboardScopeService) FindGroup(ctx *gin.Context, id int64) (*dbs.
 }
 
 type mockDashboardUserDao struct {
-	users []*dbs.User
-	err   error
+	users               []*dbs.User
+	err                 error
+	findNamesByIDsCalls int
+	lastNameIDs         []int64
 }
 
 func (m *mockDashboardUserDao) Create(ctx *gin.Context, user *dbs.User) error { return nil }
@@ -195,6 +197,8 @@ func (m *mockDashboardUserDao) FindByIDs(ctx *gin.Context, userIDs []int64) ([]*
 }
 
 func (m *mockDashboardUserDao) FindNamesByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserName, error) {
+	m.findNamesByIDsCalls++
+	m.lastNameIDs = append([]int64(nil), userIDs...)
 	users, err := m.FindByIDs(ctx, userIDs)
 	if err != nil {
 		return nil, err
@@ -202,6 +206,33 @@ func (m *mockDashboardUserDao) FindNamesByIDs(ctx *gin.Context, userIDs []int64)
 	out := make([]dbs.UserName, 0, len(users))
 	for _, u := range users {
 		out = append(out, dbs.UserName{ID: u.ID, Name: u.Name, Surname: u.Surname, Email: u.Email})
+	}
+	return out, nil
+}
+
+func (m *mockDashboardUserDao) FindCardsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserCard, error) {
+	users, err := m.FindByIDs(ctx, userIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dbs.UserCard, 0, len(users))
+	for _, u := range users {
+		out = append(out, dbs.UserCard{ID: u.ID, Name: u.Name, Surname: u.Surname, PhotoKey: u.PhotoKey, PhotoUpdatedAt: u.PhotoUpdatedAt})
+	}
+	return out, nil
+}
+
+func (m *mockDashboardUserDao) FindContactsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserContact, error) {
+	users, err := m.FindByIDs(ctx, userIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dbs.UserContact, 0, len(users))
+	for _, u := range users {
+		out = append(out, dbs.UserContact{
+			ID: u.ID, Name: u.Name, Surname: u.Surname, Email: u.Email,
+			PhotoKey: u.PhotoKey, PhotoUpdatedAt: u.PhotoUpdatedAt,
+		})
 	}
 	return out, nil
 }

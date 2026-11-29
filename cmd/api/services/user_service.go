@@ -192,7 +192,7 @@ func (s *userService) BatchLookup(ctx *gin.Context, userIDs []int64) (*user.Batc
 		return nil, fmt.Errorf("no se pueden consultar más de %d usuarios a la vez", batchLookupMaxIDs)
 	}
 
-	usersDB, err := s.userDao.FindByIDs(ctx, userIDs)
+	usersDB, err := s.userDao.FindContactsByIDs(ctx, userIDs)
 	if err != nil {
 		customlogger.Error(ctx, "error looking up users in batch", err)
 		return nil, fmt.Errorf("error al consultar usuarios")

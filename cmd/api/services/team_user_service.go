@@ -515,9 +515,9 @@ func (s *teamUserService) GetPublicRoster(ctx *gin.Context, teamID int64, groupI
 		userIDs = append(userIDs, tu.UserID)
 	}
 
-	usersByID := make(map[int64]*dbs.User, len(userIDs))
+	usersByID := make(map[int64]dbs.UserCard, len(userIDs))
 	if len(userIDs) > 0 {
-		users, err := s.userDao.FindByIDs(ctx, userIDs)
+		users, err := s.userDao.FindCardsByIDs(ctx, userIDs)
 		if err != nil {
 			customlogger.Error(ctx, "error resolving user profiles for public preview", err,
 				customlogger.Tag("team_id", fmt.Sprintf("%d", teamID)),
@@ -536,7 +536,7 @@ func (s *teamUserService) GetPublicRoster(ctx *gin.Context, teamID int64, groupI
 			GroupIDs: sortedGroupIDs(groupIDsByUser[tu.UserID]),
 			JoinedAt: tu.AssignmentDate,
 		}
-		if u := usersByID[tu.UserID]; u != nil {
+		if u, ok := usersByID[tu.UserID]; ok {
 			member.Name = u.Name
 			member.Surname = u.Surname
 			member.PhotoURL = buildMediaURL(u.PhotoKey, u.PhotoUpdatedAt)

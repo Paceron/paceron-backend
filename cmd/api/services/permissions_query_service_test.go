@@ -53,6 +53,14 @@ func (m *mockUserDaoForQuery) FindNamesByIDs(ctx *gin.Context, userIDs []int64) 
 	return nil, nil
 }
 
+func (m *mockUserDaoForQuery) FindCardsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserCard, error) {
+	return nil, nil
+}
+
+func (m *mockUserDaoForQuery) FindContactsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserContact, error) {
+	return nil, nil
+}
+
 func (m *mockUserDaoForQuery) UpdatePhoto(ctx *gin.Context, userID int64, key string, updatedAt time.Time) error {
 	return nil
 }

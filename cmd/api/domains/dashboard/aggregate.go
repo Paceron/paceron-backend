@@ -576,6 +576,15 @@ func NewLeaderboardEntry(athleteUserID int64, name, surname string, rows []Scope
 // dentro de una consulta, que es justo lo que no se puede hacer con una fórmula
 // que ya tiene su suite de tests.
 func BuildLeaderboard(entries []LeaderboardEntry, sortColumn, order string, page, pageSize int, callerID int64, quality DataQuality) LeaderboardResponse {
+	response, _ := BuildLeaderboardLazy(entries, sortColumn, order, page, pageSize, callerID, quality, nil)
+	return response
+}
+
+// BuildLeaderboardLazy es BuildLeaderboard para entradas SIN nombres: ordena y
+// posiciona primero, y llama a resolveNames solo con los IDs cuyos nombres pueden
+// afectar la página visible (la ventana pedida y los empates que la cruzan). Un
+// resolver nil equivale a "los nombres ya vienen en las entradas".
+func BuildLeaderboardLazy(entries []LeaderboardEntry, sortColumn, order string, page, pageSize int, callerID int64, quality DataQuality, resolveNames func([]int64) (map[int64]AthleteName, error)) (LeaderboardResponse, error) {
 	sorted := append([]LeaderboardEntry(nil), entries...)
 	sort.SliceStable(sorted, func(i, j int) bool {
 		return lessLeaderboardEntry(sorted[i], sorted[j], sortColumn, order)
@@ -596,9 +605,42 @@ func BuildLeaderboard(entries []LeaderboardEntry, sortColumn, order string, page
 	}
 
 	total := len(sorted)
-	items := make([]LeaderboardItem, 0, pageSize)
 	start := (page - 1) * pageSize
-	for i := start; i < total && i < start+pageSize; i++ {
+	end := start + pageSize
+	if end > total {
+		end = total
+	}
+
+	if resolveNames != nil && start < end {
+		nameStart, nameEnd := leaderboardNameWindow(sorted, sortColumn, start, end)
+		ids := make([]int64, 0, nameEnd-nameStart)
+		for i := nameStart; i < nameEnd; i++ {
+			ids = append(ids, sorted[i].AthleteUserID)
+		}
+		names, err := resolveNames(ids)
+		if err != nil {
+			return LeaderboardResponse{}, err
+		}
+		resolved := false
+		for i := nameStart; i < nameEnd; i++ {
+			if name, ok := names[sorted[i].AthleteUserID]; ok {
+				sorted[i].Name = name.Name
+				sorted[i].Surname = name.Surname
+				resolved = true
+			}
+		}
+		// El orden final desempata por nombre: solo la ventana resuelta puede
+		// reordenarse, y reordenarla reproduce el orden del comparador completo.
+		if resolved {
+			window := sorted[nameStart:nameEnd]
+			sort.SliceStable(window, func(i, j int) bool {
+				return lessLeaderboardEntry(window[i], window[j], sortColumn, order)
+			})
+		}
+	}
+
+	items := make([]LeaderboardItem, 0, pageSize)
+	for i := start; i < end; i++ {
 		entry := sorted[i]
 		items = append(items, LeaderboardItem{
 			Rank:           i - start + 1,
@@ -624,7 +666,79 @@ func BuildLeaderboard(entries []LeaderboardEntry, sortColumn, order string, page
 		Order:       order,
 		Units:       UnitsBlock,
 		DataQuality: quality,
+	}, nil
+}
+
+// leaderboardNameWindow amplía [start,end) hasta que ningún nombre de afuera
+// pueda entrar a la página. Un valor de sort distinto ya ordena sin nombres; el
+// único riesgo está dentro del grupo con el mismo valor de sort.
+func leaderboardNameWindow(sorted []LeaderboardEntry, sortColumn string, start, end int) (int, int) {
+	if start >= end {
+		return start, end
 	}
+
+	nameStart, nameEnd := start, end
+	firstStart, firstEnd := leaderboardComparableGroup(sorted, sortColumn, start)
+	if lo, _ := leaderboardNameSegment(sorted, firstStart, firstEnd, start); lo < nameStart {
+		nameStart = lo
+	}
+	lastStart, lastEnd := leaderboardComparableGroup(sorted, sortColumn, end-1)
+	if _, hi := leaderboardNameSegment(sorted, lastStart, lastEnd, end-1); hi > nameEnd {
+		nameEnd = hi
+	}
+	return nameStart, nameEnd
+}
+
+// leaderboardComparableGroup devuelve los límites del run contiguo que comparte
+// el valor de sort (y su "sin dato") con idx.
+func leaderboardComparableGroup(sorted []LeaderboardEntry, sortColumn string, idx int) (int, int) {
+	value, ok := leaderboardComparableValue(sorted[idx], sortColumn)
+	start := idx
+	for start > 0 {
+		v, o := leaderboardComparableValue(sorted[start-1], sortColumn)
+		if o != ok || v != value {
+			break
+		}
+		start--
+	}
+	end := idx + 1
+	for end < len(sorted) {
+		v, o := leaderboardComparableValue(sorted[end], sortColumn)
+		if o != ok || v != value {
+			break
+		}
+		end++
+	}
+	return start, end
+}
+
+// leaderboardNameSegment devuelve el tramo del grupo que puede reordenarse por
+// nombre alrededor de idx. Si alguna fila carece de tiempo o distancia, el
+// comparador no puede ordenarla contra las demás sin mirar el nombre (una fila
+// sin tiempo puede quedar antes o después de cualquier otra), así que se incluye
+// el grupo entero.
+func leaderboardNameSegment(sorted []LeaderboardEntry, groupStart, groupEnd, idx int) (int, int) {
+	for i := groupStart; i < groupEnd; i++ {
+		if sorted[i].BestTimeMs == nil || sorted[i].TotalDistanceM == nil {
+			return groupStart, groupEnd
+		}
+	}
+	lo := idx
+	for lo > groupStart && leaderboardSameTieBreak(sorted[lo-1], sorted[lo]) {
+		lo--
+	}
+	hi := idx + 1
+	for hi < groupEnd && leaderboardSameTieBreak(sorted[hi-1], sorted[hi]) {
+		hi++
+	}
+	return lo, hi
+}
+
+// leaderboardSameTieBreak indica que dos filas solo pueden ordenarse por nombre
+// (tiempo y distancia iguales, ambos presentes).
+func leaderboardSameTieBreak(a, b LeaderboardEntry) bool {
+	return a.BestTimeMs != nil && b.BestTimeMs != nil && *a.BestTimeMs == *b.BestTimeMs &&
+		a.TotalDistanceM != nil && b.TotalDistanceM != nil && *a.TotalDistanceM == *b.TotalDistanceM
 }
 
 // lessLeaderboardEntry es el comparador único del leaderboard: lo usan el ORDER BY
