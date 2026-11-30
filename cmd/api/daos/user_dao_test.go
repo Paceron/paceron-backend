@@ -1,17 +1,37 @@
 package daos
 
 import (
+	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
+	gl "gorm.io/gorm/logger"
 
 	"simple-arq-golang/cmd/api/domains/dbs"
 	"simple-arq-golang/cmd/api/testutils"
 )
+
+// userSQLCaptureLogger recolecta el SQL explicado de una sesión DryRun.
+type userSQLCaptureLogger struct {
+	sql []string
+}
+
+func (l *userSQLCaptureLogger) LogMode(gl.LogLevel) gl.Interface { return l }
+func (l *userSQLCaptureLogger) Info(context.Context, string, ...interface{}) {
+}
+func (l *userSQLCaptureLogger) Warn(context.Context, string, ...interface{}) {
+}
+func (l *userSQLCaptureLogger) Error(context.Context, string, ...interface{}) {
+}
+func (l *userSQLCaptureLogger) Trace(_ context.Context, _ time.Time, fc func() (string, int64), _ error) {
+	sql, _ := fc()
+	l.sql = append(l.sql, sql)
+}
 
 func TestNewUserDao(t *testing.T) {
 	dao := NewUserDao(&gorm.DB{})
@@ -155,6 +175,27 @@ func TestUserDao_SearchActive_RespectsLimit(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Len(t, results, 2)
+}
+
+func TestUserDao_SearchActive_ProjectionSinPassword(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	capture := &userSQLCaptureLogger{}
+	dry := db.Session(&gorm.Session{DryRun: true, Logger: capture})
+
+	results, err := NewUserDao(dry).SearchActive(nil, "buscable", 5)
+
+	require.NoError(t, err)
+	assert.Empty(t, results)
+	require.NotEmpty(t, capture.sql)
+	sql := strings.Join(capture.sql, "\n")
+	assert.NotContains(t, strings.ToLower(sql), "password")
+	for _, column := range []string{"id", "name", "surname", "email", "photo_key", "photo_updated_at"} {
+		assert.Contains(t, sql, column, "la proyección debe incluir %s", column)
+	}
+	assert.Contains(t, sql, "status")
+	assert.Contains(t, sql, "ILIKE")
+	assert.Contains(t, sql, "ORDER BY name ASC")
+	assert.Contains(t, sql, "LIMIT")
 }
 
 func TestUserDao_FindByIDs_ReturnsMatchingOnly(t *testing.T) {

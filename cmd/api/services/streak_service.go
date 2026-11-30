@@ -8,6 +8,7 @@ import (
 
 	"simple-arq-golang/cmd/api/daos"
 	"simple-arq-golang/cmd/api/domains/constants"
+	"simple-arq-golang/cmd/api/domains/dbs"
 	"simple-arq-golang/cmd/api/domains/gamification"
 	"simple-arq-golang/cmd/api/infrastructure/customlogger"
 	"simple-arq-golang/cmd/api/utils/gametime"
@@ -184,11 +185,32 @@ func (s *streakService) loadStreakHistory(ctx *gin.Context, targetUserID int64) 
 
 	history := &streakHistory{data: &streakData{assigned: map[string][]*int64{}, finished: map[int64]struct{}{}}, earliest: time.Time{}}
 	if len(groupIDs) > 0 {
-		if err := s.loadHistory(ctx, targetUserID, groupIDs, joinByGroup, yesterday, history.data, &history.earliest); err != nil {
+		if err := s.loadHistory(ctx, targetUserID, groupIDs, joinByGroup, joinQueryLowerBound(memberships), yesterday, history.data, &history.earliest); err != nil {
 			return nil, err
 		}
 	}
 	return history, nil
+}
+
+// joinQueryLowerBound es el piso `date >=` de la query de días: la fecha de
+// alta más temprana entre las membresías, en el mismo calendario UTC que la
+// columna date. Todo día anterior a su alta lo descarta daysBeforeMembership y
+// no afecta current/best/earliest, así que recortarlo no cambia el resultado.
+// Zero = sin cota: alguna membresía sin alta cargada puede tener histórico
+// completo, y recortar por el alta de otro grupo lo perdería.
+func joinQueryLowerBound(memberships []dbs.GroupUser) time.Time {
+	var min time.Time
+	for _, m := range memberships {
+		if m.DateStart.IsZero() {
+			return time.Time{}
+		}
+		y, mo, d := m.DateStart.UTC().Date()
+		day := time.Date(y, mo, d, 0, 0, 0, 0, time.UTC)
+		if min.IsZero() || day.Before(min) {
+			min = day
+		}
+	}
+	return min
 }
 
 // utcDateToDay lleva un instante escaneado de una columna date (medianoche
@@ -212,12 +234,12 @@ func daysBeforeMembership(joinByGroup map[int64]time.Time, groupID int64, day ti
 }
 
 // loadHistory corre las queries (b) y (c): días kind='training' de los
-// grupos del usuario hasta ayer (rango abierto al pasado a propósito: best
-// cubre TODO el histórico) y las runner sessions finished (batch por IN).
-// Días previos a la membresía del corredor en su grupo no cargan: quedan
-// skipped (sin failed) y no estiran earliest.
-func (s *streakService) loadHistory(ctx *gin.Context, targetUserID int64, groupIDs []int64, joinByGroup map[int64]time.Time, yesterday time.Time, data *streakData, earliest *time.Time) error {
-	trainingDays, err := s.dao.FindTrainingDaysUntil(ctx, groupIDs, yesterday)
+// grupos del usuario en [from, ayer] (from = alta mínima; zero deja el rango
+// abierto al pasado porque best cubre TODO el histórico) y las runner sessions
+// finished (batch por IN). Días previos a la membresía del corredor en su
+// grupo no cargan: quedan skipped (sin failed) y no estiran earliest.
+func (s *streakService) loadHistory(ctx *gin.Context, targetUserID int64, groupIDs []int64, joinByGroup map[int64]time.Time, from, yesterday time.Time, data *streakData, earliest *time.Time) error {
+	trainingDays, err := s.dao.FindTrainingDaysUntil(ctx, groupIDs, from, yesterday)
 	if err != nil {
 		customlogger.Error(ctx, "error finding training days for streaks", err, customlogger.TagMethod("GetStreaks"))
 		return fmt.Errorf("error al calcular rachas")

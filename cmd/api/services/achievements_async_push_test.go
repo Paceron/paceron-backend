@@ -62,10 +62,10 @@ func (c *contextCapturingPushClient) SendBatch(ctx context.Context, _ []string, 
 }
 
 // TestAchievementsService_AsyncPushContextSurvivesRequestCancel es la
-// regresión del review final: los hooks async usan un *gin.Context copiado,
-// cuyo Request.Context se cancela al responder. El push debe salir con un
-// contexto independiente con timeout, no con el del request. OnEventBatch y
-// OnEvent comparten evaluateValues, el punto donde vive el envío.
+// regresión del review final: los hooks async usan un *gin.Context con el
+// Request desacoplado, y el push sale con un contexto independiente con
+// timeout. Ni la persistencia ni el envío deben morir con la request.
+// OnEventBatch y OnEvent comparten evaluateValues, el punto del envío.
 func TestAchievementsService_AsyncPushContextSurvivesRequestCancel(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -135,9 +135,10 @@ func assertAsyncPushContextSurvivesRequestCancel(t *testing.T, dispatch func(*ac
 	assert.Greater(t, time.Until(send.deadline), time.Duration(0))
 	assert.LessOrEqual(t, time.Until(send.deadline), pushSendTimeout)
 
+	require.ErrorIs(t, reqCtx.Err(), context.Canceled, "el request original debe estar cancelado")
 	logCtx := <-tokens.logCtx
-	require.ErrorIs(t, logCtx.Request.Context().Err(), context.Canceled,
-		"el request ya estaba cancelado cuando salió el push (repro del bug)")
+	require.NoError(t, logCtx.Request.Context().Err(),
+		"el contexto async no debe heredar la cancelación del request")
 	requestID, ok := logCtx.Get("x-request-id")
 	require.True(t, ok, "el contexto de logging debe conservar la key del request")
 	assert.Equal(t, "rid-async-push", requestID)

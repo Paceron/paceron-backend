@@ -148,7 +148,7 @@ func NewCompetitionDao(database *gorm.DB) CompetitionDAOInterface {
 
 func (d *competitionDao) IsTeamOwner(ctx *gin.Context, teamID, userID int64) (bool, error) {
 	var count int64
-	err := d.DB.Model(&dbs.Team{}).
+	err := contextDB(ctx, d.DB).Model(&dbs.Team{}).
 		Where("id = ? AND owner_id = ? AND deleted_at IS NULL", teamID, userID).
 		Count(&count).Error
 	if err != nil {
@@ -159,7 +159,7 @@ func (d *competitionDao) IsTeamOwner(ctx *gin.Context, teamID, userID int64) (bo
 
 func (d *competitionDao) TeamOwnerID(ctx *gin.Context, teamID int64) (int64, error) {
 	var team dbs.Team
-	err := d.DB.Select("owner_id").Where("id = ? AND deleted_at IS NULL", teamID).First(&team).Error
+	err := contextDB(ctx, d.DB).Select("owner_id").Where("id = ? AND deleted_at IS NULL", teamID).First(&team).Error
 	if err != nil {
 		if isGormNotFound(err) {
 			return 0, nil
@@ -171,7 +171,7 @@ func (d *competitionDao) TeamOwnerID(ctx *gin.Context, teamID int64) (int64, err
 
 func (d *competitionDao) IsTeamGroupMember(ctx *gin.Context, teamID, userID int64) (bool, error) {
 	var count int64
-	err := d.DB.Model(&dbs.GroupUser{}).
+	err := contextDB(ctx, d.DB).Model(&dbs.GroupUser{}).
 		Joins("JOIN groups ON groups.id = group_users.group_id AND groups.deleted_at IS NULL").
 		Where("groups.team_id = ? AND group_users.user_id = ? AND group_users.deleted_at IS NULL AND (group_users.date_end IS NULL OR group_users.date_end > NOW())", teamID, userID).
 		Count(&count).Error
@@ -186,7 +186,7 @@ func (d *competitionDao) CountTeamGroupMembers(ctx *gin.Context, teamID int64, u
 		return 0, nil
 	}
 	var count int64
-	err := d.DB.Model(&dbs.GroupUser{}).
+	err := contextDB(ctx, d.DB).Model(&dbs.GroupUser{}).
 		Joins("JOIN groups ON groups.id = group_users.group_id AND groups.deleted_at IS NULL").
 		Where("groups.team_id = ? AND group_users.user_id IN ? AND group_users.deleted_at IS NULL AND (group_users.date_end IS NULL OR group_users.date_end > NOW())", teamID, userIDs).
 		Distinct("group_users.user_id").
@@ -199,7 +199,7 @@ func (d *competitionDao) CountTeamGroupMembers(ctx *gin.Context, teamID int64, u
 
 func (d *competitionDao) GroupBelongsToTeam(ctx *gin.Context, groupID, teamID int64) (bool, error) {
 	var count int64
-	err := d.DB.Model(&dbs.Group{}).
+	err := contextDB(ctx, d.DB).Model(&dbs.Group{}).
 		Where("id = ? AND team_id = ? AND deleted_at IS NULL", groupID, teamID).
 		Count(&count).Error
 	if err != nil {
@@ -211,7 +211,7 @@ func (d *competitionDao) GroupBelongsToTeam(ctx *gin.Context, groupID, teamID in
 // Create inserta la competencia y sus participantes en una transacción. El
 // fallo de cualquiera de las dos escrituras revierte ambas.
 func (d *competitionDao) Create(ctx *gin.Context, comp *dbs.Competition, participantIDs []int64) error {
-	err := d.DB.Transaction(func(tx *gorm.DB) error {
+	err := contextDB(ctx, d.DB).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(comp).Error; err != nil {
 			return fmt.Errorf("error creating competition: %w", err)
 		}
@@ -235,7 +235,7 @@ func (d *competitionDao) Create(ctx *gin.Context, comp *dbs.Competition, partici
 // competencia se inserta primero para obtener el PK que nombra la instancia).
 func (d *competitionDao) CreateWithInstance(ctx *gin.Context, comp *dbs.Competition, participantIDs []int64) error {
 	isRoute := comp.Type == competition.TypeRoute
-	err := d.DB.Transaction(func(tx *gorm.DB) error {
+	err := contextDB(ctx, d.DB).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(comp).Error; err != nil {
 			return fmt.Errorf("error creating competition: %w", err)
 		}
@@ -303,7 +303,7 @@ func strPtrDaos(s string) *string { return &s }
 
 func (d *competitionDao) FindByID(ctx *gin.Context, id int64) (*dbs.Competition, error) {
 	var comp dbs.Competition
-	err := d.DB.Where("id = ?", id).First(&comp).Error
+	err := contextDB(ctx, d.DB).Where("id = ?", id).First(&comp).Error
 	if err != nil {
 		if isGormNotFound(err) {
 			return nil, ErrCompetitionNotFound
@@ -315,7 +315,7 @@ func (d *competitionDao) FindByID(ctx *gin.Context, id int64) (*dbs.Competition,
 
 func (d *competitionDao) FindByRouteSessionInstance(ctx *gin.Context, sessionInstanceID int64) (*dbs.Competition, error) {
 	var comp dbs.Competition
-	err := d.DB.Where("route_session_instance_id = ? AND type = ?", sessionInstanceID, competition.TypeRoute).First(&comp).Error
+	err := contextDB(ctx, d.DB).Where("route_session_instance_id = ? AND type = ?", sessionInstanceID, competition.TypeRoute).First(&comp).Error
 	if err != nil {
 		if isGormNotFound(err) {
 			return nil, ErrCompetitionNotFound
@@ -330,7 +330,7 @@ func (d *competitionDao) ListParticipantsByCompetitionIDs(ctx *gin.Context, comp
 		return nil, nil
 	}
 	var rows []dbs.CompetitionParticipant
-	err := d.DB.Where("competition_id IN ?", competitionIDs).Find(&rows).Error
+	err := contextDB(ctx, d.DB).Where("competition_id IN ?", competitionIDs).Find(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("error listing competition participants: %w", err)
 	}
@@ -342,7 +342,7 @@ func (d *competitionDao) ListWinnersByCompetitionIDs(ctx *gin.Context, competiti
 		return nil, nil
 	}
 	var rows []dbs.CompetitionWinner
-	err := d.DB.Where("competition_id IN ?", competitionIDs).Find(&rows).Error
+	err := contextDB(ctx, d.DB).Where("competition_id IN ?", competitionIDs).Find(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("error listing competition winners: %w", err)
 	}
@@ -350,7 +350,7 @@ func (d *competitionDao) ListWinnersByCompetitionIDs(ctx *gin.Context, competiti
 }
 
 func (d *competitionDao) ListByTeam(ctx *gin.Context, teamID int64, status *string, groupID *int64) ([]dbs.Competition, error) {
-	q := d.DB.Where("team_id = ?", teamID)
+	q := contextDB(ctx, d.DB).Where("team_id = ?", teamID)
 	if status != nil {
 		q = q.Where("status = ?", *status)
 	}
@@ -367,7 +367,7 @@ func (d *competitionDao) ListByTeam(ctx *gin.Context, teamID int64, status *stri
 
 func (d *competitionDao) IsParticipant(ctx *gin.Context, competitionID, userID int64) (bool, error) {
 	var count int64
-	err := d.DB.Model(&dbs.CompetitionParticipant{}).
+	err := contextDB(ctx, d.DB).Model(&dbs.CompetitionParticipant{}).
 		Where("competition_id = ? AND user_id = ?", competitionID, userID).
 		Count(&count).Error
 	if err != nil {
@@ -381,7 +381,7 @@ func (d *competitionDao) IsParticipant(ctx *gin.Context, competitionID, userID i
 // pero la regla del intento es de la competencia (D2).
 func (d *competitionDao) ExistsAttemptByCompetitionAndAthlete(ctx *gin.Context, competitionID, athleteUserID int64) (bool, error) {
 	var count int64
-	err := d.DB.Model(&dbs.RunnerSession{}).
+	err := contextDB(ctx, d.DB).Model(&dbs.RunnerSession{}).
 		Where("competition_id = ? AND athlete_user_id = ?", competitionID, athleteUserID).
 		Count(&count).Error
 	if err != nil {
@@ -398,7 +398,7 @@ func (d *competitionDao) ExistsAttemptByCompetitionAndAthlete(ctx *gin.Context, 
 // feedback, misma convención del intake).
 func (d *competitionDao) CreateAttemptSession(ctx *gin.Context, comp *dbs.Competition, athleteUserID int64) (*dbs.RunnerSession, error) {
 	var created *dbs.RunnerSession
-	err := d.DB.Transaction(func(tx *gorm.DB) error {
+	err := contextDB(ctx, d.DB).Transaction(func(tx *gorm.DB) error {
 		var locked dbs.Competition
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			Where("id = ?", comp.ID).
@@ -459,7 +459,7 @@ func (d *competitionDao) CreateAttemptSession(ctx *gin.Context, comp *dbs.Compet
 }
 
 func (d *competitionDao) Approve(ctx *gin.Context, competitionID, approvedByUserID int64) (bool, error) {
-	res := d.DB.Model(&dbs.Competition{}).
+	res := contextDB(ctx, d.DB).Model(&dbs.Competition{}).
 		Where("id = ? AND status = ?", competitionID, competition.StatusPendingApproval).
 		Updates(map[string]interface{}{
 			"status":              competition.StatusActive,
@@ -472,7 +472,7 @@ func (d *competitionDao) Approve(ctx *gin.Context, competitionID, approvedByUser
 }
 
 func (d *competitionDao) Reject(ctx *gin.Context, competitionID int64, reason *string) (bool, error) {
-	res := d.DB.Model(&dbs.Competition{}).
+	res := contextDB(ctx, d.DB).Model(&dbs.Competition{}).
 		Where("id = ? AND status = ?", competitionID, competition.StatusPendingApproval).
 		Updates(map[string]interface{}{
 			"status":           competition.StatusRejected,
@@ -491,7 +491,7 @@ func (d *competitionDao) Reject(ctx *gin.Context, competitionID int64, reason *s
 // stamps por doble close.
 func (d *competitionDao) Finish(ctx *gin.Context, competitionID int64, finishedAt time.Time, winners []int64, stamps []dbs.GamificationStamp, unseen []dbs.GamificationUnseen) (bool, error) {
 	var updated bool
-	err := d.DB.Transaction(func(tx *gorm.DB) error {
+	err := contextDB(ctx, d.DB).Transaction(func(tx *gorm.DB) error {
 		res := tx.Model(&dbs.Competition{}).
 			Where("id = ? AND status = ?", competitionID, competition.StatusActive).
 			Updates(map[string]interface{}{
@@ -541,7 +541,7 @@ func (d *competitionDao) Finish(ctx *gin.Context, competitionID int64, finishedA
 // tuvo intentos, la limpieza no deja ni deja de borrar nada ajeno.
 func (d *competitionDao) Delete(ctx *gin.Context, competitionID int64) (bool, error) {
 	var deleted bool
-	err := d.DB.Transaction(func(tx *gorm.DB) error {
+	err := contextDB(ctx, d.DB).Transaction(func(tx *gorm.DB) error {
 		var comp dbs.Competition
 		// El route_session_instance_id se lee antes del delete para saber
 		// qué instancias limpiar (después ya no existe la fila).
@@ -607,7 +607,7 @@ func deleteSyntheticRouteInstance(tx *gorm.DB, instanceID int64) error {
 
 func (d *competitionDao) HasUnseenTeam(ctx *gin.Context, userID, teamID int64) (bool, error) {
 	var count int64
-	err := d.DB.Model(&dbs.GamificationUnseen{}).
+	err := contextDB(ctx, d.DB).Model(&dbs.GamificationUnseen{}).
 		Where("user_id = ? AND section = ? AND team_id = ?", userID, constants.GamificationSectionCompetitions, teamID).
 		Count(&count).Error
 	if err != nil {
@@ -624,7 +624,7 @@ func (d *competitionDao) AggregateFeedbackWindow(ctx *gin.Context, teamID int64,
 		return nil, nil
 	}
 	var rows []dbs.CompetitionMetricAgg
-	err := d.DB.Table("workout_feedback AS wf").
+	err := contextDB(ctx, d.DB).Table("workout_feedback AS wf").
 		Select(`wf.athlete_user_id AS user_id,
 			SUM(wf.distance_meters) AS sum_distance,
 			SUM(wf.duration_ms) AS sum_duration_ms,
@@ -644,7 +644,7 @@ func (d *competitionDao) AggregateFeedbackWindow(ctx *gin.Context, teamID int64,
 // finished para el matching y usa todos para los canales WS del cierre.
 func (d *competitionDao) ListAttemptSessions(ctx *gin.Context, competitionID int64) ([]dbs.RunnerSession, error) {
 	var sessions []dbs.RunnerSession
-	err := d.DB.Where("competition_id = ?", competitionID).Find(&sessions).Error
+	err := contextDB(ctx, d.DB).Where("competition_id = ?", competitionID).Find(&sessions).Error
 	if err != nil {
 		return nil, fmt.Errorf("error listing competition attempts: %w", err)
 	}
@@ -656,7 +656,7 @@ func (d *competitionDao) ListAttemptSessions(ctx *gin.Context, competitionID int
 // intento 1 queda primero.
 func (d *competitionDao) ListAttemptsByCompetitionAndAthlete(ctx *gin.Context, competitionID, athleteUserID int64) ([]dbs.RunnerSession, error) {
 	var sessions []dbs.RunnerSession
-	err := d.DB.Where("competition_id = ? AND athlete_user_id = ?", competitionID, athleteUserID).
+	err := contextDB(ctx, d.DB).Where("competition_id = ? AND athlete_user_id = ?", competitionID, athleteUserID).
 		Order("id ASC").Find(&sessions).Error
 	if err != nil {
 		return nil, fmt.Errorf("error listing competition attempts by athlete: %w", err)
@@ -672,7 +672,7 @@ func (d *competitionDao) SumFeedbackDistanceByInstances(ctx *gin.Context, sessio
 		return nil, nil
 	}
 	var rows []dbs.CompetitionInstanceDistanceAgg
-	err := d.DB.Model(&dbs.WorkoutFeedback{}).
+	err := contextDB(ctx, d.DB).Model(&dbs.WorkoutFeedback{}).
 		Select("assigned_session_id, SUM(distance_meters) AS sum_distance").
 		Where("assigned_session_id IN ? AND athlete_user_id = ? AND deleted_at IS NULL", sessionInstanceIDs, athleteUserID).
 		Group("assigned_session_id").
@@ -690,7 +690,7 @@ func (d *competitionDao) ListAttemptPoints(ctx *gin.Context, sessionInstanceIDs,
 		return nil, nil
 	}
 	var rows []dbs.CompetitionAttemptPoint
-	err := d.DB.Table("workout_feedback_points AS p").
+	err := contextDB(ctx, d.DB).Table("workout_feedback_points AS p").
 		Select("p.session_instance_id, wf.athlete_user_id AS athlete_user_id, p.latitude, p.longitude").
 		Joins("JOIN workout_feedback wf ON wf.id = p.feedback_id AND wf.deleted_at IS NULL").
 		Where("p.session_instance_id IN ? AND wf.athlete_user_id IN ?", sessionInstanceIDs, athleteUserIDs).
@@ -711,7 +711,7 @@ func (d *competitionDao) CountAttemptsByCompetitionAndAthlete(ctx *gin.Context, 
 		return map[int64]int64{}, nil
 	}
 	var rows []dbs.CompetitionAttemptCountAgg
-	err := d.DB.Table("competition_participant AS cp").
+	err := contextDB(ctx, d.DB).Table("competition_participant AS cp").
 		Select("cp.competition_id AS competition_id, COUNT(rs.id) AS attempt_count").
 		Joins("LEFT JOIN runner_session rs ON rs.competition_id = cp.competition_id AND rs.athlete_user_id = cp.user_id").
 		Where("cp.user_id = ? AND cp.competition_id IN ?", athleteUserID, competitionIDs).

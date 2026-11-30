@@ -3,7 +3,6 @@ package services
 import (
 	"encoding/json"
 	"errors"
-	"strconv"
 	"testing"
 	"time"
 
@@ -28,7 +27,6 @@ type historyDAOCalls struct {
 	countCalled   bool
 	teamExists    bool
 	isTeamOwner   bool
-	userIDs       []int64
 	teamIDs       []int64
 	groupIDs      []int64
 }
@@ -50,14 +48,6 @@ func newHistoryMock(calls *historyDAOCalls, rows []dbs.WorkoutFeedbackHistoryRow
 		},
 		historyPoolsFn: func(ctx *gin.Context, filters daos.WorkoutFeedbackHistoryFilters) ([]dbs.IDName, []dbs.IDName, error) {
 			return []dbs.IDName{{ID: 7, Name: "Juan"}}, []dbs.IDName{{ID: 3, Name: "Sentadilla"}}, nil
-		},
-		usersByIDsFn: func(ctx *gin.Context, userIDs []int64) ([]*dbs.User, error) {
-			calls.userIDs = userIDs
-			users := []*dbs.User{}
-			for _, id := range userIDs {
-				users = append(users, &dbs.User{ID: id, Name: "Atleta" + strconv.FormatInt(id, 10)})
-			}
-			return users, nil
 		},
 		teamsByIDsFn: func(ctx *gin.Context, teamIDs []int64) ([]dbs.Team, error) {
 			calls.teamIDs = teamIDs
@@ -261,7 +251,6 @@ func TestWorkoutFeedbackService_AthleteHistory_ResponseShapeNombresBatch(t *test
 	assert.Nil(t, resp.Items[3].TeamName)
 
 	// batches deduplicados (el atleta ya no se resuelve por batch: viene embebido)
-	assert.Nil(t, calls.userIDs, "historyItems no debe pedir UsersByIDs")
 	assert.Equal(t, []int64{4, 999}, calls.teamIDs)
 	assert.Equal(t, []int64{6}, calls.groupIDs)
 	assert.False(t, calls.countCalled, "con página no vacía el total sale de la fila")
@@ -294,7 +283,6 @@ func TestWorkoutFeedbackService_AthleteHistory_AtletaNoResuelto_NombreVacio(t *t
 	require.Len(t, resp.Items, 1)
 	assert.Equal(t, int64(8), resp.Items[0].AthleteUserID)
 	assert.Equal(t, "", resp.Items[0].AthleteName)
-	assert.Nil(t, calls.userIDs, "sin nombre embebido no se dispara un batch de users")
 }
 
 func TestWorkoutFeedbackService_AthleteHistory_Validaciones_400(t *testing.T) {
@@ -458,7 +446,7 @@ func histStrPtr(v string) *string {
 
 // Query-count del historial del atleta (D2): el total viaja en el COUNT(*) OVER()
 // de la primera fila, así que una lectura paginada no paga un HistoryCount extra
-// ni el batch de UsersByIDs. Página no vacía: search + pools + teams + groups =
+// ni batches de usuarios. Página no vacía: search + pools + teams + groups =
 // 4 (antes 5, con dos pools separados). Página vacía (offset fuera de rango):
 // search + HistoryCount + pools = 3 — historyItems corta antes de resolver
 // equipos/grupos porque no hay filas, así que el fallback suma una sola lectura.

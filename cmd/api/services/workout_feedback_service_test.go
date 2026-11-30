@@ -31,7 +31,6 @@ type mockWorkoutFeedbackDao struct {
 	historyAthletesFn     func(ctx *gin.Context, filters daos.WorkoutFeedbackHistoryFilters) ([]dbs.IDName, error)
 	historyExercisesFn    func(ctx *gin.Context, filters daos.WorkoutFeedbackHistoryFilters) ([]dbs.IDName, error)
 	historyPoolsFn        func(ctx *gin.Context, filters daos.WorkoutFeedbackHistoryFilters) ([]dbs.IDName, []dbs.IDName, error)
-	usersByIDsFn          func(ctx *gin.Context, userIDs []int64) ([]*dbs.User, error)
 	teamsByIDsFn          func(ctx *gin.Context, teamIDs []int64) ([]dbs.Team, error)
 	groupsByIDsFn         func(ctx *gin.Context, groupIDs []int64) ([]dbs.Group, error)
 }
@@ -153,13 +152,6 @@ func (m *mockWorkoutFeedbackDao) HistoryAvailablePools(ctx *gin.Context, filters
 		return m.historyPoolsFn(ctx, filters)
 	}
 	return nil, nil, nil
-}
-
-func (m *mockWorkoutFeedbackDao) UsersByIDs(ctx *gin.Context, userIDs []int64) ([]*dbs.User, error) {
-	if m.usersByIDsFn != nil {
-		return m.usersByIDsFn(ctx, userIDs)
-	}
-	return nil, nil
 }
 
 func (m *mockWorkoutFeedbackDao) TeamsByIDs(ctx *gin.Context, teamIDs []int64) ([]dbs.Team, error) {

@@ -176,7 +176,7 @@ func (m *mockDashboardUserDao) Update(ctx *gin.Context, user *dbs.User) error { 
 func (m *mockDashboardUserDao) UpdateStatus(ctx *gin.Context, id int64, status string) error {
 	return nil
 }
-func (m *mockDashboardUserDao) SearchActive(ctx *gin.Context, q string, limit int) ([]*dbs.User, error) {
+func (m *mockDashboardUserDao) SearchActive(ctx *gin.Context, q string, limit int) ([]dbs.UserContact, error) {
 	return nil, nil
 }
 func (m *mockDashboardUserDao) FindByIDs(ctx *gin.Context, userIDs []int64) ([]*dbs.User, error) {

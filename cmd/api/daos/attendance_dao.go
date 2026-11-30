@@ -98,6 +98,7 @@ type AttendanceDAOInterface interface {
 	IsTeamOwner(ctx *gin.Context, teamID, userID int64) (bool, error)
 	ExistsUserInTeamOwnedBy(ctx *gin.Context, targetUserID, ownerUserID int64) (bool, error)
 	GetTeamUserRole(ctx *gin.Context, teamID, userID int64) (string, error)
+	EffectiveTeamRole(ctx *gin.Context, teamID, userID int64) (role string, teamExists bool, err error)
 	FindSessionContext(ctx *gin.Context, sessionInstanceID int64) (*AttendanceSessionContext, error)
 	FindPastPresencialSessionsForGroup(ctx *gin.Context, groupID, teamID int64) ([]SessionAttendanceOption, error)
 	FindGroupRosterWithAttendance(ctx *gin.Context, groupID, teamID, sessionInstanceID int64, sessionDate time.Time) ([]SessionAttendanceRow, *SessionAttendanceAggregates, error)
@@ -127,7 +128,7 @@ func NewAttendanceDao(database *gorm.DB) AttendanceDAOInterface {
 // devuelve ErrAttendanceAlreadyExists. No se hace un SELECT previo a propósito:
 // insert directo + captura de la violación evita race conditions.
 func (d *attendanceDao) Create(ctx *gin.Context, attendance *dbs.Attendance) error {
-	err := d.DB.Create(attendance).Error
+	err := contextDB(ctx, d.DB).Create(attendance).Error
 	if err == nil {
 		return nil
 	}
@@ -153,7 +154,7 @@ func (d *attendanceDao) Create(ctx *gin.Context, attendance *dbs.Attendance) err
 // Search devuelve las asistencias que cumplen los filtros dados (WHERE dinámico).
 // Los filtros llegaron ya autorizados por el service.
 func (d *attendanceDao) Search(ctx *gin.Context, filters AttendanceSearchFilters) ([]dbs.Attendance, error) {
-	query := d.DB.Model(&dbs.Attendance{})
+	query := contextDB(ctx, d.DB).Model(&dbs.Attendance{})
 	if filters.TeamID != nil {
 		query = query.Where("team_id = ?", *filters.TeamID)
 	}
@@ -195,6 +196,12 @@ func (d *attendanceDao) GetTeamUserRole(ctx *gin.Context, teamID, userID int64) 
 	return d.membership.GetTeamUserRole(ctx, teamID, userID)
 }
 
+// EffectiveTeamRole resuelve en una sola query la existencia del team y el rol
+// efectivo del usuario (owner o membresía activa).
+func (d *attendanceDao) EffectiveTeamRole(ctx *gin.Context, teamID, userID int64) (string, bool, error) {
+	return d.membership.EffectiveTeamRole(ctx, teamID, userID)
+}
+
 // findSessionContextSQL resuelve en una sola query el contexto de la sesión
 // objetivo. El JOIN a groups y teams existe solo para traer group_id/team_id (que
 // el service necesita para autorizar) y los nombres que viajan en el bloque
@@ -234,7 +241,7 @@ LIMIT 1`
 // en lugar de depender del plan de ejecución.
 func (d *attendanceDao) FindSessionContext(ctx *gin.Context, sessionInstanceID int64) (*AttendanceSessionContext, error) {
 	var result AttendanceSessionContext
-	row := d.DB.Raw(findSessionContextSQL, sessionInstanceID).Scan(&result)
+	row := contextDB(ctx, d.DB).Raw(findSessionContextSQL, sessionInstanceID).Scan(&result)
 	if row.Error != nil {
 		return nil, fmt.Errorf("error finding session context: %w", row.Error)
 	}
@@ -285,7 +292,7 @@ ORDER BY gcd.date DESC`
 // mismo orden que los placeholders del SQL: grupo primero, luego asistencias.
 func (d *attendanceDao) FindPastPresencialSessionsForGroup(ctx *gin.Context, groupID, teamID int64) ([]SessionAttendanceOption, error) {
 	var result []SessionAttendanceOption
-	row := d.DB.Raw(findPastPresencialSessionsSQL, teamID, teamID, groupID).Scan(&result)
+	row := contextDB(ctx, d.DB).Raw(findPastPresencialSessionsSQL, teamID, teamID, groupID).Scan(&result)
 	if row.Error != nil {
 		return nil, fmt.Errorf("error listing past presencial sessions: %w", row.Error)
 	}
@@ -362,7 +369,7 @@ func (d *attendanceDao) FindGroupRosterWithAttendance(ctx *gin.Context, groupID,
 		Source       *string    `gorm:"column:source"`
 		CreatedAt    *time.Time `gorm:"column:created_at"`
 	}
-	row := d.DB.Raw(findGroupRosterWithAttendanceSQL, teamID, sessionInstanceID, teamID, groupID, sessionDate, sessionDate).Scan(&raw)
+	row := contextDB(ctx, d.DB).Raw(findGroupRosterWithAttendanceSQL, teamID, sessionInstanceID, teamID, groupID, sessionDate, sessionDate).Scan(&raw)
 	if row.Error != nil {
 		return nil, nil, fmt.Errorf("error finding group roster with attendance: %w", row.Error)
 	}
@@ -378,7 +385,7 @@ func (d *attendanceDao) FindGroupRosterWithAttendance(ctx *gin.Context, groupID,
 	}
 
 	var attended int64
-	if err := d.DB.Raw(countSessionAttendancesSQL, sessionInstanceID, teamID).Scan(&attended).Error; err != nil {
+	if err := contextDB(ctx, d.DB).Raw(countSessionAttendancesSQL, sessionInstanceID, teamID).Scan(&attended).Error; err != nil {
 		return nil, nil, fmt.Errorf("error counting session attendances: %w", err)
 	}
 
@@ -429,7 +436,7 @@ func (d *attendanceDao) BulkUpsertManual(ctx *gin.Context, teamID, sessionInstan
 
 	var results []AttendanceUpsertRow
 	// El orden de los argumentos sigue la numeración $1..$5 del SQL de arriba.
-	row := d.DB.Raw(bulkUpsertManualSQL, teamID, sessionInstanceID, string(constants.AttendanceSourceManual), actorUserID, userIDs).Scan(&results)
+	row := contextDB(ctx, d.DB).Raw(bulkUpsertManualSQL, teamID, sessionInstanceID, string(constants.AttendanceSourceManual), actorUserID, userIDs).Scan(&results)
 	if row.Error != nil {
 		return nil, fmt.Errorf("error bulk upserting attendances: %w", explainBulkUpsertError(row.Error))
 	}
@@ -439,7 +446,7 @@ func (d *attendanceDao) BulkUpsertManual(ctx *gin.Context, teamID, sessionInstan
 // FindByID devuelve la asistencia por id, o (nil, nil) si no existe.
 func (d *attendanceDao) FindByID(ctx *gin.Context, attendanceID int64) (*dbs.Attendance, error) {
 	var attendance dbs.Attendance
-	row := d.DB.Where("id = ?", attendanceID).First(&attendance)
+	row := contextDB(ctx, d.DB).Where("id = ?", attendanceID).First(&attendance)
 	if row.Error != nil {
 		if errors.Is(row.Error, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -456,7 +463,7 @@ func (d *attendanceDao) FindByID(ctx *gin.Context, attendanceID int64) (*dbs.Att
 // seguridad en la propia sentencia, así que una fila de otro equipo no se borra
 // ni por error de lógica aguas arriba. El borrado es físico (D4).
 func (d *attendanceDao) DeleteByID(ctx *gin.Context, attendanceID, teamID int64) (bool, error) {
-	row := d.DB.Where("id = ? AND team_id = ?", attendanceID, teamID).Delete(&dbs.Attendance{})
+	row := contextDB(ctx, d.DB).Where("id = ? AND team_id = ?", attendanceID, teamID).Delete(&dbs.Attendance{})
 	if row.Error != nil {
 		return false, fmt.Errorf("error deleting attendance: %w", row.Error)
 	}

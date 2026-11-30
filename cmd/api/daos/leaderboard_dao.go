@@ -52,7 +52,7 @@ var leaderboardTZ = gametime.Location.String()
 
 func (d *leaderboardDao) IsTeamGroupMember(ctx *gin.Context, teamID, userID int64) (bool, error) {
 	var count int64
-	err := d.DB.Model(&dbs.GroupUser{}).
+	err := contextDB(ctx, d.DB).Model(&dbs.GroupUser{}).
 		Joins("JOIN groups ON groups.id = group_users.group_id AND groups.deleted_at IS NULL").
 		Where("groups.team_id = ? AND group_users.user_id = ? AND group_users.deleted_at IS NULL AND (group_users.date_end IS NULL OR group_users.date_end > NOW())", teamID, userID).
 		Count(&count).Error
@@ -64,7 +64,7 @@ func (d *leaderboardDao) IsTeamGroupMember(ctx *gin.Context, teamID, userID int6
 
 func (d *leaderboardDao) IsTeamOwner(ctx *gin.Context, teamID, userID int64) (bool, error) {
 	var count int64
-	err := d.DB.Model(&dbs.Team{}).
+	err := contextDB(ctx, d.DB).Model(&dbs.Team{}).
 		Where("id = ? AND owner_id = ? AND deleted_at IS NULL", teamID, userID).
 		Count(&count).Error
 	if err != nil {
@@ -77,7 +77,7 @@ func (d *leaderboardDao) AggregateFeedback(ctx *gin.Context, teamID int64, from,
 	// Filtros FILTER por métrica: el desempate general cuenta actividades con
 	// métrica > 0; peak_argmax_date trae la session_date de la fila del max
 	// (a empate la más reciente) para el record de period=all.
-	query := d.DB.Table("workout_feedback AS wf").
+	query := contextDB(ctx, d.DB).Table("workout_feedback AS wf").
 		Select(`wf.athlete_user_id AS user_id,
 			SUM(wf.distance_meters) AS sum_distance,
 			SUM(wf.duration_ms) AS sum_duration_ms,
@@ -102,7 +102,7 @@ func (d *leaderboardDao) AggregateFeedback(ctx *gin.Context, teamID int64, from,
 }
 
 func (d *leaderboardDao) AggregateRunnerSessions(ctx *gin.Context, teamID int64, from, to *string) ([]dbs.LeaderboardSessionsAgg, error) {
-	query := d.DB.Table("runner_session AS rs").
+	query := contextDB(ctx, d.DB).Table("runner_session AS rs").
 		Select(fmt.Sprintf(`rs.athlete_user_id AS user_id,
 			COUNT(DISTINCT rs.id) AS sessions_count,
 			MAX(rs.start_date AT TIME ZONE '%s') AS last_start`, leaderboardTZ)).
@@ -120,7 +120,7 @@ func (d *leaderboardDao) AggregateRunnerSessions(ctx *gin.Context, teamID int64,
 }
 
 func (d *leaderboardDao) AggregateAttendances(ctx *gin.Context, teamID int64, from, to *string) ([]dbs.LeaderboardAttendanceAgg, error) {
-	query := d.DB.Table("attendances AS att").
+	query := contextDB(ctx, d.DB).Table("attendances AS att").
 		Select(fmt.Sprintf(`att.user_id AS user_id,
 			COUNT(*) AS attendance_count,
 			MAX(att.created_at AT TIME ZONE '%s') AS last_registered_at`, leaderboardTZ)).

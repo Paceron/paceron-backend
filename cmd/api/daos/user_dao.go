@@ -16,7 +16,7 @@ type UserDaoInterface interface {
 	FindByEmail(ctx *gin.Context, email string) (*dbs.User, error)
 	Update(ctx *gin.Context, user *dbs.User) error
 	UpdateStatus(ctx *gin.Context, userID int64, status string) error
-	SearchActive(ctx *gin.Context, query string, limit int) ([]*dbs.User, error)
+	SearchActive(ctx *gin.Context, query string, limit int) ([]dbs.UserContact, error)
 	FindByIDs(ctx *gin.Context, userIDs []int64) ([]*dbs.User, error)
 	// FindNamesByIDs resuelve solo id/name/surname/email en batch, para
 	// resoluciones de nombres que no necesitan el perfil completo.
@@ -43,7 +43,7 @@ func NewUserDao(database *gorm.DB) UserDaoInterface {
 
 func (ud *userDao) GetByID(ctx *gin.Context, userID int64) (*dbs.User, error) {
 	var user dbs.User
-	err := ud.DB.First(&user, userID).Error
+	err := contextDB(ctx, ud.DB).First(&user, userID).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil
@@ -55,7 +55,7 @@ func (ud *userDao) GetByID(ctx *gin.Context, userID int64) (*dbs.User, error) {
 
 func (ud *userDao) FindByID(ctx *gin.Context, userID int64) (*dbs.User, error) {
 	var user dbs.User
-	err := ud.DB.First(&user, userID).Error
+	err := contextDB(ctx, ud.DB).First(&user, userID).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil
@@ -67,7 +67,7 @@ func (ud *userDao) FindByID(ctx *gin.Context, userID int64) (*dbs.User, error) {
 
 func (ud *userDao) FindByEmail(ctx *gin.Context, email string) (*dbs.User, error) {
 	var user dbs.User
-	err := ud.DB.Where("email = ?", email).First(&user).Error
+	err := contextDB(ctx, ud.DB).Where("email = ?", email).First(&user).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil
@@ -78,7 +78,7 @@ func (ud *userDao) FindByEmail(ctx *gin.Context, email string) (*dbs.User, error
 }
 
 func (ud *userDao) Update(ctx *gin.Context, user *dbs.User) error {
-	err := ud.DB.Save(user).Error
+	err := contextDB(ctx, ud.DB).Save(user).Error
 	if err != nil {
 		return fmt.Errorf("error updating user: %w", err)
 	}
@@ -86,7 +86,7 @@ func (ud *userDao) Update(ctx *gin.Context, user *dbs.User) error {
 }
 
 func (ud *userDao) UpdateStatus(ctx *gin.Context, userID int64, status string) error {
-	err := ud.DB.Model(&dbs.User{}).Where("id = ?", userID).Update("status", status).Error
+	err := contextDB(ctx, ud.DB).Model(&dbs.User{}).Where("id = ?", userID).Update("status", status).Error
 	if err != nil {
 		return fmt.Errorf("error updating user status: %w", err)
 	}
@@ -94,7 +94,7 @@ func (ud *userDao) UpdateStatus(ctx *gin.Context, userID int64, status string) e
 }
 
 func (ud *userDao) UpdatePhoto(ctx *gin.Context, userID int64, key string, updatedAt time.Time) error {
-	err := ud.DB.Model(&dbs.User{}).Where("id = ?", userID).Updates(map[string]interface{}{
+	err := contextDB(ctx, ud.DB).Model(&dbs.User{}).Where("id = ?", userID).Updates(map[string]interface{}{
 		"photo_key":        key,
 		"photo_updated_at": updatedAt,
 	}).Error
@@ -105,7 +105,7 @@ func (ud *userDao) UpdatePhoto(ctx *gin.Context, userID int64, key string, updat
 }
 
 func (ud *userDao) ClearPhoto(ctx *gin.Context, userID int64) error {
-	err := ud.DB.Model(&dbs.User{}).Where("id = ?", userID).Updates(map[string]interface{}{
+	err := contextDB(ctx, ud.DB).Model(&dbs.User{}).Where("id = ?", userID).Updates(map[string]interface{}{
 		"photo_key":        nil,
 		"photo_updated_at": nil,
 	}).Error
@@ -117,10 +117,13 @@ func (ud *userDao) ClearPhoto(ctx *gin.Context, userID int64) error {
 
 // SearchActive busca usuarios activos por coincidencia parcial (case-insensitive) en
 // nombre, apellido o email — pensado para autocompletar al invitar a un equipo.
-func (ud *userDao) SearchActive(ctx *gin.Context, query string, limit int) ([]*dbs.User, error) {
-	var users []*dbs.User
+// Proyecta solo la identidad pública (UserContact): el password no tiene por qué
+// salir de la base para un autocompletar.
+func (ud *userDao) SearchActive(ctx *gin.Context, query string, limit int) ([]dbs.UserContact, error) {
+	var users []dbs.UserContact
 	pattern := "%" + query + "%"
-	err := ud.DB.
+	err := contextDB(ctx, ud.DB).Model(&dbs.User{}).
+		Select("id, name, surname, email, photo_key, photo_updated_at").
 		Where("status = ?", "active").
 		Where("name ILIKE ? OR surname ILIKE ? OR email ILIKE ?", pattern, pattern, pattern).
 		Order("name ASC").
@@ -136,7 +139,7 @@ func (ud *userDao) SearchActive(ctx *gin.Context, query string, limit int) ([]*d
 // del roster de un equipo/grupo (que solo trae user_id) sin un fan-out N+1 por cliente.
 func (ud *userDao) FindByIDs(ctx *gin.Context, userIDs []int64) ([]*dbs.User, error) {
 	var users []*dbs.User
-	err := ud.DB.Where("id IN ?", userIDs).Find(&users).Error
+	err := contextDB(ctx, ud.DB).Where("id IN ?", userIDs).Find(&users).Error
 	if err != nil {
 		return nil, fmt.Errorf("error finding users by ids: %w", err)
 	}
@@ -150,7 +153,7 @@ func (ud *userDao) FindNamesByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.User
 		return nil, nil
 	}
 	var users []dbs.UserName
-	err := ud.DB.Model(&dbs.User{}).
+	err := contextDB(ctx, ud.DB).Model(&dbs.User{}).
 		Select("id, name, surname, email").
 		Where("id IN ?", userIDs).
 		Find(&users).Error
@@ -167,7 +170,7 @@ func (ud *userDao) FindCardsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.User
 		return nil, nil
 	}
 	var users []dbs.UserCard
-	err := ud.DB.Model(&dbs.User{}).
+	err := contextDB(ctx, ud.DB).Model(&dbs.User{}).
 		Select("id, name, surname, photo_key, photo_updated_at").
 		Where("id IN ?", userIDs).
 		Find(&users).Error
@@ -184,7 +187,7 @@ func (ud *userDao) FindContactsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.U
 		return nil, nil
 	}
 	var users []dbs.UserContact
-	err := ud.DB.Model(&dbs.User{}).
+	err := contextDB(ctx, ud.DB).Model(&dbs.User{}).
 		Select("id, name, surname, email, photo_key, photo_updated_at").
 		Where("id IN ?", userIDs).
 		Find(&users).Error

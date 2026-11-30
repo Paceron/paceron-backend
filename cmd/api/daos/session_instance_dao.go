@@ -72,7 +72,7 @@ func NewSessionInstanceDao(db *gorm.DB) SessionInstanceDaoInterface {
 }
 
 func (d *sessionInstanceDao) Create(ctx *gin.Context, s *dbs.SessionInstance) error {
-	if err := d.DB.Create(s).Error; err != nil {
+	if err := contextDB(ctx, d.DB).Create(s).Error; err != nil {
 		return fmt.Errorf("error creating session instance: %w", err)
 	}
 	return nil
@@ -82,7 +82,7 @@ func (d *sessionInstanceDao) CreateBatch(ctx *gin.Context, rows []*dbs.SessionIn
 	if len(rows) == 0 {
 		return nil
 	}
-	if err := d.DB.Create(&rows).Error; err != nil {
+	if err := contextDB(ctx, d.DB).Create(&rows).Error; err != nil {
 		return fmt.Errorf("error creating session instances batch: %w", err)
 	}
 	return nil
@@ -90,7 +90,7 @@ func (d *sessionInstanceDao) CreateBatch(ctx *gin.Context, rows []*dbs.SessionIn
 
 func (d *sessionInstanceDao) FindByID(ctx *gin.Context, id int64) (*dbs.SessionInstance, error) {
 	var s dbs.SessionInstance
-	err := d.DB.Where("id = ?", id).First(&s).Error
+	err := contextDB(ctx, d.DB).Where("id = ?", id).First(&s).Error
 	if err != nil {
 		if err == gorm.ErrRecordNotFound {
 			return nil, nil
@@ -105,7 +105,7 @@ func (d *sessionInstanceDao) FindByIDs(ctx *gin.Context, ids []int64) ([]dbs.Ses
 	if len(ids) == 0 {
 		return rows, nil
 	}
-	err := d.DB.Where("id IN ?", ids).Order("id").Find(&rows).Error
+	err := contextDB(ctx, d.DB).Where("id IN ?", ids).Order("id").Find(&rows).Error
 	if err != nil {
 		return nil, fmt.Errorf("error finding session instances by ids: %w", err)
 	}
@@ -113,7 +113,7 @@ func (d *sessionInstanceDao) FindByIDs(ctx *gin.Context, ids []int64) ([]dbs.Ses
 }
 
 func (d *sessionInstanceDao) Delete(ctx *gin.Context, id int64) error {
-	if err := d.DB.Delete(&dbs.SessionInstance{}, id).Error; err != nil {
+	if err := contextDB(ctx, d.DB).Delete(&dbs.SessionInstance{}, id).Error; err != nil {
 		return fmt.Errorf("error deleting session instance: %w", err)
 	}
 	return nil
@@ -123,7 +123,7 @@ func (d *sessionInstanceDao) DeleteByIDs(ctx *gin.Context, ids []int64) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	if err := d.DB.Where("id IN ?", ids).Delete(&dbs.SessionInstance{}).Error; err != nil {
+	if err := contextDB(ctx, d.DB).Where("id IN ?", ids).Delete(&dbs.SessionInstance{}).Error; err != nil {
 		return fmt.Errorf("error deleting session instances batch: %w", err)
 	}
 	return nil
@@ -131,7 +131,7 @@ func (d *sessionInstanceDao) DeleteByIDs(ctx *gin.Context, ids []int64) error {
 
 func (d *sessionInstanceDao) TeamIDForSessionInstance(ctx *gin.Context, instanceID int64) (*int64, error) {
 	var teamID int64
-	err := d.DB.Raw(`
+	err := contextDB(ctx, d.DB).Raw(`
 SELECT g.team_id
 FROM group_assignments gcd
 JOIN groups g ON g.id = gcd.group_id AND g.deleted_at IS NULL
@@ -147,7 +147,7 @@ LIMIT 1`, instanceID).Scan(&teamID).Error
 	}
 
 	// Instancia sintética anclada por una competencia route.
-	err = d.DB.Raw(`
+	err = contextDB(ctx, d.DB).Raw(`
 SELECT c.team_id
 FROM competition c
 WHERE c.route_session_instance_id = ? AND c.type = ?
@@ -162,7 +162,7 @@ LIMIT 1`, instanceID, competition.TypeRoute).Scan(&teamID).Error
 
 	// Intentos 2+: la instancia no está anclada, pero un runner_session la
 	// tagueó con una competencia route.
-	err = d.DB.Raw(`
+	err = contextDB(ctx, d.DB).Raw(`
 SELECT c.team_id
 FROM runner_session rs
 JOIN competition c ON c.id = rs.competition_id AND c.type = ?
@@ -180,7 +180,7 @@ LIMIT 1`, competition.TypeRoute, instanceID).Scan(&teamID).Error
 
 func (d *sessionInstanceDao) ExerciseBelongsToSessionInstance(ctx *gin.Context, instanceID, exerciseInstanceID int64) (bool, error) {
 	var count int64
-	err := d.DB.Model(&dbs.SessionExerciseInstance{}).
+	err := contextDB(ctx, d.DB).Model(&dbs.SessionExerciseInstance{}).
 		Where("session_instance_id = ? AND exercise_instance_id = ?", instanceID, exerciseInstanceID).
 		Count(&count).Error
 	if err != nil {
@@ -198,7 +198,7 @@ func (d *sessionInstanceDao) ExerciseAndTeamForSessionInstance(ctx *gin.Context,
 		Belongs bool
 		TeamID  *int64
 	}
-	err := d.DB.Raw(`
+	err := contextDB(ctx, d.DB).Raw(`
 SELECT
     EXISTS (
         SELECT 1
@@ -239,7 +239,7 @@ func (d *sessionInstanceDao) HasFeedbackByIDs(ctx *gin.Context, ids []int64) ([]
 	if len(ids) == 0 {
 		return out, nil
 	}
-	err := d.DB.Model(&dbs.WorkoutFeedback{}).
+	err := contextDB(ctx, d.DB).Model(&dbs.WorkoutFeedback{}).
 		Where("assigned_session_id IN ? AND deleted_at IS NULL", ids).
 		Distinct().Pluck("assigned_session_id", &out).Error
 	if err != nil {
@@ -250,7 +250,7 @@ func (d *sessionInstanceDao) HasFeedbackByIDs(ctx *gin.Context, ids []int64) ([]
 
 func (d *sessionInstanceDao) HasFeedback(ctx *gin.Context, id int64) (bool, error) {
 	var count int64
-	err := d.DB.Model(&dbs.WorkoutFeedback{}).
+	err := contextDB(ctx, d.DB).Model(&dbs.WorkoutFeedback{}).
 		Where("assigned_session_id = ? AND deleted_at IS NULL", id).
 		Count(&count).Error
 	if err != nil {
@@ -261,7 +261,7 @@ func (d *sessionInstanceDao) HasFeedback(ctx *gin.Context, id int64) (bool, erro
 
 func (d *sessionInstanceDao) HasInstanceAccess(ctx *gin.Context, instanceID, callerID int64) (bool, error) {
 	var dayCount int64
-	err := d.DB.Model(&dbs.GroupAssignment{}).
+	err := contextDB(ctx, d.DB).Model(&dbs.GroupAssignment{}).
 		Joins("JOIN groups g ON g.id = group_assignments.group_id AND g.deleted_at IS NULL").
 		Joins("JOIN teams t ON t.id = g.team_id AND t.deleted_at IS NULL").
 		Where("group_assignments.session_instance_id = ? AND (t.owner_id = ? OR EXISTS (SELECT 1 FROM group_users gu WHERE gu.group_id = g.id AND gu.user_id = ? AND gu.deleted_at IS NULL AND (gu.date_end IS NULL OR gu.date_end > NOW())))", instanceID, callerID, callerID).
@@ -273,7 +273,7 @@ func (d *sessionInstanceDao) HasInstanceAccess(ctx *gin.Context, instanceID, cal
 		return true, nil
 	}
 	var fbCount int64
-	err = d.DB.Model(&dbs.WorkoutFeedback{}).
+	err = contextDB(ctx, d.DB).Model(&dbs.WorkoutFeedback{}).
 		Joins("LEFT JOIN teams t ON t.id = workout_feedback.team_id").
 		Where("workout_feedback.assigned_session_id = ? AND workout_feedback.deleted_at IS NULL AND (workout_feedback.athlete_user_id = ? OR workout_feedback.feedback_owner_user_id = ? OR t.owner_id = ?)", instanceID, callerID, callerID, callerID).
 		Count(&fbCount).Error
@@ -309,7 +309,7 @@ SELECT EXISTS (
       )
 )`
 	var compAccess bool
-	err = d.DB.Raw(hasAccessCompetitionSQL, callerID, instanceID, competition.TypeRoute).Scan(&compAccess).Error
+	err = contextDB(ctx, d.DB).Raw(hasAccessCompetitionSQL, callerID, instanceID, competition.TypeRoute).Scan(&compAccess).Error
 	if err != nil {
 		return false, fmt.Errorf("error checking session instance competition access: %w", err)
 	}
@@ -373,10 +373,10 @@ WHERE EXISTS (
 )`
 
 // batchAccessIDs corre una query EXISTS sobre los usuarios pendientes.
-func (d *sessionInstanceDao) batchAccessIDs(query string, pending []int64, args ...any) ([]int64, error) {
+func (d *sessionInstanceDao) batchAccessIDs(ctx *gin.Context, query string, pending []int64, args ...any) ([]int64, error) {
 	authorized := []int64{}
 	all := append([]any{pending}, args...)
-	err := d.DB.Raw(query, all...).Scan(&authorized).Error
+	err := contextDB(ctx, d.DB).Raw(query, all...).Scan(&authorized).Error
 	if err != nil {
 		return nil, fmt.Errorf("error checking session instance access batch: %w", err)
 	}
@@ -413,7 +413,7 @@ func (d *sessionInstanceDao) HasInstanceAccessBatch(ctx *gin.Context, instanceID
 		access[id] = false
 	}
 
-	authorized, err := d.batchAccessIDs(hasAccessBatchDaySQL, pending, instanceID)
+	authorized, err := d.batchAccessIDs(ctx, hasAccessBatchDaySQL, pending, instanceID)
 	if err != nil {
 		return nil, err
 	}
@@ -425,7 +425,7 @@ func (d *sessionInstanceDao) HasInstanceAccessBatch(ctx *gin.Context, instanceID
 		return access, nil
 	}
 
-	authorized, err = d.batchAccessIDs(hasAccessBatchFeedbackSQL, pending, instanceID)
+	authorized, err = d.batchAccessIDs(ctx, hasAccessBatchFeedbackSQL, pending, instanceID)
 	if err != nil {
 		return nil, err
 	}
@@ -437,7 +437,7 @@ func (d *sessionInstanceDao) HasInstanceAccessBatch(ctx *gin.Context, instanceID
 		return access, nil
 	}
 
-	authorized, err = d.batchAccessIDs(hasAccessBatchCompetitionSQL, pending, instanceID, competition.TypeRoute)
+	authorized, err = d.batchAccessIDs(ctx, hasAccessBatchCompetitionSQL, pending, instanceID, competition.TypeRoute)
 	if err != nil {
 		return nil, err
 	}

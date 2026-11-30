@@ -657,17 +657,11 @@ func TestWorkoutFeedbackDao_HistorySearch_ExerciseFilterFamiliaCatalogo(t *testi
 }
 
 // Los batches de nombres del historial siguen resolviendo por delegación y
-// devuelven vacío con input vacío; UsersByIDs quedó sin caller en el service
-// (el atleta viene embebido) pero la interface lo conserva.
+// devuelven vacío con input vacío.
 func TestWorkoutFeedbackDao_NameBatches(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	dao := NewWorkoutFeedbackDao(db)
 	f := setupWorkoutFeedbackHistoryFixture(t, db)
-
-	users, err := dao.UsersByIDs(nil, []int64{f.athleteA.ID})
-	require.NoError(t, err)
-	require.Len(t, users, 1)
-	assert.Equal(t, "Anita", users[0].Name)
 
 	teams, err := dao.TeamsByIDs(nil, []int64{f.teamA.ID})
 	require.NoError(t, err)
@@ -679,9 +673,6 @@ func TestWorkoutFeedbackDao_NameBatches(t *testing.T) {
 	require.Len(t, groups, 1)
 	assert.Equal(t, f.groupA.Name, groups[0].Name)
 
-	users, err = dao.UsersByIDs(nil, nil)
-	require.NoError(t, err)
-	assert.Nil(t, users)
 	teams, err = dao.TeamsByIDs(nil, nil)
 	require.NoError(t, err)
 	assert.Nil(t, teams)
@@ -693,13 +684,8 @@ func TestWorkoutFeedbackDao_NameBatches(t *testing.T) {
 func TestWorkoutFeedbackDao_NameBatches_DBError(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 
-	usersDao := &workoutFeedbackDao{users: NewUserDao(testutils.FailingDB(t, db, nthFail("select", 1)))}
-	_, err := usersDao.UsersByIDs(nil, []int64{1})
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "error finding users by ids")
-
 	teamsDao := &workoutFeedbackDao{teams: NewTeamDao(testutils.FailingDB(t, db, nthFail("select", 1)))}
-	_, err = teamsDao.TeamsByIDs(nil, []int64{1})
+	_, err := teamsDao.TeamsByIDs(nil, []int64{1})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "error finding team names by ids")
 

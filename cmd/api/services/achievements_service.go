@@ -15,6 +15,7 @@ import (
 	"simple-arq-golang/cmd/api/domains/gamification"
 	"simple-arq-golang/cmd/api/infrastructure/customlogger"
 	"simple-arq-golang/cmd/api/restclients/expopushclient"
+	"simple-arq-golang/cmd/api/utils"
 )
 
 // AchievementTrigger identifica el hecho que dispara la re-evaluación: cada
@@ -342,8 +343,7 @@ func (s *achievementsService) evaluateValues(ctx *gin.Context, userID int64, ids
 	if len(newlyUnlocked) > 0 {
 		// El unseen ya quedó durable junto con cada unlock en el DAO. El push
 		// sigue siendo best-effort: un fallo del proveedor no deshace nada.
-		// Contexto HTTP propio: evaluateValues corre en el hook async y el
-		// Request.Context del *gin.Context copiado ya está cancelado.
+		// Contexto HTTP propio con timeout, independiente del hook async.
 		for _, row := range newlyUnlocked {
 			sendPushToUserWithContext(nil, ctx, s.pushTokenDao, s.pushClient, userID,
 				"¡Logro desbloqueado!", row.Name, "achievement_unlocked", "/achievements")
@@ -392,15 +392,12 @@ func (s *achievementsService) run(hookCtx *gin.Context, userID int64, trigger Ac
 }
 
 // OnEvent encola la evaluación async post-write: nil-safe, panic-guard y con
-// copia del contexto (el goroutine sobrevive a la respuesta).
+// contexto desacoplado de la request (el goroutine sobrevive a la respuesta).
 func (s *achievementsService) OnEvent(ctx *gin.Context, userID int64, trigger AchievementTrigger) {
 	if s == nil || s.achievementDao == nil {
 		return
 	}
-	hookCtx := ctx
-	if ctx != nil {
-		hookCtx = ctx.Copy()
-	}
+	hookCtx := utils.DetachContext(ctx)
 	go func() {
 		s.run(hookCtx, userID, trigger)
 	}()
@@ -419,16 +416,13 @@ func (s *achievementsService) runBatch(hookCtx *gin.Context, userIDs []int64, tr
 	}
 }
 
-// OnEventBatch encola una sola evaluación por lote, con copia del contexto y
+// OnEventBatch encola una sola evaluación por lote, con contexto desacoplado y
 // copia defensiva de los IDs (nil-safe como OnEvent).
 func (s *achievementsService) OnEventBatch(ctx *gin.Context, userIDs []int64, trigger AchievementTrigger) {
 	if s == nil || s.achievementDao == nil || len(userIDs) == 0 {
 		return
 	}
-	hookCtx := ctx
-	if ctx != nil {
-		hookCtx = ctx.Copy()
-	}
+	hookCtx := utils.DetachContext(ctx)
 	users := append([]int64(nil), userIDs...)
 	go func() {
 		s.runBatch(hookCtx, users, trigger)

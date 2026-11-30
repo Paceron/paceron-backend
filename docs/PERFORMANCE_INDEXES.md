@@ -1,6 +1,7 @@
-# Índices de performance (trigram de búsqueda y pagos)
+# Índices de performance (trigram de búsqueda, pagos y joins calientes)
 
-Change `openspec/changes/optimizaciones-performance-audit/` (sección 4, design D7).
+Changes `openspec/changes/optimizaciones-performance-audit/` (sección 4, design D7) y
+`openspec/changes/optimizaciones-performance-wave-2/` (H10; H7 descartado, ver abajo).
 
 Script: [`scripts/performance_indexes.sql`](../scripts/performance_indexes.sql). Es **manual e idempotente**: no lo ejecuta el arranque de la app, `AutoMigrate` ni CI. Se aplica una vez por base y se puede volver a correr sin error ni cambios.
 
@@ -13,6 +14,9 @@ Script: [`scripts/performance_indexes.sql`](../scripts/performance_indexes.sql).
 | `idx_users_email_trgm` | `users` GIN `(email gin_trgm_ops)` | idem, email |
 | `idx_teams_name_trgm` | `teams` GIN `(name gin_trgm_ops)` | `teamDao.SearchPublic` (`teams.name ILIKE '%…%'`) |
 | `idx_payments_seller_concept_created_at_id` | `payments` btree `(seller_user_id, concept, created_at DESC, id DESC)` | historial de cobros por vendedor, ordenado por fecha |
+| `idx_runner_session_competition_athlete` | `runner_session` btree `(competition_id, athlete_user_id)` `WHERE competition_id IS NOT NULL` | `ExistsAttemptByCompetitionAndAthlete` y `CountAttemptsByCompetitionAndAthlete` |
+| `idx_session_exercise_instances_session_exercise` | `session_exercise_instances` btree `(session_instance_id, exercise_instance_id)` | `ExerciseBelongsToSessionInstance` y join del dashboard por el par |
+| `idx_gamification_unseen_user_section_team` | `gamification_unseen` btree `(user_id, section, team_id)` `WHERE team_id IS NOT NULL` | `HasUnseenTeam` (banner de competencias por equipo) |
 
 La extensión `pg_trgm` es un requisito de los índices GIN (`gin_trgm_ops`), no al revés.
 
@@ -52,7 +56,9 @@ SELECT extname FROM pg_extension WHERE extname = 'pg_trgm';
 SELECT indexname, indexdef FROM pg_indexes
 WHERE indexname IN (
   'idx_users_name_trgm', 'idx_users_surname_trgm', 'idx_users_email_trgm',
-  'idx_teams_name_trgm', 'idx_payments_seller_concept_created_at_id'
+  'idx_teams_name_trgm', 'idx_payments_seller_concept_created_at_id',
+  'idx_runner_session_competition_athlete',
+  'idx_session_exercise_instances_session_exercise', 'idx_gamification_unseen_user_section_team'
 );
 
 -- Plan indexado (forzado para tablas chicas).
@@ -66,6 +72,18 @@ EXPLAIN (COSTS OFF)
 SELECT id FROM payments
 WHERE seller_user_id = 1 AND concept = 'team_subscription'
 ORDER BY created_at DESC, id DESC LIMIT 21;
+
+-- Intento de competencia del atleta (y el count del listado).
+EXPLAIN (COSTS OFF)
+SELECT COUNT(*) FROM runner_session WHERE competition_id = 1 AND athlete_user_id = 2;
+
+EXPLAIN (COSTS OFF)
+SELECT COUNT(*) FROM session_exercise_instances
+WHERE session_instance_id = 1 AND exercise_instance_id = 2;
+
+EXPLAIN (COSTS OFF)
+SELECT COUNT(*) FROM gamification_unseen
+WHERE user_id = 1 AND section = 'competitions' AND team_id = 2;
 ```
 
 El test `TestDaos_PerformanceIndexesScript` (`cmd/api/daos/performance_indexes_test.go`) aplica el script dos veces contra la base de test, valida `pg_extension`/`pg_indexes` y hace los `EXPLAIN` con `enable_seqscan=off`:
@@ -79,6 +97,9 @@ go test ./cmd/api/daos -run TestDaos_PerformanceIndexesScript -count=1
 ## Rollback
 
 ```sql
+DROP INDEX IF EXISTS idx_gamification_unseen_user_section_team;
+DROP INDEX IF EXISTS idx_session_exercise_instances_session_exercise;
+DROP INDEX IF EXISTS idx_runner_session_competition_athlete;
 DROP INDEX IF EXISTS idx_payments_seller_concept_created_at_id;
 DROP INDEX IF EXISTS idx_teams_name_trgm;
 DROP INDEX IF EXISTS idx_users_email_trgm;
@@ -117,6 +138,13 @@ El chequeo autoritativo es el `DROP` **sin** `CASCADE` (comportamiento `RESTRICT
 DROP EXTENSION IF EXISTS pg_trgm;
 ```
 
-## Relación con los índices de pagos existentes
+## Relación con los índices existentes
 
-El índice compuesto **complementa, no reemplaza** a los que ya crea GORM/`AutoMigrate`: `idx_payments_seller_user_id` (tag `index` de `SellerUserID`) e `idx_payments_installment_id`. No se elimina ninguno: el compuesto sirve al patrón `seller_user_id + concept + ORDER BY created_at DESC, id DESC`, y los simples siguen cubriendo búsquedas por una sola columna y FKs. Si en el futuro se confirma que `idx_payments_seller_user_id` quedó redundante como prefijo del compuesto, sacarlo es una decisión aparte con su propio `DROP INDEX`.
+Ninguno de estos índices **reemplaza** a los que ya crea GORM/`AutoMigrate`; todos los complementan y se eliminan aparte:
+
+- **Pagos.** `idx_payments_seller_concept_created_at_id` sirve al patrón `seller_user_id + concept + ORDER BY created_at DESC, id DESC`. Los simples `idx_payments_seller_user_id` e `idx_payments_installment_id` siguen cubriendo búsquedas por una sola columna y FKs. Si alguno queda redundante por un índice futuro, sacarlo es una decisión aparte con su propio `DROP INDEX`.
+- **`runner_session`.** `idx_runner_session_competition_athlete` complementa a `idx_runner_session_competition` (parcial, sólo `competition_id`) e `idx_runner_session_athlete`; el compuesto sirve a igualdad por competencia **y** atleta. No reemplaza al único `uq_runner_session_session_athlete`.
+- **`session_exercise_instances`.** El par `(session_instance_id, exercise_instance_id)` complementa los dos índices simples que emite el tag `index` de cada columna, que siguen sirviendo a búsquedas por una sola.
+- **`gamification_unseen`.** El compuesto `(user_id, section, team_id)` complementa a `idx_gamification_unseen_user_section` (sin `team_id`). El parcial excluye `team_id IS NULL`, que son las secciones sin equipo (streaks/logros) y la query no las consulta.
+
+**H7 descartado.** `paymentHistoryDao.ListHistory` filtra por `i.user_id` y ordena globalmente por `p.created_at, p.id`, sin fijar un único `installment_id`: un índice con prefijo `installment_id` no evita el `Sort` global y su prefijo duplicaría a `idx_payments_installment_id`. Queda sin índice nuevo; si el costo aparece, la solución es un índice que cubra el join+orden de otra forma (p. ej. resolver el orden sobre `installments.user_id`), no un compuesto por cuota.

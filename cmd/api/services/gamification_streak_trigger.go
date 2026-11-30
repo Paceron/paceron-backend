@@ -9,6 +9,7 @@ import (
 	"simple-arq-golang/cmd/api/domains/constants"
 	"simple-arq-golang/cmd/api/domains/dbs"
 	"simple-arq-golang/cmd/api/infrastructure/customlogger"
+	"simple-arq-golang/cmd/api/utils"
 )
 
 // ErrStreakTrigger es el contrato del trigger de racha para tests: el
@@ -135,16 +136,13 @@ func (s *streakTriggerService) run(hookCtx *gin.Context, userID int64) {
 }
 
 // OnRunnerSessionCompletion encola el chequeo async post-write. El contexto
-// de la request muere con la respuesta: el goroutine usa una copia (gin
-// Copy) que conserva la ruta para los logs sin heredar la cancelación.
+// de la request muere con la respuesta: el goroutine usa una copia con el
+// Request desacoplado, que conserva logs/keys sin heredar la cancelación.
 func (s *streakTriggerService) OnRunnerSessionCompletion(ctx *gin.Context, userID int64) {
 	if s == nil || s.dao == nil || s.streaks == nil {
 		return
 	}
-	hookCtx := ctx
-	if ctx != nil {
-		hookCtx = ctx.Copy()
-	}
+	hookCtx := utils.DetachContext(ctx)
 	go func() {
 		s.run(hookCtx, userID)
 	}()

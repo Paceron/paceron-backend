@@ -126,7 +126,7 @@ func findAthleteByArchetype(t *testing.T, s *seeder, key string) seedAthlete {
 func dashboardServiceFor(db *gorm.DB) services.DashboardServiceInterface {
 	return services.NewDashboardService(
 		daos.NewDashboardDao(db),
-		services.NewDashboardScopeService(daos.NewGroupDao(db), daos.NewGroupUserDao(db), daos.NewTeamDao(db)),
+		services.NewDashboardScopeService(daos.NewGroupDao(db), daos.NewTeamDao(db)),
 		daos.NewUserDao(db),
 		daos.NewGroupUserDao(db),
 	)

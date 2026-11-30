@@ -237,20 +237,16 @@ func (s *attendanceService) Search(ctx *gin.Context, authUserID int64, filters a
 		return nil, ErrTeamIDRequired
 	}
 
-	exists, err := s.attendanceDao.TeamExists(ctx, *filters.TeamID)
+	// Una sola lectura resuelve existencia del team y rol efectivo: un usuario
+	// es entrenador si es el owner (teams.owner_id) o si tiene rol "entrenador"
+	// en team_users. El owner puede no tener fila en team_users en equipos
+	// creados antes de que se registrara la membresía del owner.
+	role, teamExists, err := s.attendanceDao.EffectiveTeamRole(ctx, *filters.TeamID, authUserID)
 	if err != nil {
 		return nil, err
 	}
-	if !exists {
+	if !teamExists {
 		return nil, ErrTeamNotFound
-	}
-
-	// Un usuario es entrenador del team si es el owner (teams.owner_id) o si tiene
-	// rol "entrenador" en team_users. El owner puede no tener fila en team_users
-	// en equipos creados antes de que se registrara la membresía del owner.
-	role, err := s.teamRoleFor(ctx, *filters.TeamID, authUserID)
-	if err != nil {
-		return nil, err
 	}
 	if role == "" {
 		return nil, ErrForbiddenAttendance
@@ -284,19 +280,11 @@ func (s *attendanceService) Search(ctx *gin.Context, authUserID int64, filters a
 // es miembro. Search necesita distinguir esos tres casos para responder 403 a un
 // usuario ajeno al equipo en vez de tratarlo como corredor.
 //
-// Se extrajo de la lógica inline de Search sin cambiar su comportamiento ni su
-// número de consultas a la DB: IsTeamOwner se consulta siempre, y
-// GetTeamUserRole solo si no es owner (el owner puede no tener fila en
-// team_users en equipos creados antes de que se registrara su membresía).
+// Resuelve owner o membresía activa en una sola query. Si el team no existe el
+// rol es "": los endpoints de escritura conservan su 403 (no 404), igual que
+// antes del refactor.
 func (s *attendanceService) teamRoleFor(ctx *gin.Context, teamID, authUserID int64) (string, error) {
-	isOwner, err := s.attendanceDao.IsTeamOwner(ctx, teamID, authUserID)
-	if err != nil {
-		return "", err
-	}
-	if isOwner {
-		return string(constants.TeamUserRoleEntrenador), nil
-	}
-	role, err := s.attendanceDao.GetTeamUserRole(ctx, teamID, authUserID)
+	role, _, err := s.attendanceDao.EffectiveTeamRole(ctx, teamID, authUserID)
 	if err != nil {
 		return "", err
 	}

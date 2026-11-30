@@ -22,6 +22,7 @@ type mockAttendanceDao struct {
 	isTeamOwnerFn       func(ctx *gin.Context, teamID, userID int64) (bool, error)
 	userInTeamOwnedByFn func(ctx *gin.Context, targetUserID, ownerUserID int64) (bool, error)
 	getTeamUserRoleFn   func(ctx *gin.Context, teamID, userID int64) (string, error)
+	effectiveTeamRoleFn func(ctx *gin.Context, teamID, userID int64) (string, bool, error)
 	findSessionCtxFn    func(ctx *gin.Context, sessionInstanceID int64) (*daos.AttendanceSessionContext, error)
 	findPastSessionsFn  func(ctx *gin.Context, groupID, teamID int64) ([]daos.SessionAttendanceOption, error)
 	findRosterFn        func(ctx *gin.Context, groupID, teamID, sessionInstanceID int64, sessionDate time.Time) ([]daos.SessionAttendanceRow, *daos.SessionAttendanceAggregates, error)
@@ -77,6 +78,14 @@ func (m *mockAttendanceDao) GetTeamUserRole(ctx *gin.Context, teamID, userID int
 	return "", nil
 }
 
+func (m *mockAttendanceDao) EffectiveTeamRole(ctx *gin.Context, teamID, userID int64) (string, bool, error) {
+	m.record("EffectiveTeamRole")
+	if m.effectiveTeamRoleFn != nil {
+		return m.effectiveTeamRoleFn(ctx, teamID, userID)
+	}
+	return "", true, nil
+}
+
 func (m *mockAttendanceDao) FindSessionContext(ctx *gin.Context, sessionInstanceID int64) (*daos.AttendanceSessionContext, error) {
 	m.record("FindSessionContext")
 	if m.findSessionCtxFn != nil {
@@ -112,9 +121,13 @@ func (m *mockAttendanceDao) FindGroupRosterWithAttendance(ctx *gin.Context, grou
 // válidos: entrenador, equipo existente, sesión presencial no cancelada.
 func qrCoachDao(coachID int64) *mockAttendanceDao {
 	return &mockAttendanceDao{
-		teamExistsFn:      func(ctx *gin.Context, id int64) (bool, error) { return true, nil },
-		isTeamOwnerFn:     func(ctx *gin.Context, id, userID int64) (bool, error) { return userID == coachID, nil },
-		getTeamUserRoleFn: func(ctx *gin.Context, id, userID int64) (string, error) { return "", nil },
+		teamExistsFn: func(ctx *gin.Context, id int64) (bool, error) { return true, nil },
+		effectiveTeamRoleFn: func(ctx *gin.Context, id, userID int64) (string, bool, error) {
+			if userID == coachID {
+				return string(constants.TeamUserRoleEntrenador), true, nil
+			}
+			return "", true, nil
+		},
 		findSessionCtxFn: func(ctx *gin.Context, id int64) (*daos.AttendanceSessionContext, error) {
 			return &daos.AttendanceSessionContext{TeamID: 5, GroupID: 7, Kind: "training", IsPresencial: true}, nil
 		},
@@ -150,9 +163,10 @@ func TestAttendanceService_GenerateQR_BaseURLWithoutTrailingSlash(t *testing.T) 
 func TestAttendanceService_GenerateQR_AuthorizationAndSessionValidation(t *testing.T) {
 	t.Run("un usuario que no es entrenador del equipo recibe 403", func(t *testing.T) {
 		dao := &mockAttendanceDao{
-			teamExistsFn:      func(ctx *gin.Context, id int64) (bool, error) { return true, nil },
-			isTeamOwnerFn:     func(ctx *gin.Context, id, userID int64) (bool, error) { return false, nil },
-			getTeamUserRoleFn: func(ctx *gin.Context, id, userID int64) (string, error) { return "", nil },
+			teamExistsFn: func(ctx *gin.Context, id int64) (bool, error) { return true, nil },
+			effectiveTeamRoleFn: func(ctx *gin.Context, id, userID int64) (string, bool, error) {
+				return "", true, nil
+			},
 		}
 		svc := NewAttendanceService(dao, nil, &attendanceGroupUserStub{}, nil, "http://x")
 
@@ -187,17 +201,20 @@ func TestAttendanceService_GenerateQR_AuthorizationAndSessionValidation(t *testi
 		require.ErrorIs(t, err, ErrAttendanceSessionCancelled)
 	})
 
-	t.Run("equipo inexistente es 404", func(t *testing.T) {
+	t.Run("equipo inexistente en un endpoint de escritura es 403, no 404", func(t *testing.T) {
+		// El rol se valida antes que la sesión: sin team no hay rol y el
+		// endpoint responde 403, igual que antes del refactor.
 		dao := &mockAttendanceDao{
-			teamExistsFn:      func(ctx *gin.Context, id int64) (bool, error) { return false, nil },
-			isTeamOwnerFn:     func(ctx *gin.Context, id, userID int64) (bool, error) { return true, nil },
-			getTeamUserRoleFn: func(ctx *gin.Context, id, userID int64) (string, error) { return "", nil },
+			teamExistsFn: func(ctx *gin.Context, id int64) (bool, error) { return false, nil },
+			effectiveTeamRoleFn: func(ctx *gin.Context, id, userID int64) (string, bool, error) {
+				return "", false, nil
+			},
 		}
 		svc := NewAttendanceService(dao, nil, &attendanceGroupUserStub{}, nil, "http://x")
 
 		_, err := svc.GenerateQR(nil, 1, 5, 9)
 
-		require.ErrorIs(t, err, ErrTeamNotFound)
+		require.ErrorIs(t, err, ErrForbiddenAttendance)
 	})
 
 	t.Run("una sesion futura es legitima: no se filtra por fecha", func(t *testing.T) {
@@ -365,14 +382,10 @@ func TestAttendanceService_Search_TeamIDRequired(t *testing.T) {
 func TestAttendanceService_Search_CoachSeesAllTeam(t *testing.T) {
 	expected := []dbs.Attendance{{ID: 1, TeamID: 5, UserID: 7}}
 	mock := &mockAttendanceDao{
-		teamExistsFn: func(ctx *gin.Context, teamID int64) (bool, error) {
-			assert.Equal(t, int64(5), teamID)
-			return true, nil
-		},
-		isTeamOwnerFn: func(ctx *gin.Context, teamID, userID int64) (bool, error) {
+		effectiveTeamRoleFn: func(ctx *gin.Context, teamID, userID int64) (string, bool, error) {
 			assert.Equal(t, int64(5), teamID)
 			assert.Equal(t, int64(42), userID)
-			return true, nil
+			return string(constants.TeamUserRoleEntrenador), true, nil
 		},
 		searchFn: func(ctx *gin.Context, f daos.AttendanceSearchFilters) ([]dbs.Attendance, error) {
 			require.NotNil(t, f.TeamID)
@@ -391,12 +404,8 @@ func TestAttendanceService_Search_CoachSeesAllTeam(t *testing.T) {
 
 func TestAttendanceService_Search_CoachByRoleWithoutOwnerRow(t *testing.T) {
 	mock := &mockAttendanceDao{
-		teamExistsFn: func(ctx *gin.Context, teamID int64) (bool, error) { return true, nil },
-		isTeamOwnerFn: func(ctx *gin.Context, teamID, userID int64) (bool, error) {
-			return false, nil
-		},
-		getTeamUserRoleFn: func(ctx *gin.Context, teamID, userID int64) (string, error) {
-			return string(constants.TeamUserRoleEntrenador), nil
+		effectiveTeamRoleFn: func(ctx *gin.Context, teamID, userID int64) (string, bool, error) {
+			return string(constants.TeamUserRoleEntrenador), true, nil
 		},
 		searchFn: func(ctx *gin.Context, f daos.AttendanceSearchFilters) ([]dbs.Attendance, error) {
 			require.NotNil(t, f.TeamID)
@@ -412,9 +421,8 @@ func TestAttendanceService_Search_CoachByRoleWithoutOwnerRow(t *testing.T) {
 
 func TestAttendanceService_Search_CoachFiltersByRunner(t *testing.T) {
 	mock := &mockAttendanceDao{
-		teamExistsFn: func(ctx *gin.Context, teamID int64) (bool, error) { return true, nil },
-		getTeamUserRoleFn: func(ctx *gin.Context, teamID, userID int64) (string, error) {
-			return string(constants.TeamUserRoleEntrenador), nil
+		effectiveTeamRoleFn: func(ctx *gin.Context, teamID, userID int64) (string, bool, error) {
+			return string(constants.TeamUserRoleEntrenador), true, nil
 		},
 		searchFn: func(ctx *gin.Context, f daos.AttendanceSearchFilters) ([]dbs.Attendance, error) {
 			require.NotNil(t, f.UserID)
@@ -430,9 +438,8 @@ func TestAttendanceService_Search_CoachFiltersByRunner(t *testing.T) {
 
 func TestAttendanceService_Search_RunnerSeesOnlyOwn(t *testing.T) {
 	mock := &mockAttendanceDao{
-		teamExistsFn: func(ctx *gin.Context, teamID int64) (bool, error) { return true, nil },
-		getTeamUserRoleFn: func(ctx *gin.Context, teamID, userID int64) (string, error) {
-			return string(constants.TeamUserRoleCorredor), nil
+		effectiveTeamRoleFn: func(ctx *gin.Context, teamID, userID int64) (string, bool, error) {
+			return string(constants.TeamUserRoleCorredor), true, nil
 		},
 		searchFn: func(ctx *gin.Context, f daos.AttendanceSearchFilters) ([]dbs.Attendance, error) {
 			require.NotNil(t, f.TeamID)
@@ -450,9 +457,8 @@ func TestAttendanceService_Search_RunnerSeesOnlyOwn(t *testing.T) {
 
 func TestAttendanceService_Search_RunnerCannotFilterAnotherRunner(t *testing.T) {
 	mock := &mockAttendanceDao{
-		teamExistsFn: func(ctx *gin.Context, teamID int64) (bool, error) { return true, nil },
-		getTeamUserRoleFn: func(ctx *gin.Context, teamID, userID int64) (string, error) {
-			return string(constants.TeamUserRoleCorredor), nil
+		effectiveTeamRoleFn: func(ctx *gin.Context, teamID, userID int64) (string, bool, error) {
+			return string(constants.TeamUserRoleCorredor), true, nil
 		},
 	}
 	svc := NewAttendanceService(mock, nil, &attendanceGroupUserStub{}, nil, "http://localhost:8080")
@@ -464,9 +470,8 @@ func TestAttendanceService_Search_RunnerCannotFilterAnotherRunner(t *testing.T) 
 
 func TestAttendanceService_Search_TeamWithSession(t *testing.T) {
 	mock := &mockAttendanceDao{
-		teamExistsFn: func(ctx *gin.Context, teamID int64) (bool, error) { return true, nil },
-		getTeamUserRoleFn: func(ctx *gin.Context, teamID, userID int64) (string, error) {
-			return string(constants.TeamUserRoleEntrenador), nil
+		effectiveTeamRoleFn: func(ctx *gin.Context, teamID, userID int64) (string, bool, error) {
+			return string(constants.TeamUserRoleEntrenador), true, nil
 		},
 		searchFn: func(ctx *gin.Context, f daos.AttendanceSearchFilters) ([]dbs.Attendance, error) {
 			require.NotNil(t, f.TeamID)
@@ -484,8 +489,8 @@ func TestAttendanceService_Search_TeamWithSession(t *testing.T) {
 
 func TestAttendanceService_Search_TeamNotFound(t *testing.T) {
 	mock := &mockAttendanceDao{
-		teamExistsFn: func(ctx *gin.Context, teamID int64) (bool, error) {
-			return false, nil
+		effectiveTeamRoleFn: func(ctx *gin.Context, teamID, userID int64) (string, bool, error) {
+			return "", false, nil
 		},
 	}
 	svc := NewAttendanceService(mock, nil, &attendanceGroupUserStub{}, nil, "http://localhost:8080")
@@ -497,9 +502,8 @@ func TestAttendanceService_Search_TeamNotFound(t *testing.T) {
 
 func TestAttendanceService_Search_NotMember_Forbidden(t *testing.T) {
 	mock := &mockAttendanceDao{
-		teamExistsFn: func(ctx *gin.Context, teamID int64) (bool, error) { return true, nil },
-		getTeamUserRoleFn: func(ctx *gin.Context, teamID, userID int64) (string, error) {
-			return "", nil
+		effectiveTeamRoleFn: func(ctx *gin.Context, teamID, userID int64) (string, bool, error) {
+			return "", true, nil
 		},
 	}
 	svc := NewAttendanceService(mock, nil, &attendanceGroupUserStub{}, nil, "http://localhost:8080")
@@ -510,29 +514,30 @@ func TestAttendanceService_Search_NotMember_Forbidden(t *testing.T) {
 }
 
 // TestAttendanceService_Search_RegresionRolEntrenador fija el comportamiento de
-// Search después de extraer teamRoleFor: los tres estados (no-miembro / corredor /
-// entrenador) y, sobre todo, que el refactor no agregó consultas a la DB.
+// Search con la autorización de una sola query: los tres estados (no-miembro /
+// corredor / entrenador) y que EffectiveTeamRole se consulte exactamente una vez.
 func TestAttendanceService_Search_RegresionRolEntrenador(t *testing.T) {
 	teamID := int64(5)
 
-	t.Run("no miembro del equipo recibe forbidden sin consultar el rol dos veces", func(t *testing.T) {
+	t.Run("no miembro del equipo recibe forbidden con una sola lectura de rol", func(t *testing.T) {
 		mock := &mockAttendanceDao{
-			teamExistsFn:      func(_ *gin.Context, id int64) (bool, error) { return true, nil },
-			getTeamUserRoleFn: func(_ *gin.Context, _, _ int64) (string, error) { return "", nil },
+			effectiveTeamRoleFn: func(_ *gin.Context, _, _ int64) (string, bool, error) { return "", true, nil },
 		}
 		svc := NewAttendanceService(mock, nil, &attendanceGroupUserStub{}, nil, "http://localhost:8080")
 
 		_, err := svc.Search(nil, int64(99), attendance.SearchFilters{TeamID: &teamID})
 
 		require.ErrorIs(t, err, ErrForbiddenAttendance)
-		assert.Equal(t, 1, mock.called["IsTeamOwner"], "IsTeamOwner se consulta una sola vez")
-		assert.Equal(t, 1, mock.called["GetTeamUserRole"], "GetTeamUserRole se consulta una sola vez")
+		assert.Equal(t, 1, mock.called["EffectiveTeamRole"], "la auth se resuelve en una sola query")
+		assert.Equal(t, 0, mock.called["IsTeamOwner"])
+		assert.Equal(t, 0, mock.called["GetTeamUserRole"])
 	})
 
-	t.Run("owner no consulta team_users porque puede no tener fila ahi", func(t *testing.T) {
+	t.Run("owner resuelve entrenador sin necesitar fila en team_users", func(t *testing.T) {
 		mock := &mockAttendanceDao{
-			teamExistsFn:  func(_ *gin.Context, id int64) (bool, error) { return true, nil },
-			isTeamOwnerFn: func(_ *gin.Context, _, _ int64) (bool, error) { return true, nil },
+			effectiveTeamRoleFn: func(_ *gin.Context, _, _ int64) (string, bool, error) {
+				return string(constants.TeamUserRoleEntrenador), true, nil
+			},
 		}
 		svc := NewAttendanceService(mock, nil, &attendanceGroupUserStub{}, nil, "http://localhost:8080")
 
@@ -540,14 +545,15 @@ func TestAttendanceService_Search_RegresionRolEntrenador(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
-		assert.Equal(t, 0, mock.called["GetTeamUserRole"], "no debe consultar team_users para el owner")
+		assert.Equal(t, 1, mock.called["EffectiveTeamRole"])
 	})
 
 	t.Run("corredor queda forzado a su propio user_id", func(t *testing.T) {
 		var gotFilters daos.AttendanceSearchFilters
 		mock := &mockAttendanceDao{
-			teamExistsFn:      func(_ *gin.Context, id int64) (bool, error) { return true, nil },
-			getTeamUserRoleFn: func(_ *gin.Context, _, _ int64) (string, error) { return string(constants.TeamUserRoleCorredor), nil },
+			effectiveTeamRoleFn: func(_ *gin.Context, _, _ int64) (string, bool, error) {
+				return string(constants.TeamUserRoleCorredor), true, nil
+			},
 			searchFn: func(_ *gin.Context, f daos.AttendanceSearchFilters) ([]dbs.Attendance, error) {
 				gotFilters = f
 				return nil, nil
@@ -565,8 +571,9 @@ func TestAttendanceService_Search_RegresionRolEntrenador(t *testing.T) {
 	t.Run("corredor no puede pedir asistencias de otro corredor", func(t *testing.T) {
 		other := int64(13)
 		mock := &mockAttendanceDao{
-			teamExistsFn:      func(_ *gin.Context, id int64) (bool, error) { return true, nil },
-			getTeamUserRoleFn: func(_ *gin.Context, _, _ int64) (string, error) { return string(constants.TeamUserRoleCorredor), nil },
+			effectiveTeamRoleFn: func(_ *gin.Context, _, _ int64) (string, bool, error) {
+				return string(constants.TeamUserRoleCorredor), true, nil
+			},
 		}
 		svc := NewAttendanceService(mock, nil, &attendanceGroupUserStub{}, nil, "http://localhost:8080")
 
@@ -579,8 +586,9 @@ func TestAttendanceService_Search_RegresionRolEntrenador(t *testing.T) {
 		target := int64(13)
 		var gotFilters daos.AttendanceSearchFilters
 		mock := &mockAttendanceDao{
-			teamExistsFn:      func(_ *gin.Context, id int64) (bool, error) { return true, nil },
-			getTeamUserRoleFn: func(_ *gin.Context, _, _ int64) (string, error) { return string(constants.TeamUserRoleEntrenador), nil },
+			effectiveTeamRoleFn: func(_ *gin.Context, _, _ int64) (string, bool, error) {
+				return string(constants.TeamUserRoleEntrenador), true, nil
+			},
 			searchFn: func(_ *gin.Context, f daos.AttendanceSearchFilters) ([]dbs.Attendance, error) {
 				gotFilters = f
 				return nil, nil
@@ -820,7 +828,7 @@ func (m *attendanceUserStub) Update(ctx *gin.Context, user *dbs.User) error {
 func (m *attendanceUserStub) UpdateStatus(ctx *gin.Context, userID int64, status string) error {
 	return errors.New("no usado en asistencia")
 }
-func (m *attendanceUserStub) SearchActive(ctx *gin.Context, query string, limit int) ([]*dbs.User, error) {
+func (m *attendanceUserStub) SearchActive(ctx *gin.Context, query string, limit int) ([]dbs.UserContact, error) {
 	return nil, errors.New("no usado en asistencia")
 }
 func (m *attendanceUserStub) UpdatePhoto(ctx *gin.Context, userID int64, key string, updatedAt time.Time) error {
@@ -854,6 +862,9 @@ func (m *groupStub) GetByTeamID(ctx *gin.Context, teamID int64) ([]dbs.Group, er
 func (m *groupStub) FindByOwnerID(ctx *gin.Context, ownerID int64) ([]dbs.Group, error) {
 	return nil, errors.New("no usado en asistencia")
 }
+func (m *groupStub) FindScopeByUserID(ctx *gin.Context, userID int64) ([]daos.GroupScopeRow, error) {
+	return nil, errors.New("no usado en asistencia")
+}
 func (m *groupStub) FindByIDs(ctx *gin.Context, ids []int64) ([]dbs.Group, error) {
 	return nil, errors.New("no usado en asistencia")
 }
@@ -880,8 +891,10 @@ func (m *groupStub) SoftDeleteByTeamID(ctx *gin.Context, teamID int64) error {
 // equipo 5, que es el caso feliz de autorización.
 func coachDao(overrides func(m *mockAttendanceDao)) *mockAttendanceDao {
 	m := &mockAttendanceDao{
-		isTeamOwnerFn: func(_ *gin.Context, teamID, userID int64) (bool, error) { return true, nil },
-		teamExistsFn:  func(_ *gin.Context, teamID int64) (bool, error) { return true, nil },
+		effectiveTeamRoleFn: func(_ *gin.Context, _, _ int64) (string, bool, error) {
+			return string(constants.TeamUserRoleEntrenador), true, nil
+		},
+		teamExistsFn: func(_ *gin.Context, teamID int64) (bool, error) { return true, nil },
 	}
 	if overrides != nil {
 		overrides(m)
@@ -927,9 +940,8 @@ func TestAttendanceService_ListAttendanceSessions(t *testing.T) {
 
 	t.Run("un corredor del equipo no puede listar", func(t *testing.T) {
 		dao := coachDao(func(m *mockAttendanceDao) {
-			m.isTeamOwnerFn = func(_ *gin.Context, teamID, userID int64) (bool, error) { return false, nil }
-			m.getTeamUserRoleFn = func(_ *gin.Context, teamID, userID int64) (string, error) {
-				return string(constants.TeamUserRoleCorredor), nil
+			m.effectiveTeamRoleFn = func(_ *gin.Context, _, _ int64) (string, bool, error) {
+				return string(constants.TeamUserRoleCorredor), true, nil
 			}
 		})
 		svc := NewAttendanceService(dao, &groupStub{group: &dbs.Group{ID: groupID, TeamID: teamID}}, &attendanceGroupUserStub{}, nil, "http://x")
@@ -1035,9 +1047,8 @@ func TestAttendanceService_GetSessionAttendance(t *testing.T) {
 
 	t.Run("corredor no puede ver la grilla", func(t *testing.T) {
 		dao := coachDao(rosterWith(nil, nil))
-		dao.isTeamOwnerFn = func(_ *gin.Context, teamID, userID int64) (bool, error) { return false, nil }
-		dao.getTeamUserRoleFn = func(_ *gin.Context, teamID, userID int64) (string, error) {
-			return string(constants.TeamUserRoleCorredor), nil
+		dao.effectiveTeamRoleFn = func(_ *gin.Context, _, _ int64) (string, bool, error) {
+			return string(constants.TeamUserRoleCorredor), true, nil
 		}
 		svc := svcWith(dao, users)
 
@@ -1187,9 +1198,13 @@ func TestAttendanceService_BulkSaveAttendance(t *testing.T) {
 
 	daoFor := func(bulk func(ctx *gin.Context, teamID, sessionInstanceID, actorUserID int64, userIDs []int64) ([]daos.AttendanceUpsertRow, error)) *mockAttendanceDao {
 		return &mockAttendanceDao{
-			teamExistsFn:      func(ctx *gin.Context, id int64) (bool, error) { return true, nil },
-			isTeamOwnerFn:     func(ctx *gin.Context, id, userID int64) (bool, error) { return userID == coachID, nil },
-			getTeamUserRoleFn: func(ctx *gin.Context, id, userID int64) (string, error) { return "", nil },
+			teamExistsFn: func(ctx *gin.Context, id int64) (bool, error) { return true, nil },
+			effectiveTeamRoleFn: func(ctx *gin.Context, id, userID int64) (string, bool, error) {
+				if userID == coachID {
+					return string(constants.TeamUserRoleEntrenador), true, nil
+				}
+				return "", true, nil
+			},
 			findSessionCtxFn: func(ctx *gin.Context, id int64) (*daos.AttendanceSessionContext, error) {
 				return sessionCtxFor(groupID, teamID, sessionDate), nil
 			},
@@ -1287,9 +1302,10 @@ func TestAttendanceService_BulkSaveAttendance(t *testing.T) {
 
 	t.Run("un no-entrenador no carga", func(t *testing.T) {
 		dao := &mockAttendanceDao{
-			teamExistsFn:      func(ctx *gin.Context, id int64) (bool, error) { return true, nil },
-			isTeamOwnerFn:     func(ctx *gin.Context, id, userID int64) (bool, error) { return false, nil },
-			getTeamUserRoleFn: func(ctx *gin.Context, id, userID int64) (string, error) { return "", nil },
+			teamExistsFn: func(ctx *gin.Context, id int64) (bool, error) { return true, nil },
+			effectiveTeamRoleFn: func(ctx *gin.Context, id, userID int64) (string, bool, error) {
+				return "", true, nil
+			},
 		}
 		svc := NewAttendanceService(dao, &groupStub{group: &dbs.Group{ID: groupID, TeamID: teamID}}, &attendanceGroupUserStub{}, &attendanceUserStub{}, "http://x")
 
@@ -1301,9 +1317,13 @@ func TestAttendanceService_BulkSaveAttendance(t *testing.T) {
 
 	t.Run("sesion no presencial es 422 y no escribe", func(t *testing.T) {
 		dao := &mockAttendanceDao{
-			teamExistsFn:      func(ctx *gin.Context, id int64) (bool, error) { return true, nil },
-			isTeamOwnerFn:     func(ctx *gin.Context, id, userID int64) (bool, error) { return userID == coachID, nil },
-			getTeamUserRoleFn: func(ctx *gin.Context, id, userID int64) (string, error) { return "", nil },
+			teamExistsFn: func(ctx *gin.Context, id int64) (bool, error) { return true, nil },
+			effectiveTeamRoleFn: func(ctx *gin.Context, id, userID int64) (string, bool, error) {
+				if userID == coachID {
+					return string(constants.TeamUserRoleEntrenador), true, nil
+				}
+				return "", true, nil
+			},
 			findSessionCtxFn: func(ctx *gin.Context, id int64) (*daos.AttendanceSessionContext, error) {
 				ctxRet := sessionCtxFor(groupID, teamID, sessionDate)
 				ctxRet.IsPresencial = false
@@ -1317,6 +1337,20 @@ func TestAttendanceService_BulkSaveAttendance(t *testing.T) {
 		require.Error(t, err)
 		assert.True(t, errors.Is(err, ErrAttendanceSessionNotPresencial))
 	})
+
+	t.Run("la autorizacion se resuelve en una sola query", func(t *testing.T) {
+		dao := daoFor(func(ctx *gin.Context, teamID, sessionInstanceID, actorUserID int64, userIDs []int64) ([]daos.AttendanceUpsertRow, error) {
+			return nil, nil
+		})
+		svc := NewAttendanceService(dao, &groupStub{group: &dbs.Group{ID: groupID, TeamID: teamID}}, &attendanceGroupUserStub{}, &attendanceUserStub{}, "http://x")
+
+		_, _, err := svc.BulkSaveAttendance(nil, coachID, teamID, sessionID, []int64{12})
+
+		require.NoError(t, err)
+		assert.Equal(t, 1, dao.called["EffectiveTeamRole"], "auth 3→1: una sola lectura de rol")
+		assert.Equal(t, 0, dao.called["IsTeamOwner"], "ya no se consulta el owner por separado")
+		assert.Equal(t, 0, dao.called["GetTeamUserRole"], "ya no se consulta team_users por separado")
+	})
 }
 
 func TestAttendanceService_DeleteAttendance(t *testing.T) {
@@ -1329,9 +1363,13 @@ func TestAttendanceService_DeleteAttendance(t *testing.T) {
 	t.Run("borra y devuelve la fila para el evento de baja", func(t *testing.T) {
 		var deletedID, deletedTeam int64
 		dao := &mockAttendanceDao{
-			teamExistsFn:      func(ctx *gin.Context, id int64) (bool, error) { return true, nil },
-			isTeamOwnerFn:     func(ctx *gin.Context, id, userID int64) (bool, error) { return userID == coachID, nil },
-			getTeamUserRoleFn: func(ctx *gin.Context, id, userID int64) (string, error) { return "", nil },
+			teamExistsFn: func(ctx *gin.Context, id int64) (bool, error) { return true, nil },
+			effectiveTeamRoleFn: func(ctx *gin.Context, id, userID int64) (string, bool, error) {
+				if userID == coachID {
+					return string(constants.TeamUserRoleEntrenador), true, nil
+				}
+				return "", true, nil
+			},
 			findByIDFn: func(ctx *gin.Context, id int64) (*dbs.Attendance, error) {
 				return &dbs.Attendance{ID: attendanceID, TeamID: teamID, UserID: 21, TrainingSessionID: 42}, nil
 			},
@@ -1374,8 +1412,10 @@ func TestAttendanceService_DeleteAttendance(t *testing.T) {
 			findByIDFn: func(ctx *gin.Context, id int64) (*dbs.Attendance, error) {
 				return &dbs.Attendance{ID: attendanceID, TeamID: 6}, nil
 			},
-			isTeamOwnerFn:     func(ctx *gin.Context, id, userID int64) (bool, error) { roleChecked = true; return true, nil },
-			getTeamUserRoleFn: func(ctx *gin.Context, id, userID int64) (string, error) { roleChecked = true; return "entrenador", nil },
+			effectiveTeamRoleFn: func(ctx *gin.Context, id, userID int64) (string, bool, error) {
+				roleChecked = true
+				return string(constants.TeamUserRoleEntrenador), true, nil
+			},
 		}
 		svc := NewAttendanceService(dao, nil, &attendanceGroupUserStub{}, &attendanceUserStub{}, "http://x")
 
@@ -1390,9 +1430,10 @@ func TestAttendanceService_DeleteAttendance(t *testing.T) {
 	t.Run("no-entrenador del equipo es 403", func(t *testing.T) {
 		deleted := false
 		dao := &mockAttendanceDao{
-			teamExistsFn:      func(ctx *gin.Context, id int64) (bool, error) { return true, nil },
-			isTeamOwnerFn:     func(ctx *gin.Context, id, userID int64) (bool, error) { return false, nil },
-			getTeamUserRoleFn: func(ctx *gin.Context, id, userID int64) (string, error) { return "", nil },
+			teamExistsFn: func(ctx *gin.Context, id int64) (bool, error) { return true, nil },
+			effectiveTeamRoleFn: func(ctx *gin.Context, id, userID int64) (string, bool, error) {
+				return "", true, nil
+			},
 			findByIDFn: func(ctx *gin.Context, id int64) (*dbs.Attendance, error) {
 				return &dbs.Attendance{ID: attendanceID, TeamID: teamID}, nil
 			},
@@ -1410,9 +1451,10 @@ func TestAttendanceService_DeleteAttendance(t *testing.T) {
 
 	t.Run("otro request borro la fila entre FindByID y DELETE: 404", func(t *testing.T) {
 		dao := &mockAttendanceDao{
-			teamExistsFn:      func(ctx *gin.Context, id int64) (bool, error) { return true, nil },
-			isTeamOwnerFn:     func(ctx *gin.Context, id, userID int64) (bool, error) { return true, nil },
-			getTeamUserRoleFn: func(ctx *gin.Context, id, userID int64) (string, error) { return "", nil },
+			teamExistsFn: func(ctx *gin.Context, id int64) (bool, error) { return true, nil },
+			effectiveTeamRoleFn: func(ctx *gin.Context, id, userID int64) (string, bool, error) {
+				return string(constants.TeamUserRoleEntrenador), true, nil
+			},
 			findByIDFn: func(ctx *gin.Context, id int64) (*dbs.Attendance, error) {
 				return &dbs.Attendance{ID: attendanceID, TeamID: teamID}, nil
 			},

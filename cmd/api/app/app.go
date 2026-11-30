@@ -378,7 +378,7 @@ func NewApplication() *Application {
 	// dashboardDao ya lo recibe resuelto — ningún DAO del dashboard acepta un
 	// group_id crudo.
 	dashboardDao := daos.NewDashboardDao(db)
-	dashboardScopeService := services.NewDashboardScopeService(groupDao, groupUserDao, teamDao)
+	dashboardScopeService := services.NewDashboardScopeService(groupDao, teamDao)
 	dashboardService := services.NewDashboardService(dashboardDao, dashboardScopeService, userDao, groupUserDao)
 	dashboardController := controllers.NewDashboardController(dashboardService)
 	trainerHomeKpisService := services.NewTrainerHomeKpisService(

@@ -23,7 +23,7 @@ import (
 func (s *seeder) verify(days []seededDay, planned []plannedSeries) error {
 	dashboardService := services.NewDashboardService(
 		daos.NewDashboardDao(s.db),
-		services.NewDashboardScopeService(daos.NewGroupDao(s.db), daos.NewGroupUserDao(s.db), daos.NewTeamDao(s.db)),
+		services.NewDashboardScopeService(daos.NewGroupDao(s.db), daos.NewTeamDao(s.db)),
 		daos.NewUserDao(s.db),
 		daos.NewGroupUserDao(s.db),
 	)
