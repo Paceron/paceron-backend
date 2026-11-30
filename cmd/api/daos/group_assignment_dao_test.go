@@ -250,6 +250,79 @@ func TestGroupCalendarDayDao_UpdateDatesForShift(t *testing.T) {
 
 func strPtrCal(s string) *string { return &s }
 
+func TestGroupAssignmentDao_FindWithTeamBySessionInstanceID(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewGroupAssignmentDao(db)
+	group := setupCalendarGroup(t, db, "fwtm")
+	inst := &dbs.SessionInstance{Name: "con team"}
+	require.NoError(t, db.Create(inst).Error)
+	day := &dbs.GroupAssignment{
+		GroupID:           group.ID,
+		Date:              time.Date(2027, 3, 10, 0, 0, 0, 0, time.UTC),
+		Kind:              "training",
+		SessionInstanceID: &inst.ID,
+	}
+	require.NoError(t, db.Create(day).Error)
+
+	found, teamID, err := dao.FindWithTeamBySessionInstanceID(nil, inst.ID)
+
+	require.NoError(t, err)
+	require.NotNil(t, found)
+	assert.Equal(t, day.ID, found.ID)
+	assert.Equal(t, group.ID, found.GroupID)
+	require.NotNil(t, teamID)
+	assert.Equal(t, group.TeamID, *teamID)
+}
+
+func TestGroupAssignmentDao_FindWithTeamBySessionInstanceID_NoAssignment(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewGroupAssignmentDao(db)
+
+	found, teamID, err := dao.FindWithTeamBySessionInstanceID(nil, 999999)
+
+	require.NoError(t, err)
+	assert.Nil(t, found)
+	assert.Nil(t, teamID)
+}
+
+func TestGroupAssignmentDao_FindWithTeamBySessionInstanceID_SoftDeleted(t *testing.T) {
+	cases := []struct {
+		name      string
+		deleteSQL string
+	}{
+		{"group", "UPDATE groups SET deleted_at = NOW() WHERE id = ?"},
+		{"team", "UPDATE teams SET deleted_at = NOW() WHERE id = ?"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			db := testutils.SetupTestDB(t)
+			dao := NewGroupAssignmentDao(db)
+			group := setupCalendarGroup(t, db, "fwtms"+tc.name)
+			inst := &dbs.SessionInstance{Name: "soft team " + tc.name}
+			require.NoError(t, db.Create(inst).Error)
+			day := &dbs.GroupAssignment{
+				GroupID:           group.ID,
+				Date:              time.Date(2027, 3, 10, 0, 0, 0, 0, time.UTC),
+				Kind:              "training",
+				SessionInstanceID: &inst.ID,
+			}
+			require.NoError(t, db.Create(day).Error)
+
+			target := group.ID
+			if tc.name == "team" {
+				target = group.TeamID
+			}
+			require.NoError(t, db.Exec(tc.deleteSQL, target).Error)
+
+			found, teamID, err := dao.FindWithTeamBySessionInstanceID(nil, inst.ID)
+
+			require.NoError(t, err)
+			require.NotNil(t, found, "el día se conserva")
+			assert.Nil(t, teamID, "un grupo o team soft-deleted no expone team activo")
+		})
+	}
+}
+
 // insertAssignment inserta UNA asignación y devuelve solo el error: espejo del
 // helper del paquete services, para el seteo de los tests del DAO.
 func insertAssignment(dao GroupAssignmentDaoInterface, row *dbs.GroupAssignment) error {

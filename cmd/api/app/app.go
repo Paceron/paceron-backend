@@ -61,11 +61,13 @@ type Application struct {
 	trainerHomeKpisController   controllers.TrainerHomeKpisController
 	sessionMessageController    controllers.SessionMessageController
 	runnerSessionController     controllers.RunnerSessionController
-	streakController            controllers.StreakController
-	gamificationSeenController  controllers.GamificationSeenController
-	achievementsController      controllers.AchievementsController
-	leaderboardController       controllers.LeaderboardController
-	competitionController       controllers.CompetitionController
+	// Estado batch de participantes de la pantalla en vivo (session-participants-status).
+	sessionParticipantsStatusController controllers.SessionParticipantsStatusController
+	streakController                    controllers.StreakController
+	gamificationSeenController          controllers.GamificationSeenController
+	achievementsController              controllers.AchievementsController
+	leaderboardController               controllers.LeaderboardController
+	competitionController               controllers.CompetitionController
 	// Gateway WebSocket (ws-gateway-sesiones): hub + authorizer session:{id} + orígenes CORS.
 	realtimeGateway *realtime.Gateway
 }
@@ -392,49 +394,59 @@ func NewApplication() *Application {
 
 	runnerSessionController := controllers.NewRunnerSessionController(runnerSessionService, presencialSessionService, realtimeNotifier, streakTrigger, achievementsService)
 
+	// Estado batch de participantes de la sesión en vivo
+	// (session-participants-status): cinco lecturas constantes, reutilizando
+	// los DAOs de calendario, roster, runner_session y feedback ya construidos.
+	teamMembershipDao := daos.NewTeamMembershipDao(db)
+	sessionParticipantsStatusService := services.NewSessionParticipantsStatusService(
+		groupAssignmentDao, groupUserDao, teamMembershipDao, runnerSessionDao, workoutFeedbackDao,
+	)
+	sessionParticipantsStatusController := controllers.NewSessionParticipantsStatusController(sessionParticipantsStatusService)
+
 	return &Application{
-		pingController:               controllers.NewPingController(),
-		userController:               userController,
-		authController:               authController,
-		exampleWeatherController:     exampleWeatherController,
-		userWeatherController:        userWeatherController,
-		permissionController:         permissionController,
-		tierController:               tierController,
-		roleController:               roleController,
-		tierPermissionController:     tierPermissionController,
-		userRoleController:           userRoleController,
-		permissionsQueryController:   permissionsQueryController,
-		passwordResetController:      passwordResetController,
-		teamController:               teamController,
-		groupController:              groupController,
-		teamUserController:           teamUserController,
-		groupUserController:          groupUserController,
-		invitationController:         invitationController,
-		joinRequestController:        joinRequestController,
-		exerciseController:           exerciseController,
-		sessionController:            sessionController,
-		trainingPlanController:       trainingPlanController,
-		calendarController:           calendarController,
-		pushTokenController:          pushTokenController,
-		paymentController:            paymentController,
-		paymentHistoryController:     paymentHistoryController,
-		activityComparisonController: activityComparisonController,
-		tierSubscriptionController:   tierSubscriptionController,
-		mpConnectController:          mpConnectController,
-		platformSettingController:    platformSettingController,
-		teamSubscriptionController:   teamSubscriptionController,
-		teamConfigurationController:  teamConfigurationController,
-		attendanceController:         attendanceController,
-		workoutFeedbackController:    workoutFeedbackController,
-		dashboardController:          dashboardController,
-		trainerHomeKpisController:    trainerHomeKpisController,
-		sessionMessageController:     sessionMessageController,
-		runnerSessionController:      runnerSessionController,
-		streakController:             streakController,
-		gamificationSeenController:   gamificationSeenController,
-		achievementsController:       achievementsController,
-		leaderboardController:        leaderboardController,
-		competitionController:        competitionController,
-		realtimeGateway:              realtimeGateway,
+		pingController:                      controllers.NewPingController(),
+		userController:                      userController,
+		authController:                      authController,
+		exampleWeatherController:            exampleWeatherController,
+		userWeatherController:               userWeatherController,
+		permissionController:                permissionController,
+		tierController:                      tierController,
+		roleController:                      roleController,
+		tierPermissionController:            tierPermissionController,
+		userRoleController:                  userRoleController,
+		permissionsQueryController:          permissionsQueryController,
+		passwordResetController:             passwordResetController,
+		teamController:                      teamController,
+		groupController:                     groupController,
+		teamUserController:                  teamUserController,
+		groupUserController:                 groupUserController,
+		invitationController:                invitationController,
+		joinRequestController:               joinRequestController,
+		exerciseController:                  exerciseController,
+		sessionController:                   sessionController,
+		trainingPlanController:              trainingPlanController,
+		calendarController:                  calendarController,
+		pushTokenController:                 pushTokenController,
+		paymentController:                   paymentController,
+		paymentHistoryController:            paymentHistoryController,
+		activityComparisonController:        activityComparisonController,
+		tierSubscriptionController:          tierSubscriptionController,
+		mpConnectController:                 mpConnectController,
+		platformSettingController:           platformSettingController,
+		teamSubscriptionController:          teamSubscriptionController,
+		teamConfigurationController:         teamConfigurationController,
+		attendanceController:                attendanceController,
+		workoutFeedbackController:           workoutFeedbackController,
+		dashboardController:                 dashboardController,
+		trainerHomeKpisController:           trainerHomeKpisController,
+		sessionMessageController:            sessionMessageController,
+		runnerSessionController:             runnerSessionController,
+		sessionParticipantsStatusController: sessionParticipantsStatusController,
+		streakController:                    streakController,
+		gamificationSeenController:          gamificationSeenController,
+		achievementsController:              achievementsController,
+		leaderboardController:               leaderboardController,
+		competitionController:               competitionController,
+		realtimeGateway:                     realtimeGateway,
 	}
 }

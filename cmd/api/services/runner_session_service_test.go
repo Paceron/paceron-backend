@@ -20,6 +20,7 @@ type mockRunnerSessionDao struct {
 	sessionInstanceExistsFn   func(ctx *gin.Context, sessionInstanceID int64) (bool, error)
 	createFn                  func(ctx *gin.Context, rs *dbs.RunnerSession) (bool, error)
 	getBySessionAthleteFn     func(ctx *gin.Context, sessionInstanceID, athleteUserID int64) (*dbs.RunnerSession, error)
+	findBySessionInstanceIDFn func(ctx *gin.Context, sessionInstanceID int64) ([]dbs.RunnerSession, error)
 	updateStatusFn            func(ctx *gin.Context, runnerSessionID int64, to string, fromStatuses []string, endDate time.Time) (*dbs.RunnerSession, error)
 	teamExistsFn              func(ctx *gin.Context, teamID int64) (bool, error)
 	existsUserInTeamOwnedByFn func(ctx *gin.Context, targetUserID, ownerUserID int64) (bool, error)
@@ -49,6 +50,13 @@ func (m *mockRunnerSessionDao) GetBySessionAndAthlete(ctx *gin.Context, sessionI
 func (m *mockRunnerSessionDao) UpdateStatus(ctx *gin.Context, runnerSessionID int64, to string, fromStatuses []string, endDate time.Time) (*dbs.RunnerSession, error) {
 	if m.updateStatusFn != nil {
 		return m.updateStatusFn(ctx, runnerSessionID, to, fromStatuses, endDate)
+	}
+	return nil, nil
+}
+
+func (m *mockRunnerSessionDao) FindBySessionInstanceID(ctx *gin.Context, sessionInstanceID int64) ([]dbs.RunnerSession, error) {
+	if m.findBySessionInstanceIDFn != nil {
+		return m.findBySessionInstanceIDFn(ctx, sessionInstanceID)
 	}
 	return nil, nil
 }

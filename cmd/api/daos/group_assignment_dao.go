@@ -78,6 +78,11 @@ type GroupAssignmentDaoInterface interface {
 	// grupo o el team no existen o están soft-deleted, owner queda nil. Día
 	// nil cuando la instancia no tiene calendario.
 	FindWithTeamOwnerBySessionInstanceID(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, *int64, error)
+	// FindWithTeamBySessionInstanceID resuelve en una sola consulta el día de
+	// la instancia junto con el team activo de su grupo. teamID queda nil si
+	// el grupo o el team no existen o están soft-deleted; el día se conserva
+	// (el servicio lo mapea a 404).
+	FindWithTeamBySessionInstanceID(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, *int64, error)
 	// SetPresencialOpenedAt marca la apertura presencial del día solo si
 	// presencial_opened_at está NULL (guard SQL idempotente, D5 sin reopen).
 	// Devuelve la fila post-write vía RETURNING y true si esta llamada hizo
@@ -452,6 +457,32 @@ LIMIT 1`, sessionInstanceID).Scan(&row)
 		return nil, nil, nil
 	}
 	return &row.GroupAssignment, row.TeamOwnerID, nil
+}
+
+// FindWithTeamBySessionInstanceID resuelve día + team activo en una sola
+// lectura. El join con groups exige grupo vivo; teams aporta el team_id solo si
+// está vivo, así que un grupo/team soft-deleted deja teamID nil sin perder el
+// día (el servicio responde 404).
+func (d *groupAssignmentDao) FindWithTeamBySessionInstanceID(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, *int64, error) {
+	var row struct {
+		dbs.GroupAssignment
+		TeamID *int64 `gorm:"column:team_id"`
+	}
+	res := contextDB(ctx, d.DB).Raw(`
+SELECT d.*, t.id AS team_id
+FROM group_assignments d
+LEFT JOIN groups g ON g.id = d.group_id AND g.deleted_at IS NULL
+LEFT JOIN teams t ON t.id = g.team_id AND t.deleted_at IS NULL
+WHERE d.session_instance_id = ?
+ORDER BY d.id
+LIMIT 1`, sessionInstanceID).Scan(&row)
+	if res.Error != nil {
+		return nil, nil, fmt.Errorf("error finding calendar day with team: %w", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return nil, nil, nil
+	}
+	return &row.GroupAssignment, row.TeamID, nil
 }
 
 // SetPresencialOpenedAt marca la apertura presencial: la query solo impacta

@@ -61,6 +61,19 @@ type WorkoutFeedbackHistoryFilters struct {
 	AthleteFilterUserID *int64
 }
 
+// WorkoutFeedbackMinimal es la proyección mínima de feedback activo que consume
+// la pantalla en vivo de participantes (sin campos de revisión ni puntos GPS).
+type WorkoutFeedbackMinimal struct {
+	ID                 int64      `gorm:"column:id"`
+	AssignedSessionID  int64      `gorm:"column:assigned_session_id"`
+	AssignedExerciseID int64      `gorm:"column:assigned_exercise_id"`
+	AthleteUserID      int64      `gorm:"column:athlete_user_id"`
+	SetNumber          int        `gorm:"column:set_number"`
+	CompletionStatus   *string    `gorm:"column:completion_status"`
+	UpdatedAt          time.Time  `gorm:"column:updated_at"`
+	EndedAt            *time.Time `gorm:"column:ended_at"`
+}
+
 // WorkoutFeedbackDAOInterface define las operaciones de acceso a datos para
 // feedbacks de entrenamiento.
 type WorkoutFeedbackDAOInterface interface {
@@ -86,6 +99,10 @@ type WorkoutFeedbackDAOInterface interface {
 	// un atleta en particular si viene), ordenados por (assigned_exercise_id,
 	// set_number, id) — el orden de la pantalla de revisión por ejercicio/serie.
 	GetBySession(ctx *gin.Context, sessionInstanceID int64, athleteUserID *int64) ([]dbs.WorkoutFeedback, error)
+	// FindMinimalBySession devuelve el feedback activo de la sesión con solo
+	// las columnas del feed en vivo, ordenado por (athlete_user_id,
+	// assigned_exercise_id, set_number, id).
+	FindMinimalBySession(ctx *gin.Context, sessionInstanceID int64) ([]WorkoutFeedbackMinimal, error)
 
 	// BulkCreatePoints inserta en un solo batch los puntos del recorrido de una
 	// serie. Idempotente por (feedback_id, "order") vía el índice único
@@ -380,6 +397,22 @@ func (d *workoutFeedbackDao) GetBySession(ctx *gin.Context, sessionInstanceID in
 		return nil, err
 	}
 	return feedbacks, nil
+}
+
+// FindMinimalBySession proyecta solo los campos del feed en vivo. El orden es
+// determinista (atleta, ejercicio, serie, id) y el filtro de atletas del roster
+// lo aplica el servicio.
+func (d *workoutFeedbackDao) FindMinimalBySession(ctx *gin.Context, sessionInstanceID int64) ([]WorkoutFeedbackMinimal, error) {
+	rows := make([]WorkoutFeedbackMinimal, 0)
+	err := contextDB(ctx, d.DB).Model(&dbs.WorkoutFeedback{}).
+		Select("id, assigned_session_id, assigned_exercise_id, athlete_user_id, set_number, completion_status, updated_at, ended_at").
+		Where("assigned_session_id = ? AND deleted_at IS NULL", sessionInstanceID).
+		Order("athlete_user_id, assigned_exercise_id, set_number, id").
+		Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("error listing minimal session feedback: %w", err)
+	}
+	return rows, nil
 }
 
 // attachPointsCounts llena PointsCount en cada feedback con un solo COUNT

@@ -42,6 +42,7 @@ type mockGroupCalendarDao struct {
 	updateDatesForShiftFn      func(ctx *gin.Context, groupID int64, oldDate, newDate time.Time) error
 	findBySessionInstanceIDFn  func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, error)
 	findWithTeamOwnerFn        func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, *int64, error)
+	findWithTeamFn             func(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, *int64, error)
 	setPresencialOpenedAtFn    func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupAssignment, bool, error)
 	setPresencialClosedAtFn    func(ctx *gin.Context, dayID int64, at time.Time) (*dbs.GroupAssignment, bool, error)
 }
@@ -182,6 +183,13 @@ func (m *mockGroupCalendarDao) FindBySessionInstanceID(ctx *gin.Context, session
 func (m *mockGroupCalendarDao) FindWithTeamOwnerBySessionInstanceID(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, *int64, error) {
 	if m.findWithTeamOwnerFn != nil {
 		return m.findWithTeamOwnerFn(ctx, sessionInstanceID)
+	}
+	day, err := m.FindBySessionInstanceID(ctx, sessionInstanceID)
+	return day, nil, err
+}
+func (m *mockGroupCalendarDao) FindWithTeamBySessionInstanceID(ctx *gin.Context, sessionInstanceID int64) (*dbs.GroupAssignment, *int64, error) {
+	if m.findWithTeamFn != nil {
+		return m.findWithTeamFn(ctx, sessionInstanceID)
 	}
 	day, err := m.FindBySessionInstanceID(ctx, sessionInstanceID)
 	return day, nil, err

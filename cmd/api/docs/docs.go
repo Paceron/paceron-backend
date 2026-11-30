@@ -5495,6 +5495,65 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/session-instances/{id}/participants-status": {
+            "get": {
+                "description": "Devuelve, para owner o entrenador del equipo, el estado de runner_session de cada miembro activo del grupo de la sesión y el feedback mínimo de la sesión. Reemplaza el fan-out de GET /session-instances/{id}/runner por atleta con un número constante de lecturas.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "session-participants-status"
+                ],
+                "summary": "Estado batch de participantes de una sesión",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID de la sesión instanciada",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/runnersession.ParticipantsStatusResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/session-instances/{id}/runner": {
             "get": {
                 "description": "Devuelve el estado actual de la sesión para el atleta (self por default o el indicado si el auth es entrenador del equipo).",
@@ -14346,6 +14405,115 @@ const docTemplate = `{
                 },
                 "message": {
                     "type": "string"
+                }
+            }
+        },
+        "runnersession.ParticipantFeedback": {
+            "type": "object",
+            "properties": {
+                "assigned_exercise_id": {
+                    "type": "integer"
+                },
+                "assigned_session_id": {
+                    "type": "integer"
+                },
+                "athlete_user_id": {
+                    "type": "integer"
+                },
+                "completion_status": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "ended_at": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "set_number": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "runnersession.ParticipantRunnerSession": {
+            "type": "object",
+            "properties": {
+                "athlete_user_id": {
+                    "type": "integer"
+                },
+                "competition_id": {
+                    "type": "integer",
+                    "x-nullable": true
+                },
+                "end_date": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "session_instance_id": {
+                    "type": "integer"
+                },
+                "start_date": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "runnersession.ParticipantStatus": {
+            "type": "object",
+            "properties": {
+                "athlete_user_id": {
+                    "type": "integer"
+                },
+                "runner_session": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/runnersession.ParticipantRunnerSession"
+                        }
+                    ],
+                    "x-nullable": true
+                }
+            }
+        },
+        "runnersession.ParticipantsStatusData": {
+            "type": "object",
+            "properties": {
+                "feedback": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/runnersession.ParticipantFeedback"
+                    }
+                },
+                "group_id": {
+                    "type": "integer"
+                },
+                "participants": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/runnersession.ParticipantStatus"
+                    }
+                },
+                "session_instance_id": {
+                    "type": "integer"
+                },
+                "team_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "runnersession.ParticipantsStatusResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/runnersession.ParticipantsStatusData"
                 }
             }
         },

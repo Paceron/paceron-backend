@@ -725,3 +725,44 @@ func TestWorkoutFeedbackDao_CreatePointsRecompute_QueryCountConstant(t *testing.
 	assert.Equal(t, onePointQueries, manyPointQueries, "el bulk no escala con la cantidad de puntos")
 	assert.GreaterOrEqual(t, onePointQueries, int64(4), "INSERT + SELECT feedback + SELECT points + UPDATE")
 }
+
+func TestWorkoutFeedbackDao_FindMinimalBySession(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewWorkoutFeedbackDao(db)
+	ended := time.Date(2026, 11, 30, 18, 3, 0, 0, time.UTC)
+
+	second := testFeedback(t, db, 1002, 1002, 123, 55, nil, 1)
+	dropped := testFeedback(t, db, 1001, 1001, 123, 54, nil, 2)
+	first := testFeedback(t, db, 1001, 1001, 123, 55, nil, 1)
+	_ = testFeedback(t, db, 1001, 1001, 999, 55, nil, 1) // otra sesión
+	require.NoError(t, dao.SoftDelete(nil, dropped.ID))
+
+	require.NoError(t, db.Model(&dbs.WorkoutFeedback{}).Where("id = ?", second.ID).
+		Updates(map[string]interface{}{"completion_status": "completed", "ended_at": ended}).Error)
+
+	rows, err := dao.FindMinimalBySession(nil, 123)
+
+	require.NoError(t, err)
+	require.Len(t, rows, 2, "excluye soft-deleted y otras sesiones")
+	assert.Equal(t, first.ID, rows[0].ID)
+	assert.Equal(t, int64(123), rows[0].AssignedSessionID)
+	assert.Equal(t, int64(55), rows[0].AssignedExerciseID)
+	assert.Equal(t, int64(1001), rows[0].AthleteUserID)
+	assert.Equal(t, 1, rows[0].SetNumber)
+	assert.Equal(t, second.ID, rows[1].ID, "orden por atleta")
+	require.NotNil(t, rows[1].CompletionStatus)
+	assert.Equal(t, "completed", *rows[1].CompletionStatus)
+	require.NotNil(t, rows[1].EndedAt)
+	assert.True(t, ended.Equal(*rows[1].EndedAt))
+	assert.False(t, rows[1].UpdatedAt.IsZero())
+}
+
+func TestWorkoutFeedbackDao_FindMinimalBySession_ZeroRows(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewWorkoutFeedbackDao(db)
+
+	rows, err := dao.FindMinimalBySession(nil, 999999)
+
+	require.NoError(t, err)
+	assert.Empty(t, rows)
+}

@@ -27,6 +27,9 @@ type RunnerSessionDAOInterface interface {
 	// GetBySessionAndAthlete devuelve el estado de la sesión para ese atleta, o
 	// ErrRunnerSessionNotFound si no existe.
 	GetBySessionAndAthlete(ctx *gin.Context, sessionInstanceID, athleteUserID int64) (*dbs.RunnerSession, error)
+	// FindBySessionInstanceID devuelve todas las filas de runner_session de la
+	// instancia (batch por atleta, orden ascendente por athlete_user_id).
+	FindBySessionInstanceID(ctx *gin.Context, sessionInstanceID int64) ([]dbs.RunnerSession, error)
 	// UpdateStatus pasa la fila al status destino con el end_date provisto,
 	// solo si el status actual está en fromStatuses: guard anti-transición
 	// ilegal a nivel SQL (mismo rol que el WHERE status='wip' de Finish). El
@@ -84,6 +87,19 @@ func (d *runnerSessionDao) GetBySessionAndAthlete(ctx *gin.Context, sessionInsta
 		return nil, fmt.Errorf("error getting runner session: %w", err)
 	}
 	return &rs, nil
+}
+
+// FindBySessionInstanceID devuelve en una sola lectura el estado de todos los
+// atletas de la instancia. Sin filas devuelve slice vacío.
+func (d *runnerSessionDao) FindBySessionInstanceID(ctx *gin.Context, sessionInstanceID int64) ([]dbs.RunnerSession, error) {
+	var sessions []dbs.RunnerSession
+	if err := contextDB(ctx, d.DB).
+		Where("session_instance_id = ?", sessionInstanceID).
+		Order("athlete_user_id, id").
+		Find(&sessions).Error; err != nil {
+		return nil, fmt.Errorf("error listing runner sessions by instance: %w", err)
+	}
+	return sessions, nil
 }
 
 // UpdateStatus pasa la fila al status destino con el end_date provisto, solo si

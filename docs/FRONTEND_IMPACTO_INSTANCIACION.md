@@ -971,3 +971,69 @@ Orden exacto de guards en `POST`: `404` instancia inexistente → `403` atleta a
 - Shapes de éxito y bodies de error `apierror.APIError` existentes; ningún campo se renombró ni se quitó.
 - Push del cierre de competencia: mismo contenido, solo se envía en lotes (límite Expo de 100) y fuera del request.
 - Endpoints de calendario, permisos, dashboard y gamificación: mismos contratos; las optimizaciones (lecturas batch, menos round-trips) son internas y no alteran valores ni códigos.
+
+## 23. NUEVO — estado batch de participantes de una sesión en vivo (Gap 47, change `session-participants-status`)
+
+Cierre del Gap 47: la pantalla en vivo del entrenador ya no necesita resolver `runner_session` y feedback atleta por atleta. **Todo aditivo** — `GET /session-instances/{id}/runner` y `GET /session-instances/{id}/feedback` siguen vivos e intactos; ningún shape existente cambió. El endpoint nuevo hace un número constante de lecturas (5), independiente del tamaño del roster.
+
+### 23.1 Endpoint y autorización
+
+**`GET /api/v1/session-instances/{id}/participants-status`** — autenticado.
+
+- Solo owner del equipo de la sesión o miembro no eliminado con rol efectivo `entrenador`. Un corredor, un miembro común o un usuario ajeno recibe `403`.
+- `id` inválido o no positivo → `400` (`apierror.APIError`).
+- Instancia sin asignación de calendario, o con grupo/equipo soft-deleted → `404`. `teams.status` no es gate, igual que en el resto de las lecturas de instancias.
+- Errores internos → `500` con mensaje genérico (`"error interno"`), sin filtrar detalles de SQL.
+- La convención de rol es la de `EffectiveTeamRole`: una membresía `team_users.status='inactive'` con `deleted_at IS NULL` conserva el rol, consistente con asistencia y feedback.
+
+### 23.2 Respuesta
+
+```json
+{
+  "data": {
+    "session_instance_id": 123,
+    "team_id": 45,
+    "group_id": 67,
+    "participants": [
+      {
+        "athlete_user_id": 1001,
+        "runner_session": {
+          "id": 9001,
+          "session_instance_id": 123,
+          "athlete_user_id": 1001,
+          "status": "wip",
+          "start_date": "2026-11-30T18:00:00Z",
+          "end_date": null,
+          "competition_id": null
+        }
+      },
+      {
+        "athlete_user_id": 1002,
+        "runner_session": null
+      }
+    ],
+    "feedback": [
+      {
+        "id": 7001,
+        "assigned_session_id": 123,
+        "assigned_exercise_id": 55,
+        "athlete_user_id": 1001,
+        "set_number": 1,
+        "completion_status": "completed",
+        "updated_at": "2026-11-30T18:04:00Z",
+        "ended_at": "2026-11-30T18:03:00Z"
+      }
+    ]
+  }
+}
+```
+
+- `participants` tiene **un elemento por miembro activo del grupo** de la asignación (`group_users` con `deleted_at IS NULL` y `date_end` nulo o futuro), deduplicado y ordenado por `athlete_user_id`. Incluye atletas que todavía no iniciaron: `runner_session` viene `null`.
+- `runner_session` replica el shape individual (`id`, `session_instance_id`, `athlete_user_id`, `status`, `start_date`, `end_date`, `competition_id`); `competition_id` viaja `null` explícito.
+- `feedback` es un **resumen mínimo** de los feedbacks activos de la sesión, filtrado a atletas del roster y ordenado por `athlete_user_id`, `assigned_exercise_id`, `set_number`, `id`. No incluye nombre, email, foto ni otros datos de perfil.
+- `assigned_exercise_id` es el `exercise_instance_id` de la sesión (misma semántica que el feedback actual), no el id del catálogo.
+- No hay `resolved_set_count` ni contador redundante: el frontend deriva el progreso de las filas de `feedback`.
+- `participants` y `feedback` siempre son arrays (`[]`), nunca `null`.
+- Para la revisión detallada de una serie sigue usándose `GET /session-instances/{id}/feedback?athlete_user_id=<id>`; este endpoint es sólo el feed en vivo.
+
+**Acción frontend:** reemplazar el fan-out de bootstrap/polling por esta llamada y conservar el WebSocket como vía de actualización inmediata. Un roster grande ya no multiplica requests desde el teléfono.
