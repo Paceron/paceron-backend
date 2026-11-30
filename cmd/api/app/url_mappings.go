@@ -300,6 +300,9 @@ func mapUrls(r *gin.Engine, app *Application) {
 	r.PATCH("/api/v1/session-instances/:id/runner", app.runnerSessionController.Finish)
 	r.GET("/api/v1/session-instances/:id/runner", app.runnerSessionController.Get)
 	r.GET("/api/v1/session-instances/:id/feedback", app.workoutFeedbackController.GetBySession)
+	// Estado batch de participantes para owner/entrenador (session-participants-status):
+	// reemplaza el fan-out de GET .../runner por atleta en la pantalla en vivo.
+	r.GET("/api/v1/session-instances/:id/participants-status", app.sessionParticipantsStatusController.GetParticipantsStatus)
 	// Mensajería de sesión (Gap 27), el chat de una instancia del calendario.
 	r.POST("/api/v1/session-instances/:id/messages", app.sessionMessageController.Create)
 	r.GET("/api/v1/session-instances/:id/messages", app.sessionMessageController.List)

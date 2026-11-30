@@ -2972,6 +2972,77 @@ definitions:
       message:
         type: string
     type: object
+  runnersession.ParticipantFeedback:
+    properties:
+      assigned_exercise_id:
+        type: integer
+      assigned_session_id:
+        type: integer
+      athlete_user_id:
+        type: integer
+      completion_status:
+        type: string
+        x-nullable: true
+      ended_at:
+        type: string
+        x-nullable: true
+      id:
+        type: integer
+      set_number:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  runnersession.ParticipantRunnerSession:
+    properties:
+      athlete_user_id:
+        type: integer
+      competition_id:
+        type: integer
+        x-nullable: true
+      end_date:
+        type: string
+        x-nullable: true
+      id:
+        type: integer
+      session_instance_id:
+        type: integer
+      start_date:
+        type: string
+      status:
+        type: string
+    type: object
+  runnersession.ParticipantStatus:
+    properties:
+      athlete_user_id:
+        type: integer
+      runner_session:
+        allOf:
+        - $ref: '#/definitions/runnersession.ParticipantRunnerSession'
+        x-nullable: true
+    type: object
+  runnersession.ParticipantsStatusData:
+    properties:
+      feedback:
+        items:
+          $ref: '#/definitions/runnersession.ParticipantFeedback'
+        type: array
+      group_id:
+        type: integer
+      participants:
+        items:
+          $ref: '#/definitions/runnersession.ParticipantStatus'
+        type: array
+      session_instance_id:
+        type: integer
+      team_id:
+        type: integer
+    type: object
+  runnersession.ParticipantsStatusResponse:
+    properties:
+      data:
+        $ref: '#/definitions/runnersession.ParticipantsStatusData'
+    type: object
   runnersession.RunnerSessionListResponse:
     properties:
       data:
@@ -8170,6 +8241,48 @@ paths:
       summary: Enviar un mensaje al chat de la sesión
       tags:
       - session-messages
+  /api/v1/session-instances/{id}/participants-status:
+    get:
+      description: Devuelve, para owner o entrenador del equipo, el estado de runner_session
+        de cada miembro activo del grupo de la sesión y el feedback mínimo de la sesión.
+        Reemplaza el fan-out de GET /session-instances/{id}/runner por atleta con
+        un número constante de lecturas.
+      parameters:
+      - description: ID de la sesión instanciada
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/runnersession.ParticipantsStatusResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      summary: Estado batch de participantes de una sesión
+      tags:
+      - session-participants-status
   /api/v1/session-instances/{id}/runner:
     get:
       consumes:

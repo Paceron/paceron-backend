@@ -274,3 +274,30 @@ func TestRunnerSessionDao_MembershipDelegation(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, inTeam)
 }
+
+func TestRunnerSessionDao_FindBySessionInstanceID(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewRunnerSessionDao(db)
+	start := time.Date(2026, 11, 30, 18, 0, 0, 0, time.UTC)
+	testRunnerSessionSeed(t, db, 123, 1002, start, "finished", nil)
+	testRunnerSessionSeed(t, db, 123, 1001, start, "wip", nil)
+	testRunnerSessionSeed(t, db, 456, 1003, start, "wip", nil)
+
+	sessions, err := dao.FindBySessionInstanceID(nil, 123)
+
+	require.NoError(t, err)
+	require.Len(t, sessions, 2, "solo las filas de la instancia pedida")
+	assert.Equal(t, int64(1001), sessions[0].AthleteUserID, "orden ascendente por atleta")
+	assert.Equal(t, int64(1002), sessions[1].AthleteUserID)
+	assert.Equal(t, "finished", sessions[1].Status)
+}
+
+func TestRunnerSessionDao_FindBySessionInstanceID_ZeroRows(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewRunnerSessionDao(db)
+
+	sessions, err := dao.FindBySessionInstanceID(nil, 999999)
+
+	require.NoError(t, err)
+	assert.Empty(t, sessions)
+}
