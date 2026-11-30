@@ -16,7 +16,10 @@ import (
 
 // defaultDBPoolSize se aplica solo si un caller construye config.DB a mano con
 // valores no positivos; la app siempre llega con los defaults de config.
-const defaultDBPoolSize = 5
+const (
+	defaultDBPoolSize        = 5
+	defaultDBConnMaxLifetime = 3 * time.Minute
+)
 
 // ConnString arma el DSN de la app. Exportado para que el setup de test tome
 // un advisory lock de migración sobre el mismo conn string.
@@ -32,9 +35,32 @@ func ConnString(configDB config.DB) string {
 	)
 }
 
+// effectivePoolSettings resuelve el pool con los defaults seguros cuando el
+// config llega incompleto (callers que construyen config.DB a mano).
+func effectivePoolSettings(configDB config.DB) (maxIdle, maxOpen int, maxLifetime time.Duration) {
+	maxIdle = configDB.MaxIdleConnections
+	if maxIdle <= 0 {
+		maxIdle = defaultDBPoolSize
+	}
+	maxOpen = configDB.MaxOpenConnections
+	if maxOpen <= 0 {
+		maxOpen = defaultDBPoolSize
+	}
+	maxLifetime = configDB.ConnMaxLifetime
+	if maxLifetime <= 0 {
+		maxLifetime = defaultDBConnMaxLifetime
+	}
+	return maxIdle, maxOpen, maxLifetime
+}
+
 func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 	db, err := gorm.Open(postgres.Open(ConnString(configDB)), &gorm.Config{
 		Logger: gl.Default.LogMode(gl.Silent),
+		// No hay hooks que escriban ni modelos con asociaciones: los flujos
+		// multi-write usan db.Transaction explícita. La transacción implícita
+		// por Create/Update/Delete solo agregaba BEGIN/COMMIT a statements que
+		// ya son atómicos por sí solos.
+		SkipDefaultTransaction: true,
 	})
 
 	if err != nil {
@@ -50,16 +76,8 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 		return nil, err
 	}
 
-	maxIdleConns := configDB.MaxIdleConnections
-	if maxIdleConns <= 0 {
-		maxIdleConns = defaultDBPoolSize
-	}
-	maxOpenConns := configDB.MaxOpenConnections
-	if maxOpenConns <= 0 {
-		maxOpenConns = defaultDBPoolSize
-	}
-
-	sqlDB.SetConnMaxLifetime(configDB.ConnMaxLifetime)
+	maxIdleConns, maxOpenConns, connMaxLifetime := effectivePoolSettings(configDB)
+	sqlDB.SetConnMaxLifetime(connMaxLifetime)
 	sqlDB.SetMaxIdleConns(maxIdleConns)
 	sqlDB.SetMaxOpenConns(maxOpenConns)
 

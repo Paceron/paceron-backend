@@ -515,11 +515,11 @@ func (s *attendanceService) buildRosterRows(ctx *gin.Context, rows []daos.Sessio
 	for _, r := range rows {
 		userIDs = append(userIDs, r.UserID)
 	}
-	users, err := s.userDao.FindByIDs(ctx, userIDs)
+	users, err := s.userDao.FindNamesByIDs(ctx, userIDs)
 	if err != nil {
 		return nil, err
 	}
-	userByID := make(map[int64]*dbs.User, len(users))
+	userByID := make(map[int64]dbs.UserName, len(users))
 	for _, u := range users {
 		userByID[u.ID] = u
 	}
@@ -532,7 +532,7 @@ func (s *attendanceService) buildRosterRows(ctx *gin.Context, rows []daos.Sessio
 			RegisteredAt: r.RegisteredAt,
 		}
 		if u, ok := userByID[r.UserID]; ok {
-			row.Name = composeUserName(u)
+			row.Name = composeUserName(u.Name, u.Surname, u.Email)
 			row.Email = u.Email
 		}
 		// Status se deriva de la existencia de la asistencia, y solo en el camino
@@ -581,12 +581,12 @@ func buildAttendanceSummary(agg *daos.SessionAttendanceAggregates) attendance.At
 // composeUserName arma el nombre completo con la misma regla que el roster de la
 // app: name + " " + surname, recortando espacios sobrantes, con fallback al email
 // cuando queda vacío.
-func composeUserName(u *dbs.User) string {
-	name := strings.TrimSpace(u.Name + " " + u.Surname)
-	if name == "" {
-		return u.Email
+func composeUserName(name, surname, email string) string {
+	full := strings.TrimSpace(name + " " + surname)
+	if full == "" {
+		return email
 	}
-	return name
+	return full
 }
 
 // hhmmPtr formatea un time pointer a "HH:MM" en UTC, o nil si no hay hora. Reusa

@@ -337,18 +337,19 @@ func TestLeaderboardDAO_IsTeamGroupMember(t *testing.T) {
 	assert.False(t, ok)
 }
 
-func TestLeaderboardDAO_UsersByIDs(t *testing.T) {
+func TestLeaderboardDAO_CardsByIDs(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	dao := NewLeaderboardDao(db)
-	u1 := persistUser(db, "lb-users-1@test.com", "95000601")
-	u2 := persistUser(db, "lb-users-2@test.com", "95000602")
+	u1 := persistUser(db, "lb-cards-1@test.com", "95000601")
+	u2 := persistUser(db, "lb-cards-2@test.com", "95000602")
 
-	users, err := dao.UsersByIDs(nil, []int64{u1.ID, u2.ID})
+	cards, err := dao.CardsByIDs(nil, []int64{u1.ID, u2.ID})
 	require.NoError(t, err)
-	require.Len(t, users, 2)
-	assert.Equal(t, u1.ID, users[0].ID)
+	require.Len(t, cards, 2)
+	assert.Equal(t, u1.ID, cards[0].ID)
+	assert.Equal(t, u1.Name, cards[0].Name)
 
-	empty, err := dao.UsersByIDs(nil, nil)
+	empty, err := dao.CardsByIDs(nil, nil)
 	require.NoError(t, err)
 	assert.Nil(t, empty)
 }

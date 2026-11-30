@@ -1,6 +1,7 @@
 package services
 
 import (
+	"encoding/json"
 	"errors"
 	"strconv"
 	"testing"
@@ -47,11 +48,8 @@ func newHistoryMock(calls *historyDAOCalls, rows []dbs.WorkoutFeedbackHistoryRow
 			calls.countCalled = true
 			return 42, nil
 		},
-		historyAthletesFn: func(ctx *gin.Context, filters daos.WorkoutFeedbackHistoryFilters) ([]dbs.IDName, error) {
-			return []dbs.IDName{{ID: 7, Name: "Juan"}}, nil
-		},
-		historyExercisesFn: func(ctx *gin.Context, filters daos.WorkoutFeedbackHistoryFilters) ([]dbs.IDName, error) {
-			return []dbs.IDName{{ID: 3, Name: "Sentadilla"}}, nil
+		historyPoolsFn: func(ctx *gin.Context, filters daos.WorkoutFeedbackHistoryFilters) ([]dbs.IDName, []dbs.IDName, error) {
+			return []dbs.IDName{{ID: 7, Name: "Juan"}}, []dbs.IDName{{ID: 3, Name: "Sentadilla"}}, nil
 		},
 		usersByIDsFn: func(ctx *gin.Context, userIDs []int64) ([]*dbs.User, error) {
 			calls.userIDs = userIDs
@@ -460,10 +458,10 @@ func histStrPtr(v string) *string {
 
 // Query-count del historial del atleta (D2): el total viaja en el COUNT(*) OVER()
 // de la primera fila, así que una lectura paginada no paga un HistoryCount extra
-// ni el batch de UsersByIDs. Página no vacía: search + 2 pools + teams + groups =
-// 5 (antes 7). Página vacía (offset fuera de rango): search + HistoryCount + 2
-// pools = 4 — historyItems corta antes de resolver equipos/grupos porque no hay
-// filas, así que el fallback suma una sola lectura.
+// ni el batch de UsersByIDs. Página no vacía: search + pools + teams + groups =
+// 4 (antes 5, con dos pools separados). Página vacía (offset fuera de rango):
+// search + HistoryCount + pools = 3 — historyItems corta antes de resolver
+// equipos/grupos porque no hay filas, así que el fallback suma una sola lectura.
 func TestWorkoutFeedbackService_AthleteHistory_QueryCount(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 
@@ -499,14 +497,32 @@ func TestWorkoutFeedbackService_AthleteHistory_QueryCount(t *testing.T) {
 	require.Len(t, resp.Items, 1)
 	assert.Equal(t, "Atleta QC", resp.Items[0].AthleteName)
 	assert.EqualValues(t, 1, resp.Total)
-	assert.Equal(t, 5, counter, "search + 2 pools + teams + groups (sin HistoryCount ni users)")
+	assert.Equal(t, 4, counter, "search + pools + teams + groups (sin HistoryCount ni users)")
 
 	counter = 0
 	resp, err = svc.AthleteHistory(nil, user.ID, user.ID, workoutfeedback.HistoryQuery{Page: histIntPtr(99), PageSize: histIntPtr(10)})
 	require.NoError(t, err)
 	assert.Empty(t, resp.Items)
 	assert.EqualValues(t, 1, resp.Total, "el total se recupera con HistoryCount en la página vacía")
-	assert.Equal(t, 4, counter, "página vacía: search + HistoryCount + 2 pools (historyItems corta sin filas)")
+	assert.Equal(t, 3, counter, "página vacía: search + HistoryCount + pools (historyItems corta sin filas)")
+}
+
+// Los pools vacíos viajan como [] y no como null, también cuando la página no
+// trae ítems.
+func TestWorkoutFeedbackService_AthleteHistory_PoolsVaciosSonArreglos(t *testing.T) {
+	mock := &mockWorkoutFeedbackDao{}
+	svc := NewWorkoutFeedbackService(mock, fbAccessDao())
+
+	resp, err := svc.AthleteHistory(nil, 7, 7, workoutfeedback.HistoryQuery{})
+
+	require.NoError(t, err)
+	assert.NotNil(t, resp.AvailableAthletes)
+	assert.NotNil(t, resp.AvailableExercises)
+	raw, err := json.Marshal(resp)
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), `"available_athletes":[]`)
+	assert.Contains(t, string(raw), `"available_exercises":[]`)
+	assert.Contains(t, string(raw), `"items":[]`)
 }
 
 // Cada lectura de buildHistoryResponse/historyItems propaga el error envuelto:
@@ -530,14 +546,9 @@ func TestWorkoutFeedbackService_AthleteHistory_ErrorPaths(t *testing.T) {
 				return 0, boom()
 			}
 		}},
-		{"pool de atletas", nil, func(m *mockWorkoutFeedbackDao) {
-			m.historyAthletesFn = func(ctx *gin.Context, filters daos.WorkoutFeedbackHistoryFilters) ([]dbs.IDName, error) {
-				return nil, boom()
-			}
-		}},
-		{"pool de ejercicios", nil, func(m *mockWorkoutFeedbackDao) {
-			m.historyExercisesFn = func(ctx *gin.Context, filters daos.WorkoutFeedbackHistoryFilters) ([]dbs.IDName, error) {
-				return nil, boom()
+		{"pools", nil, func(m *mockWorkoutFeedbackDao) {
+			m.historyPoolsFn = func(ctx *gin.Context, filters daos.WorkoutFeedbackHistoryFilters) ([]dbs.IDName, []dbs.IDName, error) {
+				return nil, nil, boom()
 			}
 		}},
 		{"batch de equipos", []dbs.WorkoutFeedbackHistoryRow{row}, func(m *mockWorkoutFeedbackDao) {

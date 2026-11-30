@@ -48,6 +48,7 @@ func TestParseDatabaseURL_InvalidURL(t *testing.T) {
 func TestLoadDBConfigDB_Defaults(t *testing.T) {
 	t.Setenv("DB_MAX_IDLE_CONNS", "")
 	t.Setenv("DB_MAX_OPEN_CONNS", "")
+	t.Setenv("DB_CONN_MAX_LIFETIME", "")
 
 	result := LoadDBConfigDB(DB{})
 
@@ -59,12 +60,13 @@ func TestLoadDBConfigDB_Defaults(t *testing.T) {
 func TestLoadDBConfigDB_EnvOverrides(t *testing.T) {
 	t.Setenv("DB_MAX_IDLE_CONNS", "3")
 	t.Setenv("DB_MAX_OPEN_CONNS", "12")
+	t.Setenv("DB_CONN_MAX_LIFETIME", "45m")
 
 	result := LoadDBConfigDB(DB{})
 
 	assert.Equal(t, 3, result.MaxIdleConnections)
 	assert.Equal(t, 12, result.MaxOpenConnections)
-	assert.Equal(t, 3*time.Minute, result.ConnMaxLifetime)
+	assert.Equal(t, 45*time.Minute, result.ConnMaxLifetime)
 }
 
 func TestLoadDBConfigDB_InvalidValuesUseDefaults(t *testing.T) {
@@ -72,11 +74,13 @@ func TestLoadDBConfigDB_InvalidValuesUseDefaults(t *testing.T) {
 		t.Run(value, func(t *testing.T) {
 			t.Setenv("DB_MAX_IDLE_CONNS", value)
 			t.Setenv("DB_MAX_OPEN_CONNS", value)
+			t.Setenv("DB_CONN_MAX_LIFETIME", value)
 
 			result := LoadDBConfigDB(DB{})
 
 			assert.Equal(t, 5, result.MaxIdleConnections)
 			assert.Equal(t, 5, result.MaxOpenConnections)
+			assert.Equal(t, 3*time.Minute, result.ConnMaxLifetime)
 		})
 	}
 }

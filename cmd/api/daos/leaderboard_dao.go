@@ -30,8 +30,9 @@ type LeaderboardDAOInterface interface {
 	// AggregateAttendances agrega attendance_count (asistencias registradas del
 	// team) por usuario en el período.
 	AggregateAttendances(ctx *gin.Context, teamID int64, from, to *string) ([]dbs.LeaderboardAttendanceAgg, error)
-	// UsersByIDs resuelve nombre/avatar_url en batch (1 query IN, sin N+1).
-	UsersByIDs(ctx *gin.Context, userIDs []int64) ([]*dbs.User, error)
+	// CardsByIDs resuelve nombre/avatar_url en batch (1 query IN, sin N+1 y
+	// sin password/email: el leaderboard no los expone).
+	CardsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserCard, error)
 }
 
 type leaderboardDao struct {
@@ -134,11 +135,11 @@ func (d *leaderboardDao) AggregateAttendances(ctx *gin.Context, teamID int64, fr
 	return rows, nil
 }
 
-func (d *leaderboardDao) UsersByIDs(ctx *gin.Context, userIDs []int64) ([]*dbs.User, error) {
+func (d *leaderboardDao) CardsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserCard, error) {
 	if len(userIDs) == 0 {
 		return nil, nil
 	}
-	return d.users.FindByIDs(ctx, userIDs)
+	return d.users.FindCardsByIDs(ctx, userIDs)
 }
 
 // applyLeaderboardDateRange agrega los bordes del período. Los bordes viajan

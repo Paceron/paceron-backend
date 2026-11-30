@@ -21,6 +21,12 @@ type UserDaoInterface interface {
 	// FindNamesByIDs resuelve solo id/name/surname/email en batch, para
 	// resoluciones de nombres que no necesitan el perfil completo.
 	FindNamesByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserName, error)
+	// FindCardsByIDs resuelve id/name/surname/avatar para respuestas que no
+	// exponen email (leaderboards, previews públicos).
+	FindCardsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserCard, error)
+	// FindContactsByIDs resuelve id/name/surname/email/avatar para respuestas
+	// que exponen el email pero nunca el password.
+	FindContactsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserContact, error)
 	UpdatePhoto(ctx *gin.Context, userID int64, key string, updatedAt time.Time) error
 	ClearPhoto(ctx *gin.Context, userID int64) error
 }
@@ -150,6 +156,40 @@ func (ud *userDao) FindNamesByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.User
 		Find(&users).Error
 	if err != nil {
 		return nil, fmt.Errorf("error finding user names by ids: %w", err)
+	}
+	return users, nil
+}
+
+// FindCardsByIDs es la proyección de identidad + avatar en batch, sin email ni
+// password.
+func (ud *userDao) FindCardsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserCard, error) {
+	if len(userIDs) == 0 {
+		return nil, nil
+	}
+	var users []dbs.UserCard
+	err := ud.DB.Model(&dbs.User{}).
+		Select("id, name, surname, photo_key, photo_updated_at").
+		Where("id IN ?", userIDs).
+		Find(&users).Error
+	if err != nil {
+		return nil, fmt.Errorf("error finding user cards by ids: %w", err)
+	}
+	return users, nil
+}
+
+// FindContactsByIDs es la proyección de identidad + email + avatar en batch,
+// sin password.
+func (ud *userDao) FindContactsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserContact, error) {
+	if len(userIDs) == 0 {
+		return nil, nil
+	}
+	var users []dbs.UserContact
+	err := ud.DB.Model(&dbs.User{}).
+		Select("id, name, surname, email, photo_key, photo_updated_at").
+		Where("id IN ?", userIDs).
+		Find(&users).Error
+	if err != nil {
+		return nil, fmt.Errorf("error finding user contacts by ids: %w", err)
 	}
 	return users, nil
 }

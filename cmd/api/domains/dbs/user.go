@@ -38,3 +38,24 @@ type UserName struct {
 	Surname string `gorm:"column:surname"`
 	Email   string `gorm:"column:email"`
 }
+
+// UserCard es la identidad mínima con avatar: leaderboards y previews públicos
+// que no exponen email.
+type UserCard struct {
+	ID             int64      `gorm:"column:id"`
+	Name           string     `gorm:"column:name"`
+	Surname        string     `gorm:"column:surname"`
+	PhotoKey       *string    `gorm:"column:photo_key"`
+	PhotoUpdatedAt *time.Time `gorm:"column:photo_updated_at"`
+}
+
+// UserContact es UserCard + email: respuestas que exponen el email pero nunca
+// el password ni el resto del perfil.
+type UserContact struct {
+	ID             int64      `gorm:"column:id"`
+	Name           string     `gorm:"column:name"`
+	Surname        string     `gorm:"column:surname"`
+	Email          string     `gorm:"column:email"`
+	PhotoKey       *string    `gorm:"column:photo_key"`
+	PhotoUpdatedAt *time.Time `gorm:"column:photo_updated_at"`
+}

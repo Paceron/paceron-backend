@@ -9,6 +9,7 @@ func mapUrls(r *gin.Engine, app *Application) {
 	r.Use(MaxBodySize())
 	r.Use(CORSMiddleware())
 	r.Use(SetRequestID())
+	r.Use(GzipMiddleware())
 
 	// Rutas públicas: no requieren Authorization. register/login/forgot/reset-password
 	// son de por sí previas a tener sesión; refresh/logout usan el refresh token como

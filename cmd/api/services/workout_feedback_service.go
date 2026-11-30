@@ -922,11 +922,7 @@ func (s *workoutFeedbackService) buildHistoryResponse(ctx *gin.Context, filters 
 			return nil, wrap(err)
 		}
 	}
-	athletes, err := s.workoutFeedbackDao.HistoryAvailableAthletes(ctx, filters)
-	if err != nil {
-		return nil, wrap(err)
-	}
-	exercises, err := s.workoutFeedbackDao.HistoryAvailableExercises(ctx, filters)
+	athletes, exercises, err := s.workoutFeedbackDao.HistoryAvailablePools(ctx, filters)
 	if err != nil {
 		return nil, wrap(err)
 	}

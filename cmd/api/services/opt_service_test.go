@@ -186,6 +186,39 @@ func (m mockUserDao) FindNamesByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.Us
 	return out, nil
 }
 
+func (m mockUserDao) FindCardsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserCard, error) {
+	if m.mockFindByIDs == nil {
+		return nil, nil
+	}
+	users, err := m.mockFindByIDs(ctx, userIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dbs.UserCard, 0, len(users))
+	for _, u := range users {
+		out = append(out, dbs.UserCard{ID: u.ID, Name: u.Name, Surname: u.Surname, PhotoKey: u.PhotoKey, PhotoUpdatedAt: u.PhotoUpdatedAt})
+	}
+	return out, nil
+}
+
+func (m mockUserDao) FindContactsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserContact, error) {
+	if m.mockFindByIDs == nil {
+		return nil, nil
+	}
+	users, err := m.mockFindByIDs(ctx, userIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dbs.UserContact, 0, len(users))
+	for _, u := range users {
+		out = append(out, dbs.UserContact{
+			ID: u.ID, Name: u.Name, Surname: u.Surname, Email: u.Email,
+			PhotoKey: u.PhotoKey, PhotoUpdatedAt: u.PhotoUpdatedAt,
+		})
+	}
+	return out, nil
+}
+
 func (m mockUserDao) UpdatePhoto(ctx *gin.Context, userID int64, key string, updatedAt time.Time) error {
 	if m.mockUpdatePhoto != nil {
 		return m.mockUpdatePhoto(ctx, userID, key, updatedAt)

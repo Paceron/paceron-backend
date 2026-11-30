@@ -17,6 +17,7 @@ const (
 	warmupBaseURLDefault         = "https://paceron-backend-as9c.onrender.com"
 	warmupIntervalMinutesDefault = 13
 	defaultDBPoolSize            = 5
+	defaultDBConnMaxLifetime     = 3 * time.Minute
 )
 
 // WarmupConfig contiene los parámetros del worker que consulta el endpoint de
@@ -357,6 +358,16 @@ func getPositiveIntOrDefault(key string, fallback int) int {
 	return n
 }
 
+// getPositiveDurationOrDefault acepta el formato de time.ParseDuration ("3m",
+// "90s", "1h"). Cualquier valor vacío, inválido o no positivo cae al default.
+func getPositiveDurationOrDefault(key string, fallback time.Duration) time.Duration {
+	d, err := time.ParseDuration(strings.TrimSpace(os.Getenv(key)))
+	if err != nil || d <= 0 {
+		return fallback
+	}
+	return d
+}
+
 // envBoolDefaultTrue lee una env var booleana con default true: solo un valor
 // explícito false/0/no (case-insensitive) la desactiva; si falta o no es válido,
 // queda true.
@@ -474,6 +485,6 @@ func parseDatabaseURL(dbURL string) DB {
 func LoadDBConfigDB(myDB DB) DB {
 	myDB.MaxIdleConnections = getPositiveIntOrDefault("DB_MAX_IDLE_CONNS", defaultDBPoolSize)
 	myDB.MaxOpenConnections = getPositiveIntOrDefault("DB_MAX_OPEN_CONNS", defaultDBPoolSize)
-	myDB.ConnMaxLifetime = 3 * time.Minute
+	myDB.ConnMaxLifetime = getPositiveDurationOrDefault("DB_CONN_MAX_LIFETIME", defaultDBConnMaxLifetime)
 	return myDB
 }

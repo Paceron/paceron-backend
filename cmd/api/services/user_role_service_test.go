@@ -125,6 +125,33 @@ func (m *mockUserDaoForUserRole) FindNamesByIDs(ctx *gin.Context, userIDs []int6
 	return out, nil
 }
 
+func (m *mockUserDaoForUserRole) FindCardsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserCard, error) {
+	users, err := m.FindByIDs(ctx, userIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dbs.UserCard, 0, len(users))
+	for _, u := range users {
+		out = append(out, dbs.UserCard{ID: u.ID, Name: u.Name, Surname: u.Surname, PhotoKey: u.PhotoKey, PhotoUpdatedAt: u.PhotoUpdatedAt})
+	}
+	return out, nil
+}
+
+func (m *mockUserDaoForUserRole) FindContactsByIDs(ctx *gin.Context, userIDs []int64) ([]dbs.UserContact, error) {
+	users, err := m.FindByIDs(ctx, userIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dbs.UserContact, 0, len(users))
+	for _, u := range users {
+		out = append(out, dbs.UserContact{
+			ID: u.ID, Name: u.Name, Surname: u.Surname, Email: u.Email,
+			PhotoKey: u.PhotoKey, PhotoUpdatedAt: u.PhotoUpdatedAt,
+		})
+	}
+	return out, nil
+}
+
 func (m *mockUserDaoForUserRole) UpdatePhoto(ctx *gin.Context, userID int64, key string, updatedAt time.Time) error {
 	return nil
 }

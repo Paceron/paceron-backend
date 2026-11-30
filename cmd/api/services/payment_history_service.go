@@ -147,22 +147,23 @@ func (s *paymentHistoryService) GetReceivedSummary(ctx *gin.Context, sellerID in
 	}
 	start := end.AddDate(0, -(months - 1), 0)
 
-	rows, err := s.dao.ListReceivedBetween(ctx, sellerID, start, end.AddDate(0, 1, 0))
-	if err != nil {
-		customlogger.Error(ctx, "error listing received payments for summary", err, customlogger.TagMethod("GetReceivedSummary"))
-		return nil, fmt.Errorf("error al obtener el resumen de cobros: %w", err)
-	}
-	// Los KPIs de rechazadas y el selector de corredores no dependen de la
-	// ventana del gráfico: miran el historial completo.
+	// Una sola lectura del historial completo: la ventana del gráfico, los KPIs
+	// históricos y el earliest salen del mismo set.
 	allRows, err := s.dao.ListReceivedAll(ctx, sellerID)
 	if err != nil {
 		customlogger.Error(ctx, "error listing all received payments for summary", err, customlogger.TagMethod("GetReceivedSummary"))
 		return nil, fmt.Errorf("error al obtener el resumen de cobros: %w", err)
 	}
-	earliest, err := s.dao.EarliestReceivedAt(ctx, sellerID)
-	if err != nil {
-		customlogger.Error(ctx, "error getting earliest received payment", err, customlogger.TagMethod("GetReceivedSummary"))
-		return nil, fmt.Errorf("error al obtener el resumen de cobros: %w", err)
+	windowEnd := end.AddDate(0, 1, 0)
+	rows := make([]daos.ReceivedPaymentRow, 0, len(allRows))
+	var earliest *time.Time
+	for i := range allRows {
+		if !allRows[i].CreatedAt.Before(start) && allRows[i].CreatedAt.Before(windowEnd) {
+			rows = append(rows, allRows[i])
+		}
+		if earliest == nil || allRows[i].CreatedAt.Before(*earliest) {
+			earliest = &allRows[i].CreatedAt
+		}
 	}
 	var earliestMonth *string
 	if earliest != nil {

@@ -88,31 +88,47 @@ func (s *leaderboardService) GetLeaderboard(ctx *gin.Context, callerID, teamID i
 
 	resp := &gamification.LeaderboardResponse{Rows: []gamification.LeaderboardRow{}, ViewerRank: nil}
 
-	usersByID, err := s.loadUsers(ctx, entries)
-	if err != nil {
-		return nil, fmt.Errorf("error al consultar el leaderboard")
-	}
-
 	top := gamification.LeaderboardTopSize
 	if top > len(entries) {
 		top = len(entries)
 	}
+
+	var viewer *leaderboardEntry
+	if e, ok := findLeaderboardEntry(entries, callerID); ok {
+		viewer = &e
+	}
+	var record *leaderboardEntry
+	if period == gamification.LeaderboardPeriodAll {
+		best := selectLeaderboardRecordEntry(entries, metric)
+		record = &best
+	}
+
+	// Solo el top 5, el viewer y el récord necesitan nombre/avatar: el resto del
+	// roster no se hidrata.
+	cardsByID, err := s.loadCards(ctx, leaderboardUserIDs(entries[:top], viewer, record))
+	if err != nil {
+		return nil, fmt.Errorf("error al consultar el leaderboard")
+	}
+
 	for _, e := range entries[:top] {
 		resp.Rows = append(resp.Rows, gamification.LeaderboardRow{
-			UserID: e.userID, Name: userNameByID(usersByID, e.userID),
-			AvatarURL: userAvatarByID(usersByID, e.userID),
+			UserID: e.userID, Name: userNameByID(cardsByID, e.userID),
+			AvatarURL: userAvatarByID(cardsByID, e.userID),
 			Value:     e.value, Rank: ranks[e.userID],
 		})
 	}
 
-	if e, ok := findLeaderboardEntry(entries, callerID); ok {
+	if viewer != nil {
 		resp.ViewerRank = &gamification.LeaderboardViewerRank{
-			UserID: callerID, Value: e.value, Rank: ranks[callerID],
+			UserID: callerID, Value: viewer.value, Rank: ranks[callerID],
 		}
 	}
 
-	if period == gamification.LeaderboardPeriodAll {
-		resp.Record = buildLeaderboardRecord(entries, metric, usersByID)
+	if record != nil {
+		resp.Record = &gamification.LeaderboardRecord{
+			UserID: record.userID, Name: userNameByID(cardsByID, record.userID), Value: record.value,
+			AchievedAt: achievedAtString(record.achievedAt),
+		}
 	}
 	return resp, nil
 }
@@ -261,26 +277,47 @@ func findLeaderboardEntry(entries []leaderboardEntry, userID int64) (leaderboard
 	return leaderboardEntry{}, false
 }
 
-// loadUsers resuelve nombre/avatar en batch (1 query IN).
-func (s *leaderboardService) loadUsers(ctx *gin.Context, entries []leaderboardEntry) (map[int64]*dbs.User, error) {
-	ids := make([]int64, 0, len(entries))
-	for _, e := range entries {
-		ids = append(ids, e.userID)
+// leaderboardUserIDs dedupea los IDs de las filas visibles (top, viewer y
+// récord) sin incluir al resto del roster.
+func leaderboardUserIDs(top []leaderboardEntry, viewer, record *leaderboardEntry) []int64 {
+	ids := make([]int64, 0, len(top)+2)
+	seen := make(map[int64]struct{}, len(top)+2)
+	add := func(userID int64) {
+		if _, dup := seen[userID]; dup {
+			return
+		}
+		seen[userID] = struct{}{}
+		ids = append(ids, userID)
 	}
-	users, err := s.dao.UsersByIDs(ctx, ids)
+	for _, e := range top {
+		add(e.userID)
+	}
+	if viewer != nil {
+		add(viewer.userID)
+	}
+	if record != nil {
+		add(record.userID)
+	}
+	return ids
+}
+
+// loadCards resuelve nombre/avatar en batch (1 query IN) para los IDs pedidos.
+func (s *leaderboardService) loadCards(ctx *gin.Context, ids []int64) (map[int64]dbs.UserCard, error) {
+	cards, err := s.dao.CardsByIDs(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	byID := make(map[int64]*dbs.User, len(users))
-	for _, u := range users {
-		byID[u.ID] = u
+	byID := make(map[int64]dbs.UserCard, len(cards))
+	for _, c := range cards {
+		byID[c.ID] = c
 	}
 	return byID, nil
 }
 
-// buildLeaderboardRecord arma el record de period=all: el mejor valor de la
-// métrica (para pace el MÁS BAJO) y, a empate, el achieved_at más reciente.
-func buildLeaderboardRecord(entries []leaderboardEntry, metric string, usersByID map[int64]*dbs.User) *gamification.LeaderboardRecord {
+// selectLeaderboardRecordEntry devuelve la fila del record de period=all: el
+// mejor valor de la métrica (para pace el MÁS BAJO) y, a empate, el achieved_at
+// más reciente.
+func selectLeaderboardRecordEntry(entries []leaderboardEntry, metric string) leaderboardEntry {
 	best := entries[0]
 	for i := 1; i < len(entries); i++ {
 		e := entries[i]
@@ -298,22 +335,19 @@ func buildLeaderboardRecord(entries []leaderboardEntry, metric string, usersByID
 			best = e
 		}
 	}
-	return &gamification.LeaderboardRecord{
-		UserID: best.userID, Name: userNameByID(usersByID, best.userID), Value: best.value,
-		AchievedAt: achievedAtString(best.achievedAt),
-	}
+	return best
 }
 
-func userNameByID(usersByID map[int64]*dbs.User, userID int64) string {
-	if u := usersByID[userID]; u != nil {
-		return u.Name
+func userNameByID(cardsByID map[int64]dbs.UserCard, userID int64) string {
+	if c, ok := cardsByID[userID]; ok {
+		return c.Name
 	}
 	return ""
 }
 
-func userAvatarByID(usersByID map[int64]*dbs.User, userID int64) *string {
-	if u := usersByID[userID]; u != nil {
-		return buildMediaURL(u.PhotoKey, u.PhotoUpdatedAt)
+func userAvatarByID(cardsByID map[int64]dbs.UserCard, userID int64) *string {
+	if c, ok := cardsByID[userID]; ok {
+		return buildMediaURL(c.PhotoKey, c.PhotoUpdatedAt)
 	}
 	return nil
 }

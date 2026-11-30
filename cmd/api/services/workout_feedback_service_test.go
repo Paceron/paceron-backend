@@ -30,6 +30,7 @@ type mockWorkoutFeedbackDao struct {
 	historyCountFn        func(ctx *gin.Context, filters daos.WorkoutFeedbackHistoryFilters) (int64, error)
 	historyAthletesFn     func(ctx *gin.Context, filters daos.WorkoutFeedbackHistoryFilters) ([]dbs.IDName, error)
 	historyExercisesFn    func(ctx *gin.Context, filters daos.WorkoutFeedbackHistoryFilters) ([]dbs.IDName, error)
+	historyPoolsFn        func(ctx *gin.Context, filters daos.WorkoutFeedbackHistoryFilters) ([]dbs.IDName, []dbs.IDName, error)
 	usersByIDsFn          func(ctx *gin.Context, userIDs []int64) ([]*dbs.User, error)
 	teamsByIDsFn          func(ctx *gin.Context, teamIDs []int64) ([]dbs.Team, error)
 	groupsByIDsFn         func(ctx *gin.Context, groupIDs []int64) ([]dbs.Group, error)
@@ -145,6 +146,13 @@ func (m *mockWorkoutFeedbackDao) HistoryAvailableExercises(ctx *gin.Context, fil
 		return m.historyExercisesFn(ctx, filters)
 	}
 	return nil, nil
+}
+
+func (m *mockWorkoutFeedbackDao) HistoryAvailablePools(ctx *gin.Context, filters daos.WorkoutFeedbackHistoryFilters) ([]dbs.IDName, []dbs.IDName, error) {
+	if m.historyPoolsFn != nil {
+		return m.historyPoolsFn(ctx, filters)
+	}
+	return nil, nil, nil
 }
 
 func (m *mockWorkoutFeedbackDao) UsersByIDs(ctx *gin.Context, userIDs []int64) ([]*dbs.User, error) {
