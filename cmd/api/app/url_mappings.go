@@ -81,6 +81,12 @@ func mapUrls(r *gin.Engine, app *Application) {
 	r.POST("/api/v1/admin/roles/grant", app.adminRoleController.Grant)
 	r.DELETE("/api/v1/admin/roles/:target_user_id", app.adminRoleController.Revoke)
 
+	// Listado administrativo de usuarios + moderación de cuentas de
+	// terceros (sección 5, modulo-administrador-sistema) — admin-only,
+	// mismo criterio que el bloque de arriba.
+	r.GET("/api/v1/admin/users", app.adminUserController.List)
+	r.PATCH("/api/v1/admin/users/:id/status", app.adminUserController.ChangeStatus)
+
 	// Tier subscriptions
 	r.PUT("/api/v1/users/:id/roles/:role_id/tier", app.tierSubscriptionController.ChangeTier)
 	r.DELETE("/api/v1/users/:id/roles/:role_id/subscriptions/pending", app.tierSubscriptionController.CancelPendingSubscription)

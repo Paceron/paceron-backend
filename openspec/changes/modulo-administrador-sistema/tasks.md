@@ -27,9 +27,9 @@
 
 ## 5. Moderación de cuentas de terceros
 
-- [ ] 5.1 Endpoint nuevo `PATCH /admin/users/:id/status` (D3) — no tocar el `PATCH /users/:id/status` self-only existente.
-- [ ] 5.2 Endpoint de listado administrativo `GET /admin/users` (filtros: estado, rol, texto libre; paginado) con más campos que `/users/search` (estado de cuenta, roles asignados, fecha de alta).
-- [ ] 5.3 Tests: no-admin recibe 403 en ambos; admin puede cambiar el estado de cualquier usuario y queda auditado.
+- [x] 5.1 Endpoint nuevo `PATCH /admin/users/:id/status` (D3) — no tocó el `PATCH /users/:id/status` self-only existente (`AdminUserService.ChangeStatus`, reusa `user.StatusChangeRequest`/`user.UserUpdateResponse`).
+- [x] 5.2 Endpoint de listado administrativo `GET /admin/users` (filtros: estado, rol, texto libre; paginado, page size fijo 20) con más campos que `/users/search` (estado de cuenta, roles asignados, fecha de alta) — `AdminUserDao.List` (join con `user_roles`/`roles` sin `array_agg`, ver comentario en el archivo sobre el driver pgx).
+- [x] 5.3 Tests: no-admin recibe 403 en ambos; admin puede cambiar el estado de cualquier usuario y queda auditado (service + controller + DAO).
 
 ## 6. Supervisión operativa
 
