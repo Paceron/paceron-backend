@@ -280,7 +280,16 @@ func (s *permissionsQueryService) GetUserPermissions(ctx *gin.Context, userID in
 			}
 		}
 		if len(tierPermissions) == 0 {
-			missingData = append(missingData, fmt.Sprintf("tier '%s' del rol '%s' no tiene permisos asociados", tier.Name, plan.role.Name))
+			// Un tier sin permisos todavía asignados es un estado válido (ej.
+			// recién creado), no un dato faltante/inconsistente — a diferencia
+			// de un rol/tier/permiso que no resuelve por FK rota. Antes esto
+			// se agregaba a missingData, y como CUALQUIER missingData aborta
+			// la respuesta ENTERA (ver el check al final de la función), un
+			// solo tier vacío tiraba abajo los permisos de TODOS los roles del
+			// usuario, no solo ese — bug real: /auth/permissions devolvía error
+			// total para un usuario con el tier admin recién creado sin
+			// permisos todavía. Se deja solo como warning; el rol sigue
+			// agregándose con Permissions: [] más abajo.
 			customlogger.Warn(ctx, "tier has no permissions",
 				customlogger.Tag("tier_id", fmt.Sprintf("%d", tier.ID)),
 				customlogger.Tag("tier_name", tier.Name),

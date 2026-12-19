@@ -607,7 +607,14 @@ func TestPermissionsQueryService_GetUserPermissions_UserFindError(t *testing.T) 
 	assert.Contains(t, err.Error(), "error al obtener permisos")
 }
 
-func TestPermissionsQueryService_GetUserPermissions_EmptyTierPermissions(t *testing.T) {
+// Un tier sin permisos todavía asignados (ej. recién creado, como el tier
+// admin al otorgar ese rol por primera vez) es un estado válido, no un dato
+// faltante: el rol se reporta igual, con Permissions vacío, en vez de que la
+// respuesta ENTERA falle por esto — bug real encontrado 2026-12-19 (ver
+// openspec/changes/modulo-administrador-sistema), donde esto le rompía
+// /auth/permissions por completo a cualquier usuario con un rol cuyo tier no
+// tuviera permisos cargados todavía, no solo ese rol.
+func TestPermissionsQueryService_GetUserPermissions_EmptyTierPermissionsDoesNotFailWholeResponse(t *testing.T) {
 	userDao := &mockUserDaoForQuery{
 		findByIDFn: func(ctx *gin.Context, userID int64) (*dbs.User, error) {
 			return &dbs.User{ID: 1, Name: "John"}, nil
@@ -622,7 +629,7 @@ func TestPermissionsQueryService_GetUserPermissions_EmptyTierPermissions(t *test
 	}
 	roleDao := &mockRoleDaoForQuery{
 		findByIDFn: func(ctx *gin.Context, id int64) (*dbs.Role, error) {
-			return &dbs.Role{ID: 1, Name: "corredor"}, nil
+			return &dbs.Role{ID: 1, Name: "admin"}, nil
 		},
 	}
 	tierDao := &mockTierDaoForQuery{
@@ -640,10 +647,83 @@ func TestPermissionsQueryService_GetUserPermissions_EmptyTierPermissions(t *test
 	}
 
 	svc := NewPermissionsQueryService(userDao, userRoleDao, roleDao, tierDao, tierPermDao, &mockPermissionDaoForQuery{}, &mockTierSubscriptionDaoForQuery{})
-	_, err := svc.GetUserPermissions(nil, 1)
+	resp, err := svc.GetUserPermissions(nil, 1)
 
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "datos faltantes")
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+	require.Len(t, resp.Roles, 1)
+	assert.Equal(t, "admin", resp.Roles[0].Name)
+	assert.Equal(t, "base", resp.Roles[0].Tier)
+	assert.Empty(t, resp.Roles[0].Permissions)
+}
+
+// Caso con dos roles: uno con el tier vacío (admin) y otro con permisos
+// reales (corredor) -- el rol con permisos reales no debe desaparecer por el
+// vecino vacío, que era exactamente el bug (missingData de CUALQUIER rol
+// tiraba abajo TODOS los roles de la respuesta).
+func TestPermissionsQueryService_GetUserPermissions_EmptyTierPermissionsDoesNotDropOtherRoles(t *testing.T) {
+	userDao := &mockUserDaoForQuery{
+		findByIDFn: func(ctx *gin.Context, userID int64) (*dbs.User, error) {
+			return &dbs.User{ID: 1, Name: "John"}, nil
+		},
+	}
+	userRoleDao := &mockUserRoleDaoForQuery{
+		findByUserIDFn: func(ctx *gin.Context, userID int64) ([]dbs.UserRole, error) {
+			return []dbs.UserRole{
+				{ID: 1, UserID: 1, RoleID: 1, TierID: 1},
+				{ID: 2, UserID: 1, RoleID: 2, TierID: 2},
+			}, nil
+		},
+	}
+	roleDao := &mockRoleDaoForQuery{
+		findByIDsFn: func(ctx *gin.Context, ids []int64) ([]dbs.Role, error) {
+			return []dbs.Role{
+				{ID: 1, Name: "corredor"},
+				{ID: 2, Name: "admin"},
+			}, nil
+		},
+	}
+	tierDao := &mockTierDaoForQuery{
+		findByIDsFn: func(ctx *gin.Context, ids []int64) ([]dbs.Tier, error) {
+			return []dbs.Tier{
+				{ID: 1, Name: "base", RoleID: 1},
+				{ID: 2, Name: "base", RoleID: 2},
+			}, nil
+		},
+		findLowestByRolesFn: func(ctx *gin.Context, roleIDs []int64) ([]dbs.Tier, error) {
+			return []dbs.Tier{
+				{ID: 1, Name: "base", RoleID: 1},
+				{ID: 2, Name: "base", RoleID: 2},
+			}, nil
+		},
+	}
+	tierPermDao := &mockTierPermissionDaoForQuery{
+		listPermissionNamesByTiersFn: func(ctx *gin.Context, tierIDs []int64) ([]daos.TierPermissionNameByTier, error) {
+			name := "crear_venta"
+			return []daos.TierPermissionNameByTier{{TierID: 1, PermissionID: 1, PermissionName: &name}}, nil
+		},
+	}
+
+	svc := NewPermissionsQueryService(userDao, userRoleDao, roleDao, tierDao, tierPermDao, &mockPermissionDaoForQuery{}, &mockTierSubscriptionDaoForQuery{})
+	resp, err := svc.GetUserPermissions(nil, 1)
+
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+	require.Len(t, resp.Roles, 2)
+
+	var corredor, admin *RolePermission
+	for i := range resp.Roles {
+		switch resp.Roles[i].Name {
+		case "corredor":
+			corredor = &resp.Roles[i]
+		case "admin":
+			admin = &resp.Roles[i]
+		}
+	}
+	require.NotNil(t, corredor)
+	require.NotNil(t, admin)
+	assert.Contains(t, corredor.Permissions, "crear_venta")
+	assert.Empty(t, admin.Permissions)
 }
 
 func TestPermissionsQueryService_GetUserPermissions_UserRolesFindError(t *testing.T) {
