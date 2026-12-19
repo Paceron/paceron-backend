@@ -34,6 +34,7 @@ type Application struct {
 	tierPermissionController     controllers.TierPermissionController
 	userRoleController           controllers.UserRoleController
 	adminRoleController          controllers.AdminRoleController
+	userTotpController           controllers.UserTotpController
 	permissionsQueryController   controllers.PermissionsQueryController
 	passwordResetController      controllers.PasswordResetController
 	teamController               controllers.TeamController
@@ -291,6 +292,11 @@ func NewApplication() *Application {
 	adminRoleService := services.NewAdminRoleService(roleDao, userRoleDao, tierDao, userDao, adminAuditLogDao)
 	adminRoleController := controllers.NewAdminRoleController(adminRoleService)
 
+	// Segundo factor (TOTP) para el modo admin (D9, modulo-administrador-sistema).
+	userTotpSecretDao := daos.NewUserTotpSecretDao(db)
+	userTotpService := services.NewUserTotpService(userTotpSecretDao, userDao, encryptor)
+	userTotpController := controllers.NewUserTotpController(userTotpService)
+
 	// Payment flow (con dependencias para split de equipos)
 	paymentDao := daos.NewPaymentDao(db)
 	paymentService := services.NewPaymentService(paymentDao, mpClient, db,
@@ -422,6 +428,7 @@ func NewApplication() *Application {
 		tierPermissionController:            tierPermissionController,
 		userRoleController:                  userRoleController,
 		adminRoleController:                 adminRoleController,
+		userTotpController:                  userTotpController,
 		permissionsQueryController:          permissionsQueryController,
 		passwordResetController:             passwordResetController,
 		teamController:                      teamController,
