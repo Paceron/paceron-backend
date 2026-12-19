@@ -1,0 +1,76 @@
+# Tareas: Módulo de administración del sistema
+
+## 1. Change de OpenSpec
+
+- [x] 1.1 Escribir proposal, design, spec y tasks. `openspec validate --strict` no se corrió (el CLI de OpenCode no está disponible en este entorno) — revisión manual contra el formato de `cobros-pendientes-y-vencimientos` en su lugar.
+
+## 2. Rol admin y autorización base
+
+- [x] 2.1 Seed de la fila `admin` en `roles` + tier base (`scripts/seed_admin_role.sql`) — escrito, **no corrido todavía contra ninguna base** (ni local ni testing); hace falta ejecutarlo antes de que el endpoint de grant funcione en cualquier ambiente.
+- [x] 2.2 `IsPlatformAdmin` (función de paquete en `services/admin_authz.go`, no middleware — mismo patrón que `isEntrenadorOfTeam`/`sendPushToUser`, ver D1).
+- [x] 2.3 Endpoint `POST /admin/roles/grant` / `DELETE /admin/roles/:target_user_id` (`AdminRoleService`), protegido por `IsPlatformAdmin` dentro del propio service, sin auto-otorgamiento/auto-revocación.
+- [x] 2.4 Tests (service + controller): no-admin → 403, self-grant/self-revoke → 400, éxito, ya-tiene-el-rol → 409, no-tiene-el-rol → 404.
+
+## 3. Audit trail
+
+- [x] 3.1 Tabla `admin_audit_log` (`dbs.AdminAuditLog`, AutoMigrate la crea sola al arrancar) + `AdminAuditLogDaoInterface` (Create + List).
+- [x] 3.2 `WriteAdminAuditLog` (función de paquete, best-effort) — conectado en `AdminRoleService.GrantAdminRole`/`RevokeAdminRole`.
+- [ ] 3.3 Endpoint de consulta del audit log (filtros: actor, acción, entidad, rango de fechas), admin-only — el DAO ya tiene `List`, falta el controller/ruta.
+- [ ] 3.4 El resto de las mutaciones de las secciones 4-9 (cuando se construyan) tienen que llamar a `WriteAdminAuditLog` igual — pendiente de esas secciones, no de esta.
+
+## 4. Role-gating retroactivo (deuda técnica ya documentada)
+
+- [ ] 4.1 `PUT /roles`, `/tiers` → `IsPlatformAdmin`. Confirmar si los GET correspondientes necesitan seguir abiertos para pantallas no administrativas del frontend (ver D2) antes de cerrarlos también.
+- [ ] 4.2 `PUT /permissions`, `/auth/permissions` → ídem.
+- [x] 4.3 `PUT /platform-settings/marketplace-fee` → conectado `IsPlatformAdmin` en `platform_setting_service.go`, TODO cerrado, el pipeline de error `NOT_APP_OWNER` existente no cambió (mismo string de error, el controller lo mapea igual que antes).
+- [x] 4.4 Tests de regresión del punto 4.3: `TestUpdateMarketplaceFee_NotAdmin` (antes pasaba, ahora 403) + `TestUpdateMarketplaceFee_Success` actualizado para requerir un caller admin. 4.1/4.2 sin tests todavía porque no están implementados.
+
+## 5. Moderación de cuentas de terceros
+
+- [ ] 5.1 Endpoint nuevo `PATCH /admin/users/:id/status` (D3) — no tocar el `PATCH /users/:id/status` self-only existente.
+- [ ] 5.2 Endpoint de listado administrativo `GET /admin/users` (filtros: estado, rol, texto libre; paginado) con más campos que `/users/search` (estado de cuenta, roles asignados, fecha de alta).
+- [ ] 5.3 Tests: no-admin recibe 403 en ambos; admin puede cambiar el estado de cualquier usuario y queda auditado.
+
+## 6. Supervisión operativa
+
+- [ ] 6.1 Migración: `users.last_seen_at`, actualizado con throttle desde el middleware de auth (D4).
+- [ ] 6.2 Endpoint `GET /admin/online-users` (usuarios con `last_seen_at` dentro de una ventana configurable).
+- [ ] 6.3 Extender `Hub` con un método de enumeración de canales activos (no solo `Count` puntual) para "sesiones en vivo activas ahora".
+- [ ] 6.4 Endpoint `GET /admin/operational-summary` agregando las métricas candidatas de la spec de frontend (altas de hoy/semana, sesiones en vivo, tickets abiertos, cobrado del mes) — confirmar la lista final contra la spec de frontend antes de cerrar el contrato.
+- [ ] 6.5 Tests.
+
+## 7. Finanzas globales
+
+- [ ] 7.1 Método DAO nuevo sin `seller_user_id` en el WHERE (D8), reusando `receivedBaseQuery` como base.
+- [ ] 7.2 Service nuevo (o rama del existente) que pasa el dataset ampliado a las funciones puras de agregación ya existentes.
+- [ ] 7.3 Endpoints `GET /admin/finance/summary`, `GET /admin/finance/by-trainer`.
+- [ ] 7.4 Test de consistencia: el total global de un período coincide con la suma manual de los resúmenes individuales de cada entrenador para ese mismo período (ver métrica de éxito de proposal.md).
+
+## 8. Versionado de ToS (reaceptación bloqueante)
+
+- [ ] 8.1 Tablas `tos_versions` + `user_tos_acceptances` (D6).
+- [ ] 8.2 Endpoints admin: publicar versión nueva, listar versiones, estadísticas de aceptación por versión.
+- [ ] 8.3 Endpoints para CUALQUIER usuario autenticado (no admin-only): `GET /tos-versions/current` (versión vigente + si el usuario la aceptó) y `POST /tos-versions/{id}/accept`.
+- [ ] 8.4 Definir con el frontend si el contenido deja de vivir solo en `data/legal/terms-and-conditions.md` o convive con él.
+- [ ] 8.5 Tests, incluido el caso "usuario con versión vieja aceptada ve `accepted: false` en `/tos-versions/current` hasta que acepte la nueva".
+
+## 9. Soporte al usuario (v1)
+
+- [ ] 9.1 Tablas `support_tickets` + `support_ticket_messages` (D7).
+- [ ] 9.2 Endpoints: crear ticket (usuario común), listar/filtrar (admin), ver detalle + hilo, responder, cambiar estado, asignar a un admin.
+- [ ] 9.3 Tests.
+
+## 10. Segundo factor (TOTP) para el modo admin
+
+- [ ] 10.1 Columna/tabla nueva para el secreto TOTP por usuario, cifrado con `infrastructure/crypto` (D9).
+- [ ] 10.2 `POST /users/:id/totp/enroll` (genera secreto + URL `otpauth://`, no activa todavía).
+- [ ] 10.3 `POST /users/:id/totp/verify` (primera vez: activa el secreto pendiente; con el secreto ya activo: valida el código para gatear la entrada al modo admin).
+- [ ] 10.4 Librería `pquerna/otp` (o equivalente) para la validación — no reinventar el algoritmo.
+- [ ] 10.5 Tests: código válido activa/verifica, código inválido rechaza, un secreto nunca se expone en texto plano en ninguna respuesta después del enroll inicial.
+
+## 11. Verificación y documentación
+
+- [ ] 11.1 `go build ./...`, `go vet ./...`, `go test ./...` en verde.
+- [ ] 11.2 Swagger regenerado para todos los endpoints nuevos.
+- [ ] 11.3 Actualizar `docs/DEUDA_TECNICA_Y_PENDIENTES.md` (sacar la sección "Rol admin global (post-MVP)", ya no es deuda) y `docs/AUTH_MIGRATION.md` sección 10 (el role-gating ya no es una limitación conocida).
+- [ ] 11.4 `openspec archive modulo-administrador-sistema` al mergear, sincronizando `openspec/specs/` (ver §6/§7 de este mismo repo sobre `/opsx-sync`).
