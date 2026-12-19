@@ -155,6 +155,8 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 		// Administración de plataforma (modulo-administrador-sistema, Fase 0):
 		// audit trail append-only de toda acción administrativa.
 		&dbs.AdminAuditLog{},
+		// Segundo factor (TOTP) para el modo admin (D9, modulo-administrador-sistema).
+		&dbs.UserTotpSecret{},
 	)
 	if err != nil {
 		customlogger.Error(nil, "auto-migrate failed", err)

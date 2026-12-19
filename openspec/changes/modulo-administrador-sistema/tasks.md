@@ -62,11 +62,12 @@
 
 ## 10. Segundo factor (TOTP) para el modo admin
 
-- [ ] 10.1 Columna/tabla nueva para el secreto TOTP por usuario, cifrado con `infrastructure/crypto` (D9).
-- [ ] 10.2 `POST /users/:id/totp/enroll` (genera secreto + URL `otpauth://`, no activa todavía).
-- [ ] 10.3 `POST /users/:id/totp/verify` (primera vez: activa el secreto pendiente; con el secreto ya activo: valida el código para gatear la entrada al modo admin).
-- [ ] 10.4 Librería `pquerna/otp` (o equivalente) para la validación — no reinventar el algoritmo.
-- [ ] 10.5 Tests: código válido activa/verifica, código inválido rechaza, un secreto nunca se expone en texto plano en ninguna respuesta después del enroll inicial.
+- [x] 10.1 Tabla nueva `user_totp_secrets` (una fila por usuario) para el secreto TOTP, cifrado con `infrastructure/crypto` (D9).
+- [x] 10.2 `POST /users/:id/totp/enroll` (genera secreto + URL `otpauth://`, no activa todavía). Self-only, igual que `ChangeStatus`/`ChangePassword`.
+- [x] 10.3 `POST /users/:id/totp/verify` (primera vez: activa el secreto pendiente; con el secreto ya activo: valida el código para gatear la entrada al modo admin).
+- [x] 10.4 Librería `pquerna/otp` para la validación — no reinventar el algoritmo.
+- [x] 10.5 Tests: código válido activa/verifica, código inválido rechaza sin activar, un secreto ya activo no se reactiva, un re-enroll siempre vuelve a dejarlo pendiente, el secreto nunca se expone en texto plano en ninguna respuesta después del enroll inicial (las respuestas de `verify`/`status` solo devuelven `active: bool`).
+- [x] 10.6 (no estaba en el plan original, agregado al implementar) `GET /users/:id/totp/status` self-only — el frontend lo necesita para decidir si interpone la pantalla de verificación o la de alta al entrar al modo admin.
 
 ## 11. Verificación y documentación
 

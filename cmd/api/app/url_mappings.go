@@ -70,6 +70,11 @@ func mapUrls(r *gin.Engine, app *Application) {
 	r.POST("/api/v1/users/:id/trainer-role", app.userRoleController.ActivateEntrenador)
 	r.DELETE("/api/v1/users/:id/trainer-role", app.userRoleController.DeactivateEntrenador)
 
+	// Segundo factor (TOTP) para el modo admin (D9, modulo-administrador-sistema) — self-only.
+	r.POST("/api/v1/users/:id/totp/enroll", app.userTotpController.Enroll)
+	r.POST("/api/v1/users/:id/totp/verify", app.userTotpController.Verify)
+	r.GET("/api/v1/users/:id/totp/status", app.userTotpController.Status)
+
 	// Admin role (modulo-administrador-sistema): a diferencia de los de arriba,
 	// NO son self-only — el actor siempre actúa sobre otro usuario, el chequeo
 	// de que el actor ya sea admin vive en el service (IsPlatformAdmin), no acá.
