@@ -17,13 +17,15 @@ type PlatformSettingServiceInterface interface {
 }
 
 type platformSettingService struct {
-	settingDao daos.PlatformSettingDaoInterface
-	userDao    daos.UserDaoInterface
+	settingDao  daos.PlatformSettingDaoInterface
+	userDao     daos.UserDaoInterface
+	roleDao     daos.RoleDaoInterface
+	userRoleDao daos.UserRoleDaoInterface
 }
 
 // NewPlatformSettingService crea una nueva instancia de PlatformSettingService.
-func NewPlatformSettingService(settingDao daos.PlatformSettingDaoInterface, userDao daos.UserDaoInterface) PlatformSettingServiceInterface {
-	return &platformSettingService{settingDao: settingDao, userDao: userDao}
+func NewPlatformSettingService(settingDao daos.PlatformSettingDaoInterface, userDao daos.UserDaoInterface, roleDao daos.RoleDaoInterface, userRoleDao daos.UserRoleDaoInterface) PlatformSettingServiceInterface {
+	return &platformSettingService{settingDao: settingDao, userDao: userDao, roleDao: roleDao, userRoleDao: userRoleDao}
 }
 
 // GetMarketplaceFee devuelve la comisión actual de Paceron.
@@ -54,9 +56,14 @@ func (s *platformSettingService) UpdateMarketplaceFee(ctx *gin.Context, callerID
 	if user == nil {
 		return nil, fmt.Errorf("usuario no encontrado")
 	}
-	// TODO: cuando exista el rol de sistema "admin", validar aquí.
-	// Por ahora permite cualquier usuario autenticado para no bloquear desarrollo.
-	// El cambio real: if !user.IsAppOwner() { return nil, fmt.Errorf("no tenés permisos para actualizar la configuración") }
+	isAdmin, err := IsPlatformAdmin(ctx, s.roleDao, s.userRoleDao, callerID)
+	if err != nil {
+		customlogger.Error(ctx, "error checking admin role for marketplace fee update", err, customlogger.TagMethod("UpdateMarketplaceFee"))
+		return nil, fmt.Errorf("error actualizando comisión")
+	}
+	if !isAdmin {
+		return nil, fmt.Errorf("no tenés permisos para actualizar la configuración")
+	}
 
 	setting, err := s.settingDao.Set(ctx, "marketplace_fee_percent", req.MarketplaceFeePercent, callerID)
 	if err != nil {

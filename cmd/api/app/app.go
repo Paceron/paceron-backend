@@ -33,6 +33,7 @@ type Application struct {
 	roleController               controllers.RoleController
 	tierPermissionController     controllers.TierPermissionController
 	userRoleController           controllers.UserRoleController
+	adminRoleController          controllers.AdminRoleController
 	permissionsQueryController   controllers.PermissionsQueryController
 	passwordResetController      controllers.PasswordResetController
 	teamController               controllers.TeamController
@@ -281,8 +282,14 @@ func NewApplication() *Application {
 		config.MyMP.OAuthWebReturnURL, config.MyMP.OAuthAppReturnURL)
 
 	// Platform Settings flow
-	platformSettingService := services.NewPlatformSettingService(settingDao, userDao)
+	platformSettingService := services.NewPlatformSettingService(settingDao, userDao, roleDao, userRoleDao)
 	platformSettingController := controllers.NewPlatformSettingController(platformSettingService)
+
+	// Admin role flow (modulo-administrador-sistema): otorgar/revocar el rol
+	// admin, siempre sobre OTRO usuario, nunca sobre el propio actor.
+	adminAuditLogDao := daos.NewAdminAuditLogDao(db)
+	adminRoleService := services.NewAdminRoleService(roleDao, userRoleDao, tierDao, userDao, adminAuditLogDao)
+	adminRoleController := controllers.NewAdminRoleController(adminRoleService)
 
 	// Payment flow (con dependencias para split de equipos)
 	paymentDao := daos.NewPaymentDao(db)
@@ -414,6 +421,7 @@ func NewApplication() *Application {
 		roleController:                      roleController,
 		tierPermissionController:            tierPermissionController,
 		userRoleController:                  userRoleController,
+		adminRoleController:                 adminRoleController,
 		permissionsQueryController:          permissionsQueryController,
 		passwordResetController:             passwordResetController,
 		teamController:                      teamController,

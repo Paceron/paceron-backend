@@ -70,6 +70,12 @@ func mapUrls(r *gin.Engine, app *Application) {
 	r.POST("/api/v1/users/:id/trainer-role", app.userRoleController.ActivateEntrenador)
 	r.DELETE("/api/v1/users/:id/trainer-role", app.userRoleController.DeactivateEntrenador)
 
+	// Admin role (modulo-administrador-sistema): a diferencia de los de arriba,
+	// NO son self-only — el actor siempre actúa sobre otro usuario, el chequeo
+	// de que el actor ya sea admin vive en el service (IsPlatformAdmin), no acá.
+	r.POST("/api/v1/admin/roles/grant", app.adminRoleController.Grant)
+	r.DELETE("/api/v1/admin/roles/:target_user_id", app.adminRoleController.Revoke)
+
 	// Tier subscriptions
 	r.PUT("/api/v1/users/:id/roles/:role_id/tier", app.tierSubscriptionController.ChangeTier)
 	r.DELETE("/api/v1/users/:id/roles/:role_id/subscriptions/pending", app.tierSubscriptionController.CancelPendingSubscription)
