@@ -34,6 +34,7 @@ type Application struct {
 	tierPermissionController     controllers.TierPermissionController
 	userRoleController           controllers.UserRoleController
 	adminRoleController          controllers.AdminRoleController
+	adminUserController          controllers.AdminUserController
 	userTotpController           controllers.UserTotpController
 	permissionsQueryController   controllers.PermissionsQueryController
 	passwordResetController      controllers.PasswordResetController
@@ -292,6 +293,12 @@ func NewApplication() *Application {
 	adminRoleService := services.NewAdminRoleService(roleDao, userRoleDao, tierDao, userDao, adminAuditLogDao)
 	adminRoleController := controllers.NewAdminRoleController(adminRoleService)
 
+	// Listado administrativo de usuarios + moderación de cuentas de
+	// terceros (sección 5, modulo-administrador-sistema).
+	adminUserDao := daos.NewAdminUserDao(db)
+	adminUserService := services.NewAdminUserService(roleDao, userRoleDao, userDao, adminUserDao, adminAuditLogDao)
+	adminUserController := controllers.NewAdminUserController(adminUserService)
+
 	// Segundo factor (TOTP) para el modo admin (D9, modulo-administrador-sistema).
 	userTotpSecretDao := daos.NewUserTotpSecretDao(db)
 	userTotpService := services.NewUserTotpService(userTotpSecretDao, userDao, encryptor)
@@ -428,6 +435,7 @@ func NewApplication() *Application {
 		tierPermissionController:            tierPermissionController,
 		userRoleController:                  userRoleController,
 		adminRoleController:                 adminRoleController,
+		adminUserController:                 adminUserController,
 		userTotpController:                  userTotpController,
 		permissionsQueryController:          permissionsQueryController,
 		passwordResetController:             passwordResetController,
