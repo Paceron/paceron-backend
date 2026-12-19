@@ -152,6 +152,9 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 		&dbs.Competition{},
 		&dbs.CompetitionParticipant{},
 		&dbs.CompetitionWinner{},
+		// Administración de plataforma (modulo-administrador-sistema, Fase 0):
+		// audit trail append-only de toda acción administrativa.
+		&dbs.AdminAuditLog{},
 	)
 	if err != nil {
 		customlogger.Error(nil, "auto-migrate failed", err)
