@@ -1,5 +1,72 @@
 basePath: /
 definitions:
+  adminrole.GrantRequest:
+    properties:
+      target_user_id:
+        type: integer
+    required:
+    - target_user_id
+    type: object
+  adminrole.GrantResponse:
+    properties:
+      message:
+        type: string
+    type: object
+  adminuser.ListResponse:
+    properties:
+      page:
+        type: integer
+      page_size:
+        type: integer
+      total:
+        type: integer
+      users:
+        items:
+          $ref: '#/definitions/adminuser.UserRow'
+        type: array
+    type: object
+  adminuser.UserRow:
+    properties:
+      created_at:
+        type: string
+      email:
+        type: string
+      name:
+        type: string
+      roles:
+        items:
+          type: string
+        type: array
+      status:
+        type: string
+      surname:
+        type: string
+      user_id:
+        type: integer
+    type: object
+  aiassistant.MessageResponse:
+    properties:
+      status:
+        type: string
+      text:
+        type: string
+      thinking:
+        items:
+          type: string
+        type: array
+    type: object
+  aiassistant.SendMessageRequest:
+    properties:
+      text:
+        type: string
+    required:
+    - text
+    type: object
+  aiassistant.SessionResponse:
+    properties:
+      session_id:
+        type: string
+    type: object
   apierror.APIError:
     properties:
       code:
@@ -3798,6 +3865,30 @@ definitions:
       payment_required:
         type: boolean
     type: object
+  totp.EnrollResponse:
+    properties:
+      otpauth_url:
+        type: string
+      secret:
+        type: string
+    type: object
+  totp.StatusResponse:
+    properties:
+      active:
+        type: boolean
+    type: object
+  totp.VerifyRequest:
+    properties:
+      code:
+        type: string
+    required:
+    - code
+    type: object
+  totp.VerifyResponse:
+    properties:
+      active:
+        type: boolean
+    type: object
   trainingplan.Location:
     properties:
       label:
@@ -4560,6 +4651,238 @@ paths:
       summary: Comparación planificado vs realizado de una sesión
       tags:
       - activities
+  /api/v1/admin/roles/{target_user_id}:
+    delete:
+      description: Solo un usuario con rol admin puede revocarlo, y nunca a sí mismo.
+      parameters:
+      - description: ID del usuario al que se le revoca el rol
+        in: path
+        name: target_user_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/adminrole.GrantResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      summary: Revocar el rol admin de un usuario
+      tags:
+      - admin
+  /api/v1/admin/roles/grant:
+    post:
+      consumes:
+      - application/json
+      description: Solo un usuario con rol admin puede otorgarlo, y nunca a sí mismo.
+      parameters:
+      - description: Usuario destino
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/adminrole.GrantRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/adminrole.GrantResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      summary: Otorgar el rol admin a un usuario
+      tags:
+      - admin
+  /api/v1/admin/users:
+    get:
+      description: Paginado, con filtros por estado, rol y texto libre. Admin-only.
+      parameters:
+      - description: Página (1-based, default 1)
+        in: query
+        name: page
+        type: integer
+      - description: Filtrar por estado de cuenta
+        in: query
+        name: status
+        type: string
+      - description: Filtrar por rol asignado
+        in: query
+        name: role
+        type: string
+      - description: Texto libre sobre nombre/apellido/email
+        in: query
+        name: q
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/adminuser.ListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      summary: Listado administrativo de usuarios
+      tags:
+      - admin
+  /api/v1/admin/users/{id}/status:
+    patch:
+      consumes:
+      - application/json
+      description: Admin-only, paralelo al endpoint self-only (PATCH /users/:id/status),
+        que sigue sin cambios.
+      parameters:
+      - description: ID del usuario destino
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Nuevo estado
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/user.StatusChangeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/user.UserUpdateResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      summary: Cambiar el estado de cuenta de cualquier usuario
+      tags:
+      - admin
+  /api/v1/ai/sessions:
+    post:
+      description: Opens a chat session with the AI assistant (trainers only).
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/aiassistant.SessionResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      summary: Start an AI assistant conversation
+      tags:
+      - ai-assistant
+  /api/v1/ai/sessions/{id}/messages:
+    post:
+      consumes:
+      - application/json
+      description: Sends the trainer's message and returns the answer with the model's
+        thinking steps.
+      parameters:
+      - description: Session ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Message
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/aiassistant.SendMessageRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aiassistant.MessageResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      summary: Send a message to the AI assistant
+      tags:
+      - ai-assistant
   /api/v1/attendance/{attendance_id}:
     delete:
       description: Borra físicamente una asistencia por id. Requiere ser entrenador
@@ -10875,6 +11198,117 @@ paths:
       summary: Get team subscription status
       tags:
       - team-subscriptions
+  /api/v1/users/{id}/totp/enroll:
+    post:
+      description: Genera un secreto nuevo y lo deja pendiente hasta la primera verificación
+        exitosa. Self-only.
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/totp.EnrollResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      summary: Dar de alta el segundo factor (TOTP)
+      tags:
+      - totp
+  /api/v1/users/{id}/totp/status:
+    get:
+      description: Indica si el usuario ya tiene TOTP activo. Self-only.
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/totp.StatusResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      summary: Consultar el estado del segundo factor
+      tags:
+      - totp
+  /api/v1/users/{id}/totp/verify:
+    post:
+      consumes:
+      - application/json
+      description: Activa el secreto pendiente (primera vez) o valida el código contra
+        el secreto ya activo (gating del modo admin). Self-only.
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Código de 6 dígitos
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/totp.VerifyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/totp.VerifyResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      summary: Verificar un código TOTP
+      tags:
+      - totp
   /api/v1/users/{id}/trainer-role:
     delete:
       description: Desactiva el rol entrenador del usuario autenticado sobre sí mismo.

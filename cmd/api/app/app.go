@@ -15,6 +15,7 @@ import (
 	"simple-arq-golang/cmd/api/infrastructure/mailer"
 	"simple-arq-golang/cmd/api/infrastructure/postgresdb"
 	"simple-arq-golang/cmd/api/realtime"
+	"simple-arq-golang/cmd/api/restclients/aiserverclient"
 	"simple-arq-golang/cmd/api/restclients/exampleweatherclient"
 	"simple-arq-golang/cmd/api/restclients/expopushclient"
 	"simple-arq-golang/cmd/api/restclients/mercadopagoclient"
@@ -56,6 +57,7 @@ type Application struct {
 	// suscripcion-teams-split
 	mpConnectController         controllers.MPConnectControllerInterface
 	platformSettingController   controllers.PlatformSettingControllerInterface
+	aiAssistantController       controllers.AiAssistantControllerInterface
 	teamSubscriptionController  controllers.TeamSubscriptionControllerInterface
 	teamConfigurationController controllers.TeamConfigurationControllerInterface
 	attendanceController        controllers.AttendanceController
@@ -287,6 +289,12 @@ func NewApplication() *Application {
 	platformSettingService := services.NewPlatformSettingService(settingDao, userDao, roleDao, userRoleDao)
 	platformSettingController := controllers.NewPlatformSettingController(platformSettingService)
 
+	// Asistente de IA del entrenador: URL y token del servidor de IA desde
+	// ai_parameters o desde el entorno (AI_SERVER_CONFIG_SOURCE).
+	aiAssistantService := services.NewAiAssistantService(config.LoadAiServerEnv(), daos.NewAiParameterDao(db),
+		userDao, roleDao, userRoleDao, aiserverclient.New(nil))
+	aiAssistantController := controllers.NewAiAssistantController(aiAssistantService)
+
 	// Admin role flow (modulo-administrador-sistema): otorgar/revocar el rol
 	// admin, siempre sobre OTRO usuario, nunca sobre el propio actor.
 	adminAuditLogDao := daos.NewAdminAuditLogDao(db)
@@ -456,6 +464,7 @@ func NewApplication() *Application {
 		tierSubscriptionController:          tierSubscriptionController,
 		mpConnectController:                 mpConnectController,
 		platformSettingController:           platformSettingController,
+		aiAssistantController:               aiAssistantController,
 		teamSubscriptionController:          teamSubscriptionController,
 		teamConfigurationController:         teamConfigurationController,
 		attendanceController:                attendanceController,

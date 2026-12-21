@@ -1,0 +1,50 @@
+package aiassistant
+
+// ServerConfig es a qué servidor de IA se le habla y con qué token. Sale de la
+// tabla ai_parameters o de las variables AI_SERVER_* según AI_SERVER_CONFIG_SOURCE.
+type ServerConfig struct {
+	URL     string
+	Token   string
+	Harness string
+	// ParamID es el id del registro de ai_parameters; 0 si la config vino del entorno
+	// (en ese caso no se cuentan fallos ni se desactiva nada).
+	ParamID int64
+}
+
+// SessionUser es lo que el servidor de IA necesita saber del usuario: el nombre
+// y los roles ("trainer", "runner") para filtrar la documentación.
+type SessionUser struct {
+	Name  string   `json:"name"`
+	Roles []string `json:"roles"`
+}
+
+// SendMessageRequest es el cuerpo de POST /api/v1/ai/sessions/:id/messages.
+type SendMessageRequest struct {
+	Text string `json:"text" binding:"required"`
+}
+
+// SessionResponse es la respuesta de POST /api/v1/ai/sessions.
+type SessionResponse struct {
+	SessionID string `json:"session_id"`
+}
+
+// MessageResponse es la respuesta del asistente a un mensaje. Status es
+// "answered", "refused" o "closed" (la sesión terminó: el front ofrece una nueva).
+// Thinking son los pasos de razonamiento del modelo, para mostrarlos plegados.
+type MessageResponse struct {
+	Status   string   `json:"status"`
+	Text     string   `json:"text"`
+	Thinking []string `json:"thinking"`
+}
+
+// MaxTextLength es el largo máximo de un mensaje (el servidor de IA corta en 1000).
+const MaxTextLength = 1000
+
+// Error es un error del asistente con el status HTTP y el código que ve el front.
+type Error struct {
+	Status  int
+	Code    string
+	Message string
+}
+
+func (e *Error) Error() string { return e.Message }

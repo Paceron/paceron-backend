@@ -190,6 +190,15 @@ Tres cosas que no son obvias y conviene no volver a descubrir:
 
 - `scripts/md-to-pdf/` — convierte un `.md` (con diagramas mermaid) a **HTML autocontenido** y **PDF** renderizado igual que el preview de VS Code (mermaid v11). Es la alternativa al plugin "Markdown PDF" de VS Code, que usa un mermaid viejo y falla con `rect`/`note over`/unicode en sequence diagrams. Uso: `cd scripts/md-to-pdf && npm i && node convert.mjs <archivo.md> --pdf`. Primera corrida baja `mermaid.min.js` a `.cache/` (gitignoreado) para que después sea offline. Requiere Chrome para el PDF (`--html` solo produce el HTML). `.gitignore` cubre `node_modules/`, `.cache/` y `build/`.
 
+## Asistente de IA del entrenador
+
+`POST /api/v1/ai/sessions` y `POST /api/v1/ai/sessions/:id/messages` hacen de pasamanos al servidor de IA (repo `paceron-ai-service`, el harness RAG, no el motor de inferencia). Solo entrenadores. La respuesta es síncrona (`{status, text, thinking[]}`), sin WebSocket: el front muestra el thinking plegado.
+
+- **De dónde sale la URL y el token:** `AI_SERVER_CONFIG_SOURCE=db` (default) los lee de la tabla `ai_parameters`, registro `AI_SERVER` (`text_val_one` URL, `text_val_two` token, `text_val_three` harness); `env` usa `AI_SERVER_URL`/`AI_SERVER_TOKEN`. La tabla existe porque el token del pod se rota seguido y no queremos redeployar para cambiarlo.
+- **Bloqueo por fallos:** cada fallo de conexión (red, timeout, 401, 502-504 de proxy) suma en `numeric_val_one`; al llegar a `numeric_val_two` (10) el registro pasa a `active=false` y el asistente responde 503 hasta reactivarlo. Una respuesta buena pone la cuenta en 0. Con `env` no se cuenta nada.
+- **Cargar o rotar la clave:** `AI_SERVER_URL=... AI_SERVER_TOKEN=... go run ./cmd/api/scripts/seed_ai_parameters` (lee el token del entorno, nunca de argumentos; reactiva el registro).
+- Las sesiones viven en el servidor de IA; el backend solo recuerda en memoria de qué usuario es cada una. Si el backend se reinicia, el front recibe 404 y abre una conversación nueva.
+
 ## Quirks conocidos
 
 - `attendances.training_session_id` es una FK **opaca** (BIGINT > 0 validada por la app, sin constraint de base de datos): la tabla `training_sessions` todavía no existe. Un change futuro creará la tabla y el FK real. El QR de asistencia es determinista (`github.com/skip2/go-qrcode`, tamaño/level fijos) y la URL pública depende de `ATTENDANCE_BASE_URL` — mismos inputs siempre producen el mismo QR. **Esa URL es del FRONTEND, no del backend**: codifica `/attendance/register?team_id=&session_instance_id=`, la pantalla que abre el corredor al escanear. Apuntar al backend funcionaba en los tests (solo comparaban strings) pero en uso real dejaba al corredor viendo un 401 crudo, porque el link abría la API.
