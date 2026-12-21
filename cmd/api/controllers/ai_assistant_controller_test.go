@@ -25,7 +25,7 @@ func (f *fakeAiAssistantService) CreateSession(ctx *gin.Context, userID int64) (
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &aiassistant.SessionResponse{SessionID: "s1"}, nil
+	return &aiassistant.SessionResponse{SessionID: "s1", Device: "cpu"}, nil
 }
 
 func (f *fakeAiAssistantService) SendMessage(ctx *gin.Context, userID int64, sessionID, text string) (*aiassistant.MessageResponse, error) {
@@ -81,7 +81,7 @@ func aiDo(r *gin.Engine, path, body string) *httptest.ResponseRecorder {
 func TestAiControllerCreaSesion(t *testing.T) {
 	w := aiDo(aiRouter(&fakeAiAssistantService{}, true), "/api/v1/ai/sessions", "")
 	assert.Equal(t, http.StatusCreated, w.Code)
-	assert.JSONEq(t, `{"session_id":"s1"}`, w.Body.String())
+	assert.JSONEq(t, `{"session_id":"s1","device":"cpu"}`, w.Body.String())
 }
 
 func TestAiControllerMandaMensaje(t *testing.T) {

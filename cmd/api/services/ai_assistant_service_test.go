@@ -79,11 +79,26 @@ func (f *fakeAiRoleDao) FindByIDs(ctx *gin.Context, ids []int64) ([]dbs.Role, er
 }
 
 type fakeAiClient struct {
-	gotCfg  aiassistant.ServerConfig
-	gotUser aiassistant.SessionUser
-	gotText string
-	closed  bool
-	err     error
+	gotCfg      aiassistant.ServerConfig
+	gotUser     aiassistant.SessionUser
+	gotText     string
+	gotDeadline time.Duration // cuánto le quedaba al contexto del turno al llegar
+	closed      bool
+	err         error
+	device      string
+	deviceErr   error
+	deviceCalls int
+}
+
+func (f *fakeAiClient) Device(ctx context.Context, cfg aiassistant.ServerConfig) (string, error) {
+	f.deviceCalls++
+	if f.deviceErr != nil {
+		return aiassistant.DeviceGPU, f.deviceErr
+	}
+	if f.device == "" {
+		return aiassistant.DeviceGPU, nil
+	}
+	return f.device, nil
 }
 
 func (f *fakeAiClient) CreateSession(ctx context.Context, cfg aiassistant.ServerConfig, user aiassistant.SessionUser) (string, error) {
@@ -96,6 +111,9 @@ func (f *fakeAiClient) CreateSession(ctx context.Context, cfg aiassistant.Server
 
 func (f *fakeAiClient) SendMessage(ctx context.Context, cfg aiassistant.ServerConfig, sessionID, text string) (*aiassistant.MessageResponse, error) {
 	f.gotCfg, f.gotText = cfg, text
+	if d, ok := ctx.Deadline(); ok {
+		f.gotDeadline = time.Until(d)
+	}
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -493,4 +511,47 @@ func TestAiErroresDelHistorial(t *testing.T) {
 	out, err := f.svc.SendMessage(aiCtx(), 5, "sid-1", "hola")
 	require.NoError(t, err)
 	assert.Equal(t, "ok", out.Text)
+}
+
+func TestAiElTimeoutDelTurnoSaleDelDispositivo(t *testing.T) {
+	for device, want := range map[string]time.Duration{aiassistant.DeviceCPU: 660 * time.Second, aiassistant.DeviceGPU: 150 * time.Second} {
+		f := newAiFixture(dbEnv)
+		f.client.device = device
+		out, err := f.svc.CreateSession(aiCtx(), 5)
+		require.NoError(t, err)
+		assert.Equal(t, device, out.Device, "el front usa el mismo dispositivo para su timeout")
+
+		_, err = f.svc.SendMessage(aiCtx(), 5, "sid-1", "hola")
+		require.NoError(t, err)
+		assert.InDelta(t, want.Seconds(), f.client.gotDeadline.Seconds(), 5, device)
+
+		got, err := f.svc.GetConversation(aiCtx(), 5, "sid-1")
+		require.NoError(t, err)
+		assert.Equal(t, device, got.Device)
+	}
+}
+
+func TestAiElDispositivoSePreguntaUnaVezPorMinuto(t *testing.T) {
+	f := newAiFixture(dbEnv)
+	f.client.device = aiassistant.DeviceCPU
+	now := time.Date(2026, 12, 21, 20, 0, 0, 0, time.UTC)
+	f.svc.(*aiAssistantService).now = func() time.Time { return now }
+
+	_, _ = f.svc.CreateSession(aiCtx(), 5)
+	_, _ = f.svc.SendMessage(aiCtx(), 5, "sid-1", "hola")
+	assert.Equal(t, 1, f.client.deviceCalls)
+
+	now = now.Add(61 * time.Second)
+	_, _ = f.svc.SendMessage(aiCtx(), 5, "sid-1", "otra")
+	assert.Equal(t, 2, f.client.deviceCalls)
+}
+
+func TestAiSiNoSeSabeElDispositivoEsGPUYSeVuelveAPreguntar(t *testing.T) {
+	f := newAiFixture(dbEnv)
+	f.client.deviceErr = errors.New("sin health")
+	out, err := f.svc.CreateSession(aiCtx(), 5)
+	require.NoError(t, err)
+	assert.Equal(t, aiassistant.DeviceGPU, out.Device)
+	_, _ = f.svc.SendMessage(aiCtx(), 5, "sid-1", "hola")
+	assert.Equal(t, 2, f.client.deviceCalls, "un fallo no se cachea")
 }

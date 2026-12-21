@@ -10728,6 +10728,10 @@ const docTemplate = `{
         "aiassistant.ConversationDetail": {
             "type": "object",
             "properties": {
+                "device": {
+                    "description": "Device (\"gpu\" o \"cpu\") le dice al front cuánto esperar cada respuesta.",
+                    "type": "string"
+                },
                 "harness": {
                     "type": "string"
                 },
@@ -10836,6 +10840,9 @@ const docTemplate = `{
         "aiassistant.SessionResponse": {
             "type": "object",
             "properties": {
+                "device": {
+                    "type": "string"
+                },
                 "session_id": {
                     "type": "string"
                 }

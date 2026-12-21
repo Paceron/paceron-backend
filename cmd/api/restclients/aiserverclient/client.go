@@ -18,8 +18,13 @@ import (
 	"simple-arq-golang/cmd/api/domains/aiassistant"
 )
 
-// Timeout es el máximo que se espera una respuesta: el servidor de IA corta a los 120 s.
-const Timeout = 150 * time.Second
+// Timeout es el máximo absoluto del cliente HTTP: el turno más largo (modelo en
+// CPU). Cada mensaje lleva además su propio plazo según el dispositivo
+// (aiassistant.TurnTimeout).
+var Timeout = aiassistant.TurnTimeout(aiassistant.DeviceCPU)
+
+// healthTimeout es cuánto se espera /health para saber el dispositivo.
+const healthTimeout = 5 * time.Second
 
 // Error es un fallo hablando con el servidor de IA.
 //   - Unreachable: no hubo conexión (red caída, timeout, 502/503/504 de un proxy, 401).
@@ -43,6 +48,9 @@ type ClientInterface interface {
 	CreateSession(ctx context.Context, cfg aiassistant.ServerConfig, user aiassistant.SessionUser) (string, error)
 	SendMessage(ctx context.Context, cfg aiassistant.ServerConfig, sessionID, text string) (*aiassistant.MessageResponse, error)
 	GetSession(ctx context.Context, cfg aiassistant.ServerConfig, sessionID string) (status string, messages []aiassistant.ConversationMessage, err error)
+	// Device dice dónde corre el modelo ("gpu" o "cpu") según /health; si no se
+	// puede saber, devuelve "gpu" y el error.
+	Device(ctx context.Context, cfg aiassistant.ServerConfig) (string, error)
 }
 
 type client struct {
@@ -96,6 +104,31 @@ func (c *client) GetSession(ctx context.Context, cfg aiassistant.ServerConfig, s
 		msgs = append(msgs, m)
 	}
 	return out.Status, msgs, nil
+}
+
+func (c *client) Device(ctx context.Context, cfg aiassistant.ServerConfig) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, healthTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(cfg.URL, "/")+"/health", nil)
+	if err != nil {
+		return aiassistant.DeviceGPU, err
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return aiassistant.DeviceGPU, err
+	}
+	defer resp.Body.Close()
+	// Con el motor caído /health da 503, pero el cuerpo igual dice el dispositivo.
+	var out struct {
+		Device string `json:"device"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&out); err != nil {
+		return aiassistant.DeviceGPU, err
+	}
+	if out.Device == aiassistant.DeviceCPU {
+		return aiassistant.DeviceCPU, nil
+	}
+	return aiassistant.DeviceGPU, nil
 }
 
 func (c *client) post(ctx context.Context, cfg aiassistant.ServerConfig, path string, body, out any) error {

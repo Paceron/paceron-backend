@@ -13,6 +13,23 @@ type ServerConfig struct {
 	ParamID int64
 }
 
+// Dónde corre el modelo del servidor de IA, según su /health. En CPU (llama.cpp)
+// un turno tarda minutos; en GPU (vLLM) segundos.
+const (
+	DeviceGPU = "gpu"
+	DeviceCPU = "cpu"
+)
+
+// TurnTimeout es cuánto se espera la respuesta a un mensaje: un poco más que el
+// tope del propio servidor de IA (120 s en GPU, 600 s en CPU). Si no se sabe el
+// dispositivo, el de GPU.
+func TurnTimeout(device string) time.Duration {
+	if device == DeviceCPU {
+		return 660 * time.Second
+	}
+	return 150 * time.Second
+}
+
 // SessionUser es lo que el servidor de IA necesita saber del usuario: el nombre
 // y los roles ("trainer", "runner") para filtrar la documentación.
 type SessionUser struct {
@@ -26,8 +43,10 @@ type SendMessageRequest struct {
 }
 
 // SessionResponse es la respuesta de POST /api/v1/ai/sessions.
+// Device ("gpu" o "cpu") le dice al front cuánto esperar cada respuesta.
 type SessionResponse struct {
 	SessionID string `json:"session_id"`
+	Device    string `json:"device"`
 }
 
 // MessageResponse es la respuesta del asistente a un mensaje. Status es
@@ -79,4 +98,6 @@ type ConversationListResponse struct {
 type ConversationDetail struct {
 	ConversationSummary
 	Messages []ConversationMessage `json:"messages"`
+	// Device ("gpu" o "cpu") le dice al front cuánto esperar cada respuesta.
+	Device string `json:"device"`
 }

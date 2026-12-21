@@ -153,3 +153,46 @@ func TestGetSessionPropagaErrores(t *testing.T) {
 	require.ErrorAs(t, err, &e)
 	assert.Equal(t, "session_not_found", e.Code)
 }
+
+func healthServer(status int, body string) *httptest.Server {
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/health" {
+			http.NotFound(w, r)
+			return
+		}
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+}
+
+func TestDeviceLeeElHealth(t *testing.T) {
+	srv := healthServer(http.StatusOK, `{"status":"ok","engine":"llamacpp","device":"cpu"}`)
+	defer srv.Close()
+	got, err := New(nil).Device(context.Background(), cfgFor(srv.URL))
+	require.NoError(t, err)
+	assert.Equal(t, aiassistant.DeviceCPU, got)
+}
+
+func TestDeviceConElMotorCaidoIgualLeeElDispositivo(t *testing.T) {
+	srv := healthServer(http.StatusServiceUnavailable, `{"status":"degraded","device":"cpu"}`)
+	defer srv.Close()
+	got, err := New(nil).Device(context.Background(), cfgFor(srv.URL))
+	require.NoError(t, err)
+	assert.Equal(t, aiassistant.DeviceCPU, got)
+}
+
+func TestDeviceDesconocidoEsGPU(t *testing.T) {
+	srv := healthServer(http.StatusOK, `{"status":"ok"}`)
+	defer srv.Close()
+	got, err := New(nil).Device(context.Background(), cfgFor(srv.URL))
+	require.NoError(t, err)
+	assert.Equal(t, aiassistant.DeviceGPU, got)
+}
+
+func TestDeviceSinConexionDaErrorYGPU(t *testing.T) {
+	srv := healthServer(http.StatusOK, "{}")
+	srv.Close()
+	got, err := New(nil).Device(context.Background(), cfgFor(srv.URL))
+	assert.Error(t, err)
+	assert.Equal(t, aiassistant.DeviceGPU, got)
+}

@@ -1,9 +1,12 @@
 package services
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -40,7 +43,17 @@ type aiAssistantService struct {
 	roleDao     daos.RoleDaoInterface
 	userRoleDao daos.UserRoleDaoInterface
 	client      aiserverclient.ClientInterface
+
+	now     func() time.Time
+	devMu   sync.Mutex
+	devURL  string
+	devName string
+	devAt   time.Time
 }
+
+// deviceTTL es cuánto se recuerda el dispositivo del servidor de IA antes de
+// volver a preguntar /health.
+const deviceTTL = time.Minute
 
 // NewAiAssistantService arma el servicio. Los mensajes viven en el servidor de
 // IA; ai_conversations guarda de quién es cada sesión y lo que hace falta para
@@ -49,7 +62,29 @@ func NewAiAssistantService(env config.AiServerEnv, paramDao daos.AiParameterDaoI
 	userDao daos.UserDaoInterface, roleDao daos.RoleDaoInterface, userRoleDao daos.UserRoleDaoInterface,
 	client aiserverclient.ClientInterface) AiAssistantServiceInterface {
 	return &aiAssistantService{env: env, paramDao: paramDao, convDao: convDao, userDao: userDao, roleDao: roleDao,
-		userRoleDao: userRoleDao, client: client}
+		userRoleDao: userRoleDao, client: client, now: time.Now}
+}
+
+// device dice dónde corre el modelo ("gpu" o "cpu"), cacheado un minuto por URL.
+// Si /health falla se asume GPU (el plazo corto) y no se cachea.
+func (s *aiAssistantService) device(ctx *gin.Context, cfg aiassistant.ServerConfig) string {
+	s.devMu.Lock()
+	if s.devURL == cfg.URL && s.now().Sub(s.devAt) < deviceTTL {
+		d := s.devName
+		s.devMu.Unlock()
+		return d
+	}
+	s.devMu.Unlock()
+
+	d, err := s.client.Device(ctx.Request.Context(), cfg)
+	if err != nil {
+		customlogger.Warn(ctx, "no se pudo leer el dispositivo del servidor de IA: "+err.Error(), customlogger.TagMethod("device"))
+		return aiassistant.DeviceGPU
+	}
+	s.devMu.Lock()
+	s.devURL, s.devName, s.devAt = cfg.URL, d, s.now()
+	s.devMu.Unlock()
+	return d
 }
 
 var errAiConversationNotFound = &aiassistant.Error{Status: http.StatusNotFound, Code: "session_not_found",
@@ -77,7 +112,7 @@ func (s *aiAssistantService) CreateSession(ctx *gin.Context, userID int64) (*aia
 		customlogger.Error(ctx, "error guardando la conversación", err, customlogger.TagMethod("CreateSession"))
 		return nil, errors.New("error guardando la conversación")
 	}
-	return &aiassistant.SessionResponse{SessionID: sid}, nil
+	return &aiassistant.SessionResponse{SessionID: sid, Device: s.device(ctx, cfg)}, nil
 }
 
 func (s *aiAssistantService) SendMessage(ctx *gin.Context, userID int64, sessionID, text string) (*aiassistant.MessageResponse, error) {
@@ -95,7 +130,9 @@ func (s *aiAssistantService) SendMessage(ctx *gin.Context, userID int64, session
 		return nil, err
 	}
 	cfg.Harness = conv.Harness
-	out, err := s.client.SendMessage(ctx.Request.Context(), cfg, sessionID, text)
+	turnCtx, cancel := context.WithTimeout(ctx.Request.Context(), aiassistant.TurnTimeout(s.device(ctx, cfg)))
+	defer cancel()
+	out, err := s.client.SendMessage(turnCtx, cfg, sessionID, text)
 	if err != nil {
 		return nil, s.upstreamError(ctx, cfg, err)
 	}
@@ -135,7 +172,7 @@ func (s *aiAssistantService) GetConversation(ctx *gin.Context, userID int64, ses
 		return nil, s.upstreamError(ctx, cfg, err)
 	}
 	s.connected(ctx, cfg, failures)
-	detail := &aiassistant.ConversationDetail{ConversationSummary: summaryOf(*conv), Messages: msgs}
+	detail := &aiassistant.ConversationDetail{ConversationSummary: summaryOf(*conv), Messages: msgs, Device: s.device(ctx, cfg)}
 	if status != "" {
 		detail.Status = status
 	}

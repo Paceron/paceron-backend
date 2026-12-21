@@ -46,6 +46,9 @@ definitions:
     type: object
   aiassistant.ConversationDetail:
     properties:
+      device:
+        description: Device ("gpu" o "cpu") le dice al front cuánto esperar cada respuesta.
+        type: string
       harness:
         type: string
       message_count:
@@ -116,6 +119,8 @@ definitions:
     type: object
   aiassistant.SessionResponse:
     properties:
+      device:
+        type: string
       session_id:
         type: string
     type: object
