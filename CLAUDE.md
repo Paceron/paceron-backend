@@ -196,7 +196,7 @@ Tres cosas que no son obvias y conviene no volver a descubrir:
 
 - **De dónde sale la URL y el token:** `AI_SERVER_CONFIG_SOURCE=db` (default) los lee de la tabla `ai_parameters`, registro `AI_SERVER` (`text_val_one` URL, `text_val_two` token, `text_val_three` harness); `env` usa `AI_SERVER_URL`/`AI_SERVER_TOKEN`. La tabla existe porque el token del pod se rota seguido y no queremos redeployar para cambiarlo.
 - **Bloqueo por fallos:** cada fallo de conexión (red, timeout, 401, 502-504 de proxy) suma en `numeric_val_one`; al llegar a `numeric_val_two` (10) el registro pasa a `active=false` y el asistente responde 503 hasta reactivarlo. Una respuesta buena pone la cuenta en 0. Con `env` no se cuenta nada.
-- **Cargar o rotar la clave:** `AI_SERVER_URL=... AI_SERVER_TOKEN=... go run ./cmd/api/scripts/seed_ai_parameters` (lee el token del entorno, nunca de argumentos; reactiva el registro).
+- **Cargar o rotar la clave:** `AI_SERVER_URL=... AI_SERVER_TOKEN=... go run ./cmd/api/scripts/seed_ai_parameters` (lee el token del entorno, nunca de argumentos; reactiva el registro). Sin Go a mano: `scripts/ai_parameters.sql` crea la tabla (mismo esquema que AutoMigrate) y hace el upsert, para pegar en pgAdmin reemplazando `<TOKEN>`.
 - Las sesiones viven en el servidor de IA; el backend solo recuerda en memoria de qué usuario es cada una. Si el backend se reinicia, el front recibe 404 y abre una conversación nueva.
 
 ## Quirks conocidos
