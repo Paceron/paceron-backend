@@ -1,5 +1,7 @@
 package aiassistant
 
+import "time"
+
 // ServerConfig es a qué servidor de IA se le habla y con qué token. Sale de la
 // tabla ai_parameters o de las variables AI_SERVER_* según AI_SERVER_CONFIG_SOURCE.
 type ServerConfig struct {
@@ -48,3 +50,33 @@ type Error struct {
 }
 
 func (e *Error) Error() string { return e.Message }
+
+// ConversationMessage es un mensaje del historial: role "user" o "assistant".
+// Thinking solo viene en las respuestas del asistente.
+type ConversationMessage struct {
+	Role     string   `json:"role"`
+	Text     string   `json:"text"`
+	Thinking []string `json:"thinking,omitempty"`
+}
+
+// ConversationSummary es una fila del listado de conversaciones. Harness es el
+// tipo: "rag" (ayuda de uso), "sql" (consultas) o "exercises" (ejercicios).
+type ConversationSummary struct {
+	SessionID    string    `json:"session_id"`
+	Harness      string    `json:"harness"`
+	Title        string    `json:"title"`
+	Status       string    `json:"status"`
+	MessageCount int       `json:"message_count"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+// ConversationListResponse es la respuesta de GET /api/v1/ai/conversations.
+type ConversationListResponse struct {
+	Conversations []ConversationSummary `json:"conversations"`
+}
+
+// ConversationDetail es una conversación con sus mensajes, para reabrirla.
+type ConversationDetail struct {
+	ConversationSummary
+	Messages []ConversationMessage `json:"messages"`
+}

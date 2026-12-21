@@ -16,6 +16,8 @@ import (
 type AiAssistantControllerInterface interface {
 	CreateSession(c *gin.Context)
 	SendMessage(c *gin.Context)
+	ListConversations(c *gin.Context)
+	GetConversation(c *gin.Context)
 }
 
 type aiAssistantController struct {
@@ -76,6 +78,53 @@ func (c *aiAssistantController) SendMessage(ctx *gin.Context) {
 		return
 	}
 	resp, err := c.service.SendMessage(ctx, userID, ctx.Param("id"), req.Text)
+	if err != nil {
+		writeAiError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, resp)
+}
+
+// ListConversations godoc
+// @Summary      List AI assistant conversations
+// @Description  The caller's conversations with the AI assistant, most recent first. harness is the conversation type (rag, sql, exercises).
+// @Tags         ai-assistant
+// @Produce      json
+// @Success      200  {object}  aiassistant.ConversationListResponse
+// @Failure      401  {object}  apierror.APIError
+// @Router       /api/v1/ai/conversations [get]
+func (c *aiAssistantController) ListConversations(ctx *gin.Context) {
+	userID, ok := utils.GetAuthUserID(ctx)
+	if !ok || userID == 0 {
+		writeAiError(ctx, &aiassistant.Error{Status: http.StatusUnauthorized, Code: "Unauthorized", Message: "no autenticado"})
+		return
+	}
+	resp, err := c.service.ListConversations(ctx, userID)
+	if err != nil {
+		writeAiError(ctx, err)
+		return
+	}
+	ctx.JSON(http.StatusOK, resp)
+}
+
+// GetConversation godoc
+// @Summary      Get an AI assistant conversation
+// @Description  One of the caller's conversations with its messages (answers include the model's thinking), to reopen it.
+// @Tags         ai-assistant
+// @Produce      json
+// @Param        id   path      string  true  "Session ID"
+// @Success      200  {object}  aiassistant.ConversationDetail
+// @Failure      401  {object}  apierror.APIError
+// @Failure      404  {object}  apierror.APIError
+// @Failure      503  {object}  apierror.APIError
+// @Router       /api/v1/ai/sessions/{id} [get]
+func (c *aiAssistantController) GetConversation(ctx *gin.Context) {
+	userID, ok := utils.GetAuthUserID(ctx)
+	if !ok || userID == 0 {
+		writeAiError(ctx, &aiassistant.Error{Status: http.StatusUnauthorized, Code: "Unauthorized", Message: "no autenticado"})
+		return
+	}
+	resp, err := c.service.GetConversation(ctx, userID, ctx.Param("id"))
 	if err != nil {
 		writeAiError(ctx, err)
 		return

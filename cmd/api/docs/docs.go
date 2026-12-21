@@ -444,6 +444,32 @@ const docTemplate = `{
                 }
             }
         },
+        "/api/v1/ai/conversations": {
+            "get": {
+                "description": "The caller's conversations with the AI assistant, most recent first. harness is the conversation type (rag, sql, exercises).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ai-assistant"
+                ],
+                "summary": "List AI assistant conversations",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aiassistant.ConversationListResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/ai/sessions": {
             "post": {
                 "description": "Opens a chat session with the AI assistant (trainers only).",
@@ -469,6 +495,53 @@ const docTemplate = `{
                     },
                     "403": {
                         "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/ai/sessions/{id}": {
+            "get": {
+                "description": "One of the caller's conversations with its messages (answers include the model's thinking), to reopen it.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ai-assistant"
+                ],
+                "summary": "Get an AI assistant conversation",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Session ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/aiassistant.ConversationDetail"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
                         "schema": {
                             "$ref": "#/definitions/apierror.APIError"
                         }
@@ -10649,6 +10722,86 @@ const docTemplate = `{
                 },
                 "user_id": {
                     "type": "integer"
+                }
+            }
+        },
+        "aiassistant.ConversationDetail": {
+            "type": "object",
+            "properties": {
+                "harness": {
+                    "type": "string"
+                },
+                "message_count": {
+                    "type": "integer"
+                },
+                "messages": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aiassistant.ConversationMessage"
+                    }
+                },
+                "session_id": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "aiassistant.ConversationListResponse": {
+            "type": "object",
+            "properties": {
+                "conversations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/aiassistant.ConversationSummary"
+                    }
+                }
+            }
+        },
+        "aiassistant.ConversationMessage": {
+            "type": "object",
+            "properties": {
+                "role": {
+                    "type": "string"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "thinking": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "aiassistant.ConversationSummary": {
+            "type": "object",
+            "properties": {
+                "harness": {
+                    "type": "string"
+                },
+                "message_count": {
+                    "type": "integer"
+                },
+                "session_id": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
                 }
             }
         },

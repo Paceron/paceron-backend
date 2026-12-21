@@ -159,6 +159,7 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 		&dbs.UserTotpSecret{},
 		// Paramétrica del servidor de IA (asistente del entrenador).
 		&dbs.AiParameter{},
+		&dbs.AiConversation{},
 	)
 	if err != nil {
 		customlogger.Error(nil, "auto-migrate failed", err)

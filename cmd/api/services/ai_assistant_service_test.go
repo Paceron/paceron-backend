@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -81,6 +82,7 @@ type fakeAiClient struct {
 	gotCfg  aiassistant.ServerConfig
 	gotUser aiassistant.SessionUser
 	gotText string
+	closed  bool
 	err     error
 }
 
@@ -97,7 +99,80 @@ func (f *fakeAiClient) SendMessage(ctx context.Context, cfg aiassistant.ServerCo
 	if f.err != nil {
 		return nil, f.err
 	}
-	return &aiassistant.MessageResponse{Status: "answered", Text: "ok", Thinking: []string{"pienso"}}, nil
+	status := "answered"
+	if f.closed {
+		status = "closed"
+	}
+	return &aiassistant.MessageResponse{Status: status, Text: "ok", Thinking: []string{"pienso"}}, nil
+}
+
+func (f *fakeAiClient) GetSession(ctx context.Context, cfg aiassistant.ServerConfig, sessionID string) (string, []aiassistant.ConversationMessage, error) {
+	f.gotCfg = cfg
+	if f.err != nil {
+		return "", nil, f.err
+	}
+	return "open", []aiassistant.ConversationMessage{
+		{Role: "user", Text: "hola"},
+		{Role: "assistant", Text: "ok", Thinking: []string{"pienso"}},
+	}, nil
+}
+
+// fakeAiConvDao guarda las conversaciones en memoria, con el mismo contrato que el DAO real.
+type fakeAiConvDao struct {
+	convs     []*dbs.AiConversation
+	createErr error
+	findErr   error
+	listErr   error
+	turnErr   error
+}
+
+func (f *fakeAiConvDao) Create(ctx *gin.Context, c *dbs.AiConversation) error {
+	if f.createErr != nil {
+		return f.createErr
+	}
+	c.ID, c.Status = int64(len(f.convs)+1), "open"
+	f.convs = append(f.convs, c)
+	return nil
+}
+
+func (f *fakeAiConvDao) FindBySessionID(ctx *gin.Context, sid string) (*dbs.AiConversation, error) {
+	if f.findErr != nil {
+		return nil, f.findErr
+	}
+	for _, c := range f.convs {
+		if c.SessionID == sid {
+			return c, nil
+		}
+	}
+	return nil, nil
+}
+
+func (f *fakeAiConvDao) ListByUser(ctx *gin.Context, userID int64, limit int) ([]dbs.AiConversation, error) {
+	if f.listErr != nil {
+		return nil, f.listErr
+	}
+	var out []dbs.AiConversation
+	for _, c := range f.convs {
+		if c.UserID == userID && c.MessageCount > 0 {
+			out = append(out, *c)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeAiConvDao) RecordTurn(ctx *gin.Context, sid, title string, closed bool) error {
+	if f.turnErr != nil {
+		return f.turnErr
+	}
+	c, _ := f.FindBySessionID(ctx, sid)
+	c.MessageCount++
+	if c.Title == "" {
+		c.Title = title
+	}
+	if closed {
+		c.Status = "closed"
+	}
+	return nil
 }
 
 // --- Helpers ---------------------------------------------------------------
@@ -115,6 +190,7 @@ func activeRole(roleID int64) dbs.UserRole { return dbs.UserRole{RoleID: roleID,
 
 type aiFixture struct {
 	params *fakeAiParamDao
+	convs  *fakeAiConvDao
 	client *fakeAiClient
 	svc    AiAssistantServiceInterface
 }
@@ -126,9 +202,10 @@ func newAiFixture(env config.AiServerEnv, roles ...dbs.UserRole) *aiFixture {
 	f := &aiFixture{
 		params: &fakeAiParamDao{param: &dbs.AiParameter{ID: 7, Name: "AI_SERVER", Active: true,
 			TextValOne: sp(" http://pod:8100 "), TextValTwo: sp("tok"), NumericValOne: ip(0)}},
+		convs:  &fakeAiConvDao{},
 		client: &fakeAiClient{},
 	}
-	f.svc = NewAiAssistantService(env, f.params,
+	f.svc = NewAiAssistantService(env, f.params, f.convs,
 		&fakeAiUserDao{user: &dbs.User{ID: 5, Name: "Ciro", Surname: "Gómez"}},
 		&fakeAiRoleDao{}, &fakeAiUserRoleDao{roles: roles}, f.client)
 	return f
@@ -296,28 +373,124 @@ func TestAiErroresDelServidorSeTraducen(t *testing.T) {
 
 func TestAiErroresDeUsuarioYRoles(t *testing.T) {
 	f := newAiFixture(dbEnv)
-	svc := NewAiAssistantService(dbEnv, f.params, &fakeAiUserDao{}, &fakeAiRoleDao{}, &fakeAiUserRoleDao{}, f.client)
+	svc := NewAiAssistantService(dbEnv, f.params, f.convs, &fakeAiUserDao{}, &fakeAiRoleDao{}, &fakeAiUserRoleDao{}, f.client)
 	_, err := svc.CreateSession(aiCtx(), 5)
 	status, _ := aiErrCode(t, err)
 	assert.Equal(t, http.StatusNotFound, status)
 
-	svc = NewAiAssistantService(dbEnv, f.params, &fakeAiUserDao{err: errors.New("db")}, &fakeAiRoleDao{}, &fakeAiUserRoleDao{}, f.client)
+	svc = NewAiAssistantService(dbEnv, f.params, f.convs, &fakeAiUserDao{err: errors.New("db")}, &fakeAiRoleDao{}, &fakeAiUserRoleDao{}, f.client)
 	_, err = svc.CreateSession(aiCtx(), 5)
 	assert.Error(t, err)
 
 	user := &fakeAiUserDao{user: &dbs.User{ID: 5}}
-	svc = NewAiAssistantService(dbEnv, f.params, user, &fakeAiRoleDao{}, &fakeAiUserRoleDao{err: errors.New("db")}, f.client)
+	svc = NewAiAssistantService(dbEnv, f.params, f.convs, user, &fakeAiRoleDao{}, &fakeAiUserRoleDao{err: errors.New("db")}, f.client)
 	_, err = svc.CreateSession(aiCtx(), 5)
 	assert.Error(t, err)
 
-	svc = NewAiAssistantService(dbEnv, f.params, user, &fakeAiRoleDao{err: errors.New("db")},
+	svc = NewAiAssistantService(dbEnv, f.params, f.convs, user, &fakeAiRoleDao{err: errors.New("db")},
 		&fakeAiUserRoleDao{roles: []dbs.UserRole{activeRole(2)}}, f.client)
 	_, err = svc.CreateSession(aiCtx(), 5)
 	assert.Error(t, err)
 
 	// Sin nombre cargado igual se presenta como entrenador.
-	svc = NewAiAssistantService(dbEnv, f.params, user, &fakeAiRoleDao{}, &fakeAiUserRoleDao{roles: []dbs.UserRole{activeRole(2)}}, f.client)
+	svc = NewAiAssistantService(dbEnv, f.params, f.convs, user, &fakeAiRoleDao{}, &fakeAiUserRoleDao{roles: []dbs.UserRole{activeRole(2)}}, f.client)
 	_, err = svc.CreateSession(aiCtx(), 5)
 	require.NoError(t, err)
 	assert.Equal(t, "Entrenador", f.client.gotUser.Name)
+}
+
+func TestAiConversacionesSeListanConTituloYTipo(t *testing.T) {
+	f := newAiFixture(dbEnv)
+	f.params.param.TextValThree = sp("sql")
+	_, err := f.svc.CreateSession(aiCtx(), 5)
+	require.NoError(t, err)
+
+	// Recién creada no se lista: todavía no tiene ningún turno.
+	list, err := f.svc.ListConversations(aiCtx(), 5)
+	require.NoError(t, err)
+	assert.Empty(t, list.Conversations)
+
+	long := strings.Repeat("a", 100)
+	_, err = f.svc.SendMessage(aiCtx(), 5, "sid-1", long)
+	require.NoError(t, err)
+	_, err = f.svc.SendMessage(aiCtx(), 5, "sid-1", "segunda")
+	require.NoError(t, err)
+
+	list, err = f.svc.ListConversations(aiCtx(), 5)
+	require.NoError(t, err)
+	require.Len(t, list.Conversations, 1)
+	c := list.Conversations[0]
+	assert.Equal(t, "sql", c.Harness)
+	assert.Equal(t, 2, c.MessageCount)
+	assert.Equal(t, strings.Repeat("a", 79)+"…", c.Title, "el título es la primera pregunta, recortada")
+
+	other, err := f.svc.ListConversations(aiCtx(), 6)
+	require.NoError(t, err)
+	assert.Empty(t, other.Conversations)
+}
+
+func TestAiSendMessageUsaElHarnessDeLaConversacion(t *testing.T) {
+	// Si se cambia el harness del registro, las conversaciones viejas siguen en el suyo.
+	f := newAiFixture(dbEnv)
+	_, _ = f.svc.CreateSession(aiCtx(), 5)
+	f.params.param.TextValThree = sp("sql")
+	_, err := f.svc.SendMessage(aiCtx(), 5, "sid-1", "hola")
+	require.NoError(t, err)
+	assert.Equal(t, "rag", f.client.gotCfg.Harness)
+}
+
+func TestAiRespuestaCerradaMarcaLaConversacion(t *testing.T) {
+	f := newAiFixture(dbEnv)
+	_, _ = f.svc.CreateSession(aiCtx(), 5)
+	f.client.closed = true
+	_, err := f.svc.SendMessage(aiCtx(), 5, "sid-1", "hola")
+	require.NoError(t, err)
+	assert.Equal(t, "closed", f.convs.convs[0].Status)
+}
+
+func TestAiGetConversationDevuelveLosMensajes(t *testing.T) {
+	f := newAiFixture(dbEnv)
+	_, _ = f.svc.CreateSession(aiCtx(), 5)
+	_, _ = f.svc.SendMessage(aiCtx(), 5, "sid-1", "hola")
+
+	got, err := f.svc.GetConversation(aiCtx(), 5, "sid-1")
+	require.NoError(t, err)
+	assert.Equal(t, "sid-1", got.SessionID)
+	assert.Equal(t, "open", got.Status)
+	require.Len(t, got.Messages, 2)
+	assert.Equal(t, []string{"pienso"}, got.Messages[1].Thinking)
+
+	_, err = f.svc.GetConversation(aiCtx(), 6, "sid-1")
+	status, _ := aiErrCode(t, err)
+	assert.Equal(t, http.StatusNotFound, status, "una conversación ajena es 404")
+
+	f.client.err = &aiserverclient.Error{Status: http.StatusNotFound, Code: "session_not_found", Message: "no"}
+	_, err = f.svc.GetConversation(aiCtx(), 5, "sid-1")
+	status, _ = aiErrCode(t, err)
+	assert.Equal(t, http.StatusNotFound, status)
+}
+
+func TestAiErroresDelHistorial(t *testing.T) {
+	f := newAiFixture(dbEnv)
+	f.convs.createErr = errors.New("db")
+	_, err := f.svc.CreateSession(aiCtx(), 5)
+	require.Error(t, err)
+
+	f = newAiFixture(dbEnv)
+	f.convs.listErr = errors.New("db")
+	_, err = f.svc.ListConversations(aiCtx(), 5)
+	require.Error(t, err)
+
+	f = newAiFixture(dbEnv)
+	f.convs.findErr = errors.New("db")
+	_, err = f.svc.GetConversation(aiCtx(), 5, "sid-1")
+	require.Error(t, err)
+
+	// Un fallo al registrar el turno no le quita la respuesta al usuario.
+	f = newAiFixture(dbEnv)
+	_, _ = f.svc.CreateSession(aiCtx(), 5)
+	f.convs.turnErr = errors.New("db")
+	out, err := f.svc.SendMessage(aiCtx(), 5, "sid-1", "hola")
+	require.NoError(t, err)
+	assert.Equal(t, "ok", out.Text)
 }

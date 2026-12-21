@@ -291,7 +291,7 @@ func NewApplication() *Application {
 
 	// Asistente de IA del entrenador: URL y token del servidor de IA desde
 	// ai_parameters o desde el entorno (AI_SERVER_CONFIG_SOURCE).
-	aiAssistantService := services.NewAiAssistantService(config.LoadAiServerEnv(), daos.NewAiParameterDao(db),
+	aiAssistantService := services.NewAiAssistantService(config.LoadAiServerEnv(), daos.NewAiParameterDao(db), daos.NewAiConversationDao(db),
 		userDao, roleDao, userRoleDao, aiserverclient.New(nil))
 	aiAssistantController := controllers.NewAiAssistantController(aiAssistantService)
 

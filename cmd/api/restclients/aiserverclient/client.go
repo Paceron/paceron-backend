@@ -42,6 +42,7 @@ func (e *Error) Error() string {
 type ClientInterface interface {
 	CreateSession(ctx context.Context, cfg aiassistant.ServerConfig, user aiassistant.SessionUser) (string, error)
 	SendMessage(ctx context.Context, cfg aiassistant.ServerConfig, sessionID, text string) (*aiassistant.MessageResponse, error)
+	GetSession(ctx context.Context, cfg aiassistant.ServerConfig, sessionID string) (status string, messages []aiassistant.ConversationMessage, err error)
 }
 
 type client struct {
@@ -78,12 +79,39 @@ func (c *client) SendMessage(ctx context.Context, cfg aiassistant.ServerConfig, 
 	return &out, nil
 }
 
-func (c *client) post(ctx context.Context, cfg aiassistant.ServerConfig, path string, body, out any) error {
-	raw, err := json.Marshal(body)
-	if err != nil {
-		return err
+func (c *client) GetSession(ctx context.Context, cfg aiassistant.ServerConfig, sessionID string) (string, []aiassistant.ConversationMessage, error) {
+	var out struct {
+		Status   string                            `json:"status"`
+		Messages []aiassistant.ConversationMessage `json:"messages"`
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(cfg.URL, "/")+path, bytes.NewReader(raw))
+	path := fmt.Sprintf("/v1/%s/sessions/%s", cfg.Harness, sessionID)
+	if err := c.do(ctx, cfg, http.MethodGet, path, nil, &out); err != nil {
+		return "", nil, err
+	}
+	msgs := make([]aiassistant.ConversationMessage, 0, len(out.Messages))
+	for _, m := range out.Messages {
+		if m.Role != "user" {
+			m.Role = "assistant"
+		}
+		msgs = append(msgs, m)
+	}
+	return out.Status, msgs, nil
+}
+
+func (c *client) post(ctx context.Context, cfg aiassistant.ServerConfig, path string, body, out any) error {
+	return c.do(ctx, cfg, http.MethodPost, path, body, out)
+}
+
+func (c *client) do(ctx context.Context, cfg aiassistant.ServerConfig, method, path string, body, out any) error {
+	var reader io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		reader = bytes.NewReader(raw)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(cfg.URL, "/")+path, reader)
 	if err != nil {
 		return &Error{Unreachable: true, Message: "URL inválida"}
 	}

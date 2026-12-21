@@ -44,6 +44,58 @@ definitions:
       user_id:
         type: integer
     type: object
+  aiassistant.ConversationDetail:
+    properties:
+      harness:
+        type: string
+      message_count:
+        type: integer
+      messages:
+        items:
+          $ref: '#/definitions/aiassistant.ConversationMessage'
+        type: array
+      session_id:
+        type: string
+      status:
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+    type: object
+  aiassistant.ConversationListResponse:
+    properties:
+      conversations:
+        items:
+          $ref: '#/definitions/aiassistant.ConversationSummary'
+        type: array
+    type: object
+  aiassistant.ConversationMessage:
+    properties:
+      role:
+        type: string
+      text:
+        type: string
+      thinking:
+        items:
+          type: string
+        type: array
+    type: object
+  aiassistant.ConversationSummary:
+    properties:
+      harness:
+        type: string
+      message_count:
+        type: integer
+      session_id:
+        type: string
+      status:
+        type: string
+      title:
+        type: string
+      updated_at:
+        type: string
+    type: object
   aiassistant.MessageResponse:
     properties:
       status:
@@ -4814,6 +4866,24 @@ paths:
       summary: Cambiar el estado de cuenta de cualquier usuario
       tags:
       - admin
+  /api/v1/ai/conversations:
+    get:
+      description: The caller's conversations with the AI assistant, most recent first.
+        harness is the conversation type (rag, sql, exercises).
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aiassistant.ConversationListResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      summary: List AI assistant conversations
+      tags:
+      - ai-assistant
   /api/v1/ai/sessions:
     post:
       description: Opens a chat session with the AI assistant (trainers only).
@@ -4837,6 +4907,38 @@ paths:
           schema:
             $ref: '#/definitions/apierror.APIError'
       summary: Start an AI assistant conversation
+      tags:
+      - ai-assistant
+  /api/v1/ai/sessions/{id}:
+    get:
+      description: One of the caller's conversations with its messages (answers include
+        the model's thinking), to reopen it.
+      parameters:
+      - description: Session ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/aiassistant.ConversationDetail'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      summary: Get an AI assistant conversation
       tags:
       - ai-assistant
   /api/v1/ai/sessions/{id}/messages:

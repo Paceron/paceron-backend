@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -35,6 +36,26 @@ func (f *fakeAiAssistantService) SendMessage(ctx *gin.Context, userID int64, ses
 	return &aiassistant.MessageResponse{Status: "answered", Text: "ok", Thinking: []string{}}, nil
 }
 
+func (f *fakeAiAssistantService) ListConversations(ctx *gin.Context, userID int64) (*aiassistant.ConversationListResponse, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &aiassistant.ConversationListResponse{Conversations: []aiassistant.ConversationSummary{
+		{SessionID: "s1", Harness: "rag", Title: "hola", Status: "open", MessageCount: 1, UpdatedAt: time.Date(2026, 12, 21, 3, 0, 0, 0, time.UTC)},
+	}}, nil
+}
+
+func (f *fakeAiAssistantService) GetConversation(ctx *gin.Context, userID int64, sessionID string) (*aiassistant.ConversationDetail, error) {
+	f.gotSID = sessionID
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &aiassistant.ConversationDetail{
+		ConversationSummary: aiassistant.ConversationSummary{SessionID: sessionID, Harness: "sql", Status: "open"},
+		Messages:            []aiassistant.ConversationMessage{{Role: "assistant", Text: "ok", Thinking: []string{"p"}}},
+	}, nil
+}
+
 func aiRouter(svc *fakeAiAssistantService, auth bool) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
@@ -44,6 +65,8 @@ func aiRouter(svc *fakeAiAssistantService, auth bool) *gin.Engine {
 	ctrl := NewAiAssistantController(svc)
 	r.POST("/api/v1/ai/sessions", ctrl.CreateSession)
 	r.POST("/api/v1/ai/sessions/:id/messages", ctrl.SendMessage)
+	r.GET("/api/v1/ai/sessions/:id", ctrl.GetConversation)
+	r.GET("/api/v1/ai/conversations", ctrl.ListConversations)
 	return r
 }
 
@@ -90,4 +113,38 @@ func TestAiControllerErrores(t *testing.T) {
 	svc.err = errors.New("boom")
 	w = aiDo(aiRouter(svc, true), "/api/v1/ai/sessions/s1/messages", `{"text":"x"}`)
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
+}
+
+func aiGet(r *gin.Engine, path string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+	return w
+}
+
+func TestAiControllerListaConversaciones(t *testing.T) {
+	w := aiGet(aiRouter(&fakeAiAssistantService{}, true), "/api/v1/ai/conversations")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.JSONEq(t, `{"conversations":[{"session_id":"s1","harness":"rag","title":"hola","status":"open",
+		"message_count":1,"updated_at":"2026-12-21T03:00:00Z"}]}`, w.Body.String())
+}
+
+func TestAiControllerTraeConversacion(t *testing.T) {
+	svc := &fakeAiAssistantService{}
+	w := aiGet(aiRouter(svc, true), "/api/v1/ai/sessions/s9")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "s9", svc.gotSID)
+	assert.Contains(t, w.Body.String(), `"messages":[{"role":"assistant","text":"ok","thinking":["p"]}]`)
+	assert.Contains(t, w.Body.String(), `"harness":"sql"`)
+}
+
+func TestAiControllerHistorialErrores(t *testing.T) {
+	noAuth := aiRouter(&fakeAiAssistantService{}, false)
+	assert.Equal(t, http.StatusUnauthorized, aiGet(noAuth, "/api/v1/ai/conversations").Code)
+	assert.Equal(t, http.StatusUnauthorized, aiGet(noAuth, "/api/v1/ai/sessions/s1").Code)
+
+	notFound := aiRouter(&fakeAiAssistantService{err: &aiassistant.Error{Status: http.StatusNotFound, Code: "session_not_found", Message: "no"}}, true)
+	assert.Equal(t, http.StatusNotFound, aiGet(notFound, "/api/v1/ai/sessions/s1").Code)
+
+	broken := aiRouter(&fakeAiAssistantService{err: errors.New("db")}, true)
+	assert.Equal(t, http.StatusInternalServerError, aiGet(broken, "/api/v1/ai/conversations").Code)
 }

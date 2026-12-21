@@ -121,3 +121,35 @@ func TestURLInvalida(t *testing.T) {
 	require.ErrorAs(t, err, &e)
 	assert.True(t, e.Unreachable)
 }
+
+func TestGetSessionDevuelveMensajesConThinking(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, http.MethodGet, r.Method)
+		assert.Equal(t, "/v1/rag/sessions/s1", r.URL.Path)
+		_, _ = w.Write([]byte(`{"id":"s1","status":"open","messages":[
+			{"role":"user","text":"hola"},
+			{"role":"tool","text":"Hola, ¿en qué te ayudo?","thinking":["saludo"]}]}`))
+	}))
+	defer srv.Close()
+
+	status, msgs, err := New(nil).GetSession(context.Background(), cfgFor(srv.URL), "s1")
+	require.NoError(t, err)
+	assert.Equal(t, "open", status)
+	assert.Equal(t, []aiassistant.ConversationMessage{
+		{Role: "user", Text: "hola"},
+		{Role: "assistant", Text: "Hola, ¿en qué te ayudo?", Thinking: []string{"saludo"}},
+	}, msgs)
+}
+
+func TestGetSessionPropagaErrores(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"error":{"code":"session_not_found","message":"no"}}`))
+	}))
+	defer srv.Close()
+
+	_, _, err := New(nil).GetSession(context.Background(), cfgFor(srv.URL), "s1")
+	var e *Error
+	require.ErrorAs(t, err, &e)
+	assert.Equal(t, "session_not_found", e.Code)
+}
