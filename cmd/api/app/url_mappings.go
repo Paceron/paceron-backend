@@ -264,6 +264,12 @@ func mapUrls(r *gin.Engine, app *Application) {
 	r.GET("/api/v1/platform-settings/marketplace-fee", app.platformSettingController.GetMarketplaceFee)
 	r.PUT("/api/v1/platform-settings/marketplace-fee", app.platformSettingController.UpdateMarketplaceFee)
 
+	// Asistente de IA del entrenador (feature/ai-assistant-chat): proxy al servidor de IA.
+	r.POST("/api/v1/ai/sessions", app.aiAssistantController.CreateSession)
+	r.POST("/api/v1/ai/sessions/:id/messages", app.aiAssistantController.SendMessage)
+	r.GET("/api/v1/ai/sessions/:id", app.aiAssistantController.GetConversation)
+	r.GET("/api/v1/ai/conversations", app.aiAssistantController.ListConversations)
+
 	// Team Configuration (configuración por tier del entrenador)
 	r.GET("/api/v1/team-configuration", app.teamConfigurationController.GetTeamConfiguration)
 
