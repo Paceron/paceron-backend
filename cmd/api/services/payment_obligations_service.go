@@ -22,20 +22,22 @@ import (
 // fin de mes y todo lo que ya venció sin pagar, también de meses anteriores
 // (una cuota de octubre que no se pagó se sigue debiendo en noviembre).
 // windowEnd es el primer día del último mes de la ventana.
-func (s *paymentHistoryService) addPendingObligations(ctx *gin.Context, sellerID int64, now time.Time, monthly []payment.MonthlyAmount, monthIndex map[string]int, windowEnd time.Time) (payment.ObligationsBlock, payment.ObligationsBlock, payment.PeriodAmounts, error) {
+//
+// Función libre (no método) desde D8 (modulo-administrador-sistema,
+// Finanzas globales): antes resolvía `memberships`/`feePercent` adentro vía
+// sellerID + s.dao/s.settingDao, acoplándola a "un solo vendedor". Ahora el
+// caller decide de dónde salen las membresías (de un entrenador o de TODOS,
+// ver ListAllFeeMemberships) -- la matemática de abajo (ciclos, períodos,
+// vencido/por vencer) es la misma para los dos casos, no hacía falta
+// reescribirla.
+func addPendingObligations(ctx *gin.Context, feePercent float64, memberships []daos.FeeMembershipRow, now time.Time, monthly []payment.MonthlyAmount, monthIndex map[string]int, windowEnd time.Time) (payment.ObligationsBlock, payment.ObligationsBlock, payment.PeriodAmounts, error) {
 	due := payment.ObligationsBlock{Items: []payment.ObligationItem{}}
 	overdue := payment.ObligationsBlock{Items: []payment.ObligationItem{}}
 	periods := payment.PeriodAmounts{}
-	memberships, err := s.dao.ListTrainerFeeMemberships(ctx, sellerID)
-	if err != nil {
-		customlogger.Error(ctx, "error listing fee memberships for summary", err, customlogger.TagMethod("GetReceivedSummary"))
-		return due, overdue, periods, fmt.Errorf("error al obtener el resumen de cobros: %w", err)
-	}
 	if len(memberships) == 0 {
 		return due, overdue, periods, nil
 	}
 
-	feePercent := s.currentFeePercent(ctx)
 	today := argentinaDay(now)
 	currentMonth := today.Format("2006-01")
 	currentMonthStart := time.Date(today.Year(), today.Month(), 1, 0, 0, 0, 0, argentinaTZ)
@@ -82,14 +84,21 @@ func (s *paymentHistoryService) addPendingObligations(ctx *gin.Context, sellerID
 			block.Count++
 			block.Amount += o.Amount
 			block.NetAmount += net
-			block.Items = append(block.Items, payment.ObligationItem{
+			item := payment.ObligationItem{
 				Team:              payment.PaymentTeamRef{ID: m.TeamID, Name: deref(m.TeamName)},
 				Payer:             payment.PaymentPayerRef{ID: m.UserID, Name: deref(m.UserName), Surname: deref(m.UserSurname), Email: deref(m.UserEmail)},
 				InstallmentNumber: o.Number,
 				Amount:            round2(o.Amount),
 				NetAmount:         round2(net),
 				DueDate:           formatUTC(o.DueDate),
-			})
+			}
+			// Trainer solo se completa si la membresía lo resolvió (siempre pasa
+			// en Finanzas globales, D8 -- en el resumen de un entrenador puntual
+			// es información redundante, ya sabe que son sus propias cuotas).
+			if m.TrainerID != nil {
+				item.Trainer = &payment.PaymentTrainerRef{ID: *m.TrainerID, Name: deref(m.TrainerName), Surname: deref(m.TrainerSurname)}
+			}
+			block.Items = append(block.Items, item)
 		}
 	}
 

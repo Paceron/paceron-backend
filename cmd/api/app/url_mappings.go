@@ -94,6 +94,9 @@ func mapUrls(r *gin.Engine, app *Application) {
 	r.GET("/api/v1/admin/online-users", app.adminOperationsController.ListOnlineUsers)
 	r.GET("/api/v1/admin/operational-summary", app.adminOperationsController.GetOperationalSummary)
 
+	// Finanzas globales (D8, modulo-administrador-sistema) — admin-only.
+	r.GET("/api/v1/admin/finance/summary", app.adminFinanceController.GetGlobalSummary)
+
 	// Tier subscriptions
 	r.PUT("/api/v1/users/:id/roles/:role_id/tier", app.tierSubscriptionController.ChangeTier)
 	r.DELETE("/api/v1/users/:id/roles/:role_id/subscriptions/pending", app.tierSubscriptionController.CancelPendingSubscription)

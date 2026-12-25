@@ -155,6 +155,73 @@ func (s *paymentHistoryService) GetReceivedSummary(ctx *gin.Context, sellerID in
 		return nil, fmt.Errorf("error al obtener el resumen de cobros: %w", err)
 	}
 	windowEnd := end.AddDate(0, 1, 0)
+	rows, earliestMonth := filterReceivedWindow(allRows, start, windowEnd)
+	agg := aggregateReceivedWindow(rows, months, start)
+
+	memberships, err := s.dao.ListTrainerFeeMemberships(ctx, sellerID)
+	if err != nil {
+		customlogger.Error(ctx, "error listing fee memberships for summary", err, customlogger.TagMethod("GetReceivedSummary"))
+		return nil, fmt.Errorf("error al obtener el resumen de cobros: %w", err)
+	}
+	// `end` (primer día del ÚLTIMO mes de la ventana, ej. 1/sep), no
+	// `windowEnd` (su límite EXCLUSIVO, 1/oct) -- addPendingObligations
+	// arma su horizonte como windowEnd+1mes-1día; pasarle el exclusivo por
+	// error corría el horizonte un mes de más (bug real, encontrado por
+	// TestPaymentHistoryService_GetReceivedSummary_PendingPeriods al
+	// extraer esta función).
+	due, overdue, pendingPeriods, err := addPendingObligations(ctx, s.currentFeePercent(ctx), memberships, now, agg.monthly, agg.monthIndex, end)
+	if err != nil {
+		return nil, err
+	}
+
+	return &payment.ReceivedSummaryResponse{
+		CurrencyID:        agg.currency,
+		Months:            months,
+		Monthly:           agg.monthly,
+		ByTeam:            agg.byTeam,
+		PendingCount:      agg.pendingCount,
+		RejectedCount:     agg.rejectedCount,
+		PendingAmount:     round2(agg.pendingAmt),
+		PendingNetAmount:  round2(agg.pendingNet),
+		RejectedAmount:    round2(agg.rejectedAmt),
+		RejectedNetAmount: round2(agg.rejectedNet),
+		PendingPeriods:    pendingPeriods,
+		RejectedPeriods:   rejectedPeriodsFromRows(allRows, now),
+		Payers:            payersFromRows(allRows),
+		EarliestMonth:     earliestMonth,
+		DueThisMonth:      due,
+		Overdue:           overdue,
+		GeneratedAt:       formatUTC(s.now()),
+	}, nil
+}
+
+// receivedWindowAggregate es el resultado puro de agregar una ventana de
+// cobros (sin pegarle a ningún DAO) -- extraído de GetReceivedSummary para
+// reusarlo en Finanzas globales (D8, modulo-administrador-sistema) sin
+// reescribir la lógica de agregación por mes/equipo y cálculo de neto.
+type receivedWindowAggregate struct {
+	monthly       []payment.MonthlyAmount
+	monthIndex    map[string]int
+	byTeam        []payment.TeamAmount
+	pendingCount  int
+	rejectedCount int
+	pendingAmt    float64
+	pendingNet    float64
+	rejectedAmt   float64
+	rejectedNet   float64
+	currency      string
+	// teamTrainerID/trainerName resuelven, por team_id, a qué entrenador
+	// pertenece -- solo lo necesita Finanzas globales (D8) para agrupar
+	// byTeam en byTrainer; GetReceivedSummary (un solo vendedor) los ignora.
+	teamTrainerID map[int64]int64
+	trainerName   map[int64][2]string
+}
+
+// filterReceivedWindow recorta allRows a [start, windowEnd) y devuelve
+// también el mes del cobro más antiguo de TODO el set (no solo la ventana) --
+// design D14, para que el frontend sepa hasta dónde puede seguir corriendo
+// el gráfico hacia atrás.
+func filterReceivedWindow(allRows []daos.ReceivedPaymentRow, start, windowEnd time.Time) ([]daos.ReceivedPaymentRow, *string) {
 	rows := make([]daos.ReceivedPaymentRow, 0, len(allRows))
 	var earliest *time.Time
 	for i := range allRows {
@@ -165,12 +232,19 @@ func (s *paymentHistoryService) GetReceivedSummary(ctx *gin.Context, sellerID in
 			earliest = &allRows[i].CreatedAt
 		}
 	}
-	var earliestMonth *string
-	if earliest != nil {
-		m := earliest.In(argentinaTZ).Format("2006-01")
-		earliestMonth = &m
+	if earliest == nil {
+		return rows, nil
 	}
+	m := earliest.In(argentinaTZ).Format("2006-01")
+	return rows, &m
+}
 
+// aggregateReceivedWindow agrega cobros YA recortados a la ventana (ver
+// filterReceivedWindow) en los totales mensuales y por equipo, más
+// pendientes/rechazados por cuota (el último intento de cada una). Pura:
+// sin pegarle a ningún DAO, mismo motivo que feePercentOf/knownNet de más
+// abajo -- reusable tal cual desde Finanzas globales.
+func aggregateReceivedWindow(rows []daos.ReceivedPaymentRow, months int, start time.Time) receivedWindowAggregate {
 	monthly := make([]payment.MonthlyAmount, months)
 	monthIndex := make(map[string]int, months)
 	for i := 0; i < months; i++ {
@@ -184,6 +258,8 @@ func (s *paymentHistoryService) GetReceivedSummary(ctx *gin.Context, sellerID in
 	monthNet := make([]float64, months)
 	installments := map[int64]*installmentAttempts{}
 	currency := "ARS"
+	teamTrainerID := map[int64]int64{}
+	trainerName := map[int64][2]string{}
 
 	for _, r := range rows {
 		if r.CurrencyID != "" {
@@ -193,6 +269,12 @@ func (s *paymentHistoryService) GetReceivedSummary(ctx *gin.Context, sellerID in
 		if !ok {
 			team = &payment.TeamAmount{TeamID: r.TeamID, TeamName: deref(r.TeamName)}
 			teams[r.TeamID] = team
+		}
+		if r.TrainerID != nil {
+			teamTrainerID[r.TeamID] = *r.TrainerID
+			if _, seen := trainerName[*r.TrainerID]; !seen {
+				trainerName[*r.TrainerID] = [2]string{deref(r.TrainerName), deref(r.TrainerSurname)}
+			}
 		}
 
 		approved := r.Status == string(constants.PaymentStatusApproved)
@@ -264,30 +346,14 @@ func (s *paymentHistoryService) GetReceivedSummary(ctx *gin.Context, sellerID in
 		return byTeam[i].TeamID < byTeam[j].TeamID
 	})
 
-	due, overdue, pendingPeriods, err := s.addPendingObligations(ctx, sellerID, now, monthly, monthIndex, end)
-	if err != nil {
-		return nil, err
+	return receivedWindowAggregate{
+		monthly: monthly, monthIndex: monthIndex, byTeam: byTeam,
+		pendingCount: pending, rejectedCount: rejected,
+		pendingAmt: pendingAmt, pendingNet: pendingNet,
+		rejectedAmt: rejectedAmt, rejectedNet: rejectedNet,
+		currency:      currency,
+		teamTrainerID: teamTrainerID, trainerName: trainerName,
 	}
-
-	return &payment.ReceivedSummaryResponse{
-		CurrencyID:        currency,
-		Months:            months,
-		Monthly:           monthly,
-		ByTeam:            byTeam,
-		PendingCount:      pending,
-		RejectedCount:     rejected,
-		PendingAmount:     round2(pendingAmt),
-		PendingNetAmount:  round2(pendingNet),
-		RejectedAmount:    round2(rejectedAmt),
-		RejectedNetAmount: round2(rejectedNet),
-		PendingPeriods:    pendingPeriods,
-		RejectedPeriods:   rejectedPeriodsFromRows(allRows, now),
-		Payers:            payersFromRows(allRows),
-		EarliestMonth:     earliestMonth,
-		DueThisMonth:      due,
-		Overdue:           overdue,
-		GeneratedAt:       formatUTC(s.now()),
-	}, nil
 }
 
 // installmentAttempts guarda el último intento de pago de una cuota y si alguno
