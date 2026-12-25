@@ -33,11 +33,11 @@
 
 ## 6. Supervisión operativa
 
-- [ ] 6.1 Migración: `users.last_seen_at`, actualizado con throttle desde el middleware de auth (D4).
-- [ ] 6.2 Endpoint `GET /admin/online-users` (usuarios con `last_seen_at` dentro de una ventana configurable).
-- [ ] 6.3 Extender `Hub` con un método de enumeración de canales activos (no solo `Count` puntual) para "sesiones en vivo activas ahora".
-- [ ] 6.4 Endpoint `GET /admin/operational-summary` agregando las métricas candidatas de la spec de frontend (altas de hoy/semana, sesiones en vivo, tickets abiertos, cobrado del mes) — confirmar la lista final contra la spec de frontend antes de cerrar el contrato.
-- [ ] 6.5 Tests.
+- [x] 6.1 `users.last_seen_at` (`dbs.User.LastSeenAt *time.Time`, AutoMigrate la agrega sola). Throttle en MEMORIA de proceso (no en la query SQL, D4 solo pedía "con throttle" sin especificar mecanismo) — `TouchLastSeenMiddleware` (nuevo, `app/middleware.go`), registrado con `r.Use(...)` después de `AuthMiddleware()` sin tocar su firma ni sus 5 tests existentes. `PresenceDaoInterface` separado de `UserDaoInterface` por el mismo motivo que `RequireAdminRole`: evitar tocar un DAO con mocks en todo el repo.
+- [x] 6.2 `GET /admin/online-users` (`last_seen_at` dentro de los últimos 5 minutos — `onlineWindow`, un solo lugar, compartido con 6.4 —, paginado).
+- [x] 6.3 `Hub.CountChannelsWithPrefix(prefix)` — cuenta canales ACTIVOS con ese prefijo (`"session:"` para sesiones en vivo), no uno por uno desde afuera del paquete.
+- [x] 6.4 `GET /admin/operational-summary`: `users_online`, `signups_today`, `signups_this_week` (hora argentina vía `gametime.Location`, reusado de `calendar_service.go` — lunes como inicio de semana, mismo cálculo que `leaderboard_service.go`), `live_sessions`. **"Tickets abiertos" y "cobrado del mes" quedan fuera a propósito** — dependen de Soporte (Fase 8) y Finanzas globales (Fase 6 del plan de frontend), que todavía no existen; se suman cuando esos módulos existan.
+- [x] 6.5 Tests: `realtime/hub_test.go` (2 nuevos), `daos/presence_dao_test.go`/`admin_operations_dao_test.go` (DB real, `TEST_DB_HOST`), `services/admin_operations_service_test.go` (9 casos), `controllers/admin_operations_controller_test.go` (5 casos), `app/touch_last_seen_test.go` (5 casos: sin auth no toca, primera vez toca, throttle dentro de la ventana, no throttlea entre usuarios distintos, error del DAO no aborta el request).
 
 ## 7. Finanzas globales
 

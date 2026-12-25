@@ -17,6 +17,7 @@ import (
 	"simple-arq-golang/cmd/api/daos"
 	"simple-arq-golang/cmd/api/domains/apierror"
 	"simple-arq-golang/cmd/api/domains/constants"
+	"simple-arq-golang/cmd/api/infrastructure/customlogger"
 	"simple-arq-golang/cmd/api/services"
 	"simple-arq-golang/cmd/api/utils"
 )
@@ -296,6 +297,55 @@ func RequireAdminRole(roleDao daos.RoleDaoInterface, userRoleDao daos.UserRoleDa
 			return
 		}
 
+		c.Next()
+	}
+}
+
+// lastSeenThrottleWindow: máximo una escritura de last_seen_at por usuario
+// por minuto (D4, Supervisión operativa) -- no en cada request autenticado.
+const lastSeenThrottleWindow = time.Minute
+
+// lastSeenThrottle vive en memoria de proceso (no en Redis/DB): correcto
+// para el deploy actual de una sola instancia. Con N instancias cada una
+// tendría su propia ventana -- el peor caso es alguna escritura de más
+// dentro del minuto, nunca una perdida ni un dato incorrecto.
+type lastSeenThrottle struct {
+	mu   sync.Mutex
+	seen map[int64]time.Time
+}
+
+func newLastSeenThrottle() *lastSeenThrottle {
+	return &lastSeenThrottle{seen: make(map[int64]time.Time)}
+}
+
+func (t *lastSeenThrottle) shouldTouch(userID int64, now time.Time) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	last, ok := t.seen[userID]
+	if ok && now.Sub(last) < lastSeenThrottleWindow {
+		return false
+	}
+	t.seen[userID] = now
+	return true
+}
+
+// TouchLastSeenMiddleware actualiza users.last_seen_at con throttle en
+// memoria (D4, modulo-administrador-sistema). Va DESPUÉS de AuthMiddleware
+// en la cadena de r.Use(...) -- si AuthMiddleware abortó (401), Gin no
+// invoca este handler (ver AbortWithStatusJSON + el índice interno de
+// gin.Context.Next()), así que acá siempre hay un auth_user_id válido en
+// contexto si llegamos a este punto. Es un middleware nuevo y no un
+// chequeo agregado adentro de AuthMiddleware para no tocar su firma (y sus
+// 5 tests existentes, que lo llaman como AuthMiddleware() sin argumentos).
+func TouchLastSeenMiddleware(presenceDao daos.PresenceDaoInterface) gin.HandlerFunc {
+	throttle := newLastSeenThrottle()
+	return func(c *gin.Context) {
+		userID, ok := utils.GetAuthUserID(c)
+		if ok && throttle.shouldTouch(userID, time.Now()) {
+			if err := presenceDao.TouchLastSeen(c, userID, time.Now()); err != nil {
+				customlogger.Error(c, "error touching last_seen_at", err, customlogger.TagMethod("TouchLastSeenMiddleware"))
+			}
+		}
 		c.Next()
 	}
 }
