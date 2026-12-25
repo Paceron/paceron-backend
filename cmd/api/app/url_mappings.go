@@ -97,6 +97,15 @@ func mapUrls(r *gin.Engine, app *Application) {
 	// Finanzas globales (D8, modulo-administrador-sistema) — admin-only.
 	r.GET("/api/v1/admin/finance/summary", app.adminFinanceController.GetGlobalSummary)
 
+	// Versionado de ToS (D6, modulo-administrador-sistema). Publish/List/Stats
+	// son admin-only (check en el service, mismo criterio que arriba); Current/
+	// Accept son para CUALQUIER usuario autenticado -- no admin-only.
+	r.POST("/api/v1/admin/tos-versions", app.tosController.PublishVersion)
+	r.GET("/api/v1/admin/tos-versions", app.tosController.ListVersions)
+	r.GET("/api/v1/admin/tos-versions/:id/acceptance-stats", app.tosController.GetAcceptanceStats)
+	r.GET("/api/v1/tos-versions/current", app.tosController.GetCurrent)
+	r.POST("/api/v1/tos-versions/:id/accept", app.tosController.Accept)
+
 	// Tier subscriptions
 	r.PUT("/api/v1/users/:id/roles/:role_id/tier", app.tierSubscriptionController.ChangeTier)
 	r.DELETE("/api/v1/users/:id/roles/:role_id/subscriptions/pending", app.tierSubscriptionController.CancelPendingSubscription)

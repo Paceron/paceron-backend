@@ -35,6 +35,7 @@ type Application struct {
 	touchLastSeen                gin.HandlerFunc
 	adminOperationsController    controllers.AdminOperationsController
 	adminFinanceController       controllers.AdminFinanceController
+	tosController                controllers.TosController
 	pingController               controllers.PingController
 	userController               controllers.UserController
 	authController               controllers.AuthController
@@ -335,6 +336,13 @@ func NewApplication() *Application {
 	adminFinanceService := services.NewAdminFinanceService(roleDao, userRoleDao, adminFinanceDao, settingDao)
 	adminFinanceController := controllers.NewAdminFinanceController(adminFinanceService)
 
+	// Versionado de ToS con reaceptación bloqueante (D6, modulo-administrador-sistema).
+	// Publish/List/Stats son admin-only (check en el service); Current/Accept son
+	// para CUALQUIER usuario autenticado.
+	tosVersionDao := daos.NewTosVersionDao(db)
+	tosService := services.NewTosService(roleDao, userRoleDao, tosVersionDao, adminAuditLogDao)
+	tosController := controllers.NewTosController(tosService)
+
 	// Tier subscription flow (ledger de suscripciones de tier por usuario/rol)
 	tierSubscriptionService := services.NewTierSubscriptionService(db, userRoleDao, roleDao, tierDao, tierSubscriptionDao, installmentDao)
 	tierSubscriptionController := controllers.NewTierSubscriptionController(tierSubscriptionService)
@@ -457,6 +465,7 @@ func NewApplication() *Application {
 		touchLastSeen:                       touchLastSeen,
 		adminOperationsController:           adminOperationsController,
 		adminFinanceController:              adminFinanceController,
+		tosController:                       tosController,
 		pingController:                      controllers.NewPingController(),
 		userController:                      userController,
 		authController:                      authController,
