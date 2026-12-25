@@ -157,6 +157,9 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 		&dbs.AdminAuditLog{},
 		// Segundo factor (TOTP) para el modo admin (D9, modulo-administrador-sistema).
 		&dbs.UserTotpSecret{},
+		// Versionado de ToS con reaceptación bloqueante (D6, modulo-administrador-sistema).
+		&dbs.TosVersion{},
+		&dbs.UserTosAcceptance{},
 	)
 	if err != nil {
 		customlogger.Error(nil, "auto-migrate failed", err)

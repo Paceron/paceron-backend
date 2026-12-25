@@ -48,11 +48,11 @@
 
 ## 8. Versionado de ToS (reaceptación bloqueante)
 
-- [ ] 8.1 Tablas `tos_versions` + `user_tos_acceptances` (D6).
-- [ ] 8.2 Endpoints admin: publicar versión nueva, listar versiones, estadísticas de aceptación por versión.
-- [ ] 8.3 Endpoints para CUALQUIER usuario autenticado (no admin-only): `GET /tos-versions/current` (versión vigente + si el usuario la aceptó) y `POST /tos-versions/{id}/accept`.
-- [ ] 8.4 Definir con el frontend si el contenido deja de vivir solo en `data/legal/terms-and-conditions.md` o convive con él.
-- [ ] 8.5 Tests, incluido el caso "usuario con versión vieja aceptada ve `accepted: false` en `/tos-versions/current` hasta que acepte la nueva".
+- [x] 8.1 Tablas `tos_versions` (`version_label`, `content`, `published_by`, `published_at`) + `user_tos_acceptances` (`user_id`+`tos_version_id` con índice único, idempotente vía `ON CONFLICT DO NOTHING` — aceptar dos veces la misma versión no duplica fila ni falla).
+- [x] 8.2 `AdminFinanceDaoInterface`-style: `TosVersionDaoInterface`/`TosServiceInterface`/`TosController` nuevos, dominio 100% propio. `POST /admin/tos-versions` (publicar), `GET /admin/tos-versions` (lista con `accepted_count`/`total_users` por versión embebido, sin N+1), `GET /admin/tos-versions/:id/acceptance-stats` (una versión sola). Las tres admin-only vía `IsPlatformAdmin` dentro del service (mismo criterio que Finanzas globales/Supervisión operativa: el check vive en el service, no en un middleware de ruta). Publicar deja audit log (`tos.version_published`); aceptar NO (no es una acción administrativa, según el spec).
+- [x] 8.3 `GET /tos-versions/current` (versión vigente + `accepted` del usuario; `version: null, accepted: true` si todavía no se publicó ninguna) y `POST /tos-versions/:id/accept`, para CUALQUIER usuario autenticado — sin check de admin.
+- [x] 8.4 **Conviven.** `tos_versions.content` es la fuente de verdad para la reaceptación bloqueante de usuarios ya logueados; `data/legal/terms-and-conditions.md` (frontend) sigue existiendo aparte para la vista previa del registro (usuario todavía sin sesión, sin ninguna versión contra la cual comparar) — no se tocó ese archivo ni `TermsModal`.
+- [x] 8.5 Tests cubren el caso pedido: `TestTosService_GetCurrent_OldAcceptedVersionShowsNotAccepted` (aceptó v1, `/current` de la v2 da `accepted:false`) + `TestTosService_GetCurrent_AcceptedLatest`. `go build`/`go vet`/`go test ./...` en verde (incluye DAO tests contra Postgres real).
 
 ## 9. Soporte al usuario (v1)
 
