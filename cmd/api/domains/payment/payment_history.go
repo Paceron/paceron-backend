@@ -146,6 +146,10 @@ type ObligationItem struct {
 	// cálculo que ObligationsBlock.NetAmount: el entrenador ve siempre el neto.
 	NetAmount float64 `json:"net_amount"`
 	DueDate   string  `json:"due_date"`
+	// Trainer solo viene en Finanzas globales (D8, modulo-administrador-sistema)
+	// -- el resumen de un entrenador puntual no lo necesita, ya sabe que son
+	// sus propias cuotas.
+	Trainer *PaymentTrainerRef `json:"trainer,omitempty"`
 }
 
 // ObligationsBlock agrupa obligaciones sin pagar del mes actual.

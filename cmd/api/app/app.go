@@ -34,6 +34,7 @@ type Application struct {
 	// autenticada.
 	touchLastSeen                gin.HandlerFunc
 	adminOperationsController    controllers.AdminOperationsController
+	adminFinanceController       controllers.AdminFinanceController
 	pingController               controllers.PingController
 	userController               controllers.UserController
 	authController               controllers.AuthController
@@ -327,6 +328,13 @@ func NewApplication() *Application {
 	paymentHistoryService := services.NewPaymentHistoryService(paymentHistoryDao, settingDao)
 	paymentHistoryController := controllers.NewPaymentHistoryController(paymentHistoryService)
 
+	// Finanzas globales (D8, modulo-administrador-sistema): mismo settingDao
+	// (comisión vigente) que el resumen de un entrenador, DAO propio sin
+	// scope de seller.
+	adminFinanceDao := daos.NewAdminFinanceDao(db)
+	adminFinanceService := services.NewAdminFinanceService(roleDao, userRoleDao, adminFinanceDao, settingDao)
+	adminFinanceController := controllers.NewAdminFinanceController(adminFinanceService)
+
 	// Tier subscription flow (ledger de suscripciones de tier por usuario/rol)
 	tierSubscriptionService := services.NewTierSubscriptionService(db, userRoleDao, roleDao, tierDao, tierSubscriptionDao, installmentDao)
 	tierSubscriptionController := controllers.NewTierSubscriptionController(tierSubscriptionService)
@@ -448,6 +456,7 @@ func NewApplication() *Application {
 		requireAdminRole:                    requireAdminRole,
 		touchLastSeen:                       touchLastSeen,
 		adminOperationsController:           adminOperationsController,
+		adminFinanceController:              adminFinanceController,
 		pingController:                      controllers.NewPingController(),
 		userController:                      userController,
 		authController:                      authController,

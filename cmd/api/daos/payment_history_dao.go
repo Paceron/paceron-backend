@@ -61,6 +61,13 @@ type ReceivedPaymentRow struct {
 	PayerName         *string   `gorm:"column:payer_name"`
 	PayerSurname      *string   `gorm:"column:payer_surname"`
 	PayerEmail        *string   `gorm:"column:payer_email"`
+	// TrainerID/TrainerName/TrainerSurname solo vienen de
+	// receivedBaseQueryAllSellers (Finanzas globales, D8,
+	// modulo-administrador-sistema) -- receivedBaseQuery (scope de un solo
+	// vendedor) no los selecciona, quedan en su zero value ahí.
+	TrainerID      *int64  `gorm:"column:trainer_id"`
+	TrainerName    *string `gorm:"column:trainer_name"`
+	TrainerSurname *string `gorm:"column:trainer_surname"`
 }
 
 // HistoryPaymentFilters son los filtros opcionales del historial del usuario.
@@ -155,20 +162,34 @@ func NewPaymentHistoryDao(database *gorm.DB) PaymentHistoryDaoInterface {
 	return &paymentHistoryDao{DB: database}
 }
 
-// receivedBaseQuery arma la consulta de cobros de un vendedor. Se filtra por
-// seller_user_id y no por teams.owner_id, que puede cambiar (design D11). Los
-// equipos se unen sin filtrar deleted_at: el historial conserva los borrados.
-func (d *paymentHistoryDao) receivedBaseQuery(sellerID int64) *gorm.DB {
-	return d.DB.Table("payments AS p").
+// receivedPaymentsBaseQuery arma la consulta de cobros, con el vendedor
+// resuelto en el select (trainer_id/name/surname) para que Finanzas globales
+// (D8, modulo-administrador-sistema) pueda agrupar por entrenador sin una
+// select list separada. Función libre (no método) para que
+// paymentHistoryDao (scope de un vendedor, ver receivedBaseQuery) y
+// adminFinanceDao (sin scope, ver admin_finance_dao.go) compartan
+// exactamente la misma consulta base, cada uno agregando su propio Where.
+// Los equipos se unen sin filtrar deleted_at: el historial conserva los
+// borrados.
+func receivedPaymentsBaseQuery(db *gorm.DB) *gorm.DB {
+	return db.Table("payments AS p").
 		Select(`p.id, p.payment_id AS mp_payment_id, p.status, p.status_detail,
 			p.amount AS gross_amount, `+netAmountExpr+`, p.currency_id, p.payment_method_id,
 			p.created_at, p.installment_id, i.installment_number, i.team_id, t.name AS team_name,
-			i.user_id AS payer_id, u.name AS payer_name, u.surname AS payer_surname, u.email AS payer_email`).
+			i.user_id AS payer_id, u.name AS payer_name, u.surname AS payer_surname, u.email AS payer_email,
+			p.seller_user_id AS trainer_id, s.name AS trainer_name, s.surname AS trainer_surname`).
 		Joins("JOIN installments i ON i.id = p.installment_id AND i.team_id IS NOT NULL").
 		Joins("LEFT JOIN teams t ON t.id = i.team_id").
 		Joins("LEFT JOIN users u ON u.id = i.user_id").
-		Where("p.seller_user_id = ? AND p.concept = ?", sellerID, string(constants.PaymentConceptTeamSubscription)).
+		Joins("LEFT JOIN users s ON s.id = p.seller_user_id").
+		Where("p.concept = ?", string(constants.PaymentConceptTeamSubscription)).
 		Where(withMercadoPagoPaymentID)
+}
+
+// receivedBaseQuery arma la consulta de cobros de un vendedor. Se filtra por
+// seller_user_id y no por teams.owner_id, que puede cambiar (design D11).
+func (d *paymentHistoryDao) receivedBaseQuery(sellerID int64) *gorm.DB {
+	return receivedPaymentsBaseQuery(d.DB).Where("p.seller_user_id = ?", sellerID)
 }
 
 // ListReceived pide pageSize+1 filas para derivar hasMore sin un COUNT(*).
@@ -285,9 +306,12 @@ func (d *paymentHistoryDao) ListHistory(ctx *gin.Context, userID int64, filters 
 }
 
 // feeMembershipsQuery son las membresías vivas de corredores con cuota en
-// equipos vivos: las únicas que generan obligaciones (design D3).
-func (d *paymentHistoryDao) feeMembershipsQuery() *gorm.DB {
-	return d.DB.Table("team_users AS tu").
+// equipos vivos: las únicas que generan obligaciones (design D3). Función
+// libre (no método) por el mismo motivo que receivedPaymentsBaseQuery de más
+// arriba -- adminFinanceDao (Finanzas globales, D8) la reusa sin el Where de
+// owner_id.
+func feeMembershipsQuery(db *gorm.DB) *gorm.DB {
+	return db.Table("team_users AS tu").
 		Select(`tu.team_id, t.name AS team_name, tu.user_id, u.name AS user_name, u.surname AS user_surname,
 			u.email AS user_email, o.id AS trainer_id, o.name AS trainer_name, o.surname AS trainer_surname,
 			tu.assignment_date, tu.init_amount, tu.paid_installments`).
@@ -302,7 +326,7 @@ func (d *paymentHistoryDao) feeMembershipsQuery() *gorm.DB {
 // dueño actual, a diferencia del historial, que usa seller_user_id.
 func (d *paymentHistoryDao) ListTrainerFeeMemberships(ctx *gin.Context, ownerID int64) ([]FeeMembershipRow, error) {
 	var rows []FeeMembershipRow
-	if err := d.feeMembershipsQuery().Where("t.owner_id = ?", ownerID).
+	if err := feeMembershipsQuery(d.DB).Where("t.owner_id = ?", ownerID).
 		Order("tu.team_id, tu.user_id").Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("error listing trainer fee memberships: %w", err)
 	}
@@ -312,7 +336,7 @@ func (d *paymentHistoryDao) ListTrainerFeeMemberships(ctx *gin.Context, ownerID 
 // ListUserFeeMemberships lista las membresías con cuota del usuario como corredor.
 func (d *paymentHistoryDao) ListUserFeeMemberships(ctx *gin.Context, userID int64) ([]FeeMembershipRow, error) {
 	var rows []FeeMembershipRow
-	if err := d.feeMembershipsQuery().Where("tu.user_id = ?", userID).
+	if err := feeMembershipsQuery(d.DB).Where("tu.user_id = ?", userID).
 		Order("tu.team_id").Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("error listing user fee memberships: %w", err)
 	}
