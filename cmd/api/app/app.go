@@ -27,7 +27,13 @@ import (
 type Application struct {
 	// requireAdminRole gatea mutaciones de roles/tiers/permissions (D2,
 	// modulo-administrador-sistema) — ver RequireAdminRole en middleware.go.
-	requireAdminRole             gin.HandlerFunc
+	requireAdminRole gin.HandlerFunc
+	// touchLastSeen actualiza users.last_seen_at con throttle (D4,
+	// modulo-administrador-sistema) — ver TouchLastSeenMiddleware en
+	// middleware.go, registrado después de AuthMiddleware para toda ruta
+	// autenticada.
+	touchLastSeen                gin.HandlerFunc
+	adminOperationsController    controllers.AdminOperationsController
 	pingController               controllers.PingController
 	userController               controllers.UserController
 	authController               controllers.AuthController
@@ -355,6 +361,15 @@ func NewApplication() *Application {
 	realtimeHub := realtime.NewHub()
 	realtimeGateway := realtime.NewGateway(realtimeHub, newChannelAuthorizer(sessionInstanceDao), allowedOrigins())
 
+	// Supervisión operativa (sección 6, modulo-administrador-sistema):
+	// presencia (last_seen_at, tocada por TouchLastSeenMiddleware) +
+	// resumen operativo (usuarios online, altas, sesiones en vivo del Hub).
+	presenceDao := daos.NewPresenceDao(db)
+	adminOperationsDao := daos.NewAdminOperationsDao(db)
+	adminOperationsService := services.NewAdminOperationsService(roleDao, userRoleDao, adminOperationsDao, realtimeHub, sessionChannelPrefix)
+	adminOperationsController := controllers.NewAdminOperationsController(adminOperationsService)
+	touchLastSeen := TouchLastSeenMiddleware(presenceDao)
+
 	// Gamificación (gamificacion-core E1): rachas recalculadas fresco del
 	// histórico; unseen para el punto rojo con su POST seen; trigger de racha
 	// post-write del PATCH de runner session (hook async best-effort D3).
@@ -431,6 +446,8 @@ func NewApplication() *Application {
 
 	return &Application{
 		requireAdminRole:                    requireAdminRole,
+		touchLastSeen:                       touchLastSeen,
+		adminOperationsController:           adminOperationsController,
 		pingController:                      controllers.NewPingController(),
 		userController:                      userController,
 		authController:                      authController,

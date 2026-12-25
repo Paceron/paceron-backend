@@ -56,6 +56,9 @@ func mapUrls(r *gin.Engine, app *Application) {
 
 	// A partir de acá, todas las rutas requieren Authorization: Bearer <access_token>.
 	r.Use(AuthMiddleware())
+	// Presencia (D4, modulo-administrador-sistema): si AuthMiddleware abortó
+	// (401), Gin no llega a este handler -- ver TouchLastSeenMiddleware.
+	r.Use(app.touchLastSeen)
 
 	r.GET("/api/v1/auth/permissions", app.permissionsQueryController.GetUserPermissions)
 	r.GET("/api/v1/users", app.userController.BatchLookup)
@@ -86,6 +89,10 @@ func mapUrls(r *gin.Engine, app *Application) {
 	// mismo criterio que el bloque de arriba.
 	r.GET("/api/v1/admin/users", app.adminUserController.List)
 	r.PATCH("/api/v1/admin/users/:id/status", app.adminUserController.ChangeStatus)
+
+	// Supervisión operativa (sección 6, modulo-administrador-sistema) — admin-only.
+	r.GET("/api/v1/admin/online-users", app.adminOperationsController.ListOnlineUsers)
+	r.GET("/api/v1/admin/operational-summary", app.adminOperationsController.GetOperationalSummary)
 
 	// Tier subscriptions
 	r.PUT("/api/v1/users/:id/roles/:role_id/tier", app.tierSubscriptionController.ChangeTier)

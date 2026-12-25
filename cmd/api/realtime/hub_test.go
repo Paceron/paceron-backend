@@ -212,3 +212,27 @@ func TestBroadcastToUserMissingOrForeignChannelIsNoop(t *testing.T) {
 	assert.Empty(t, target.drain(8))
 	assert.Empty(t, other.drain(8))
 }
+
+func TestCountChannelsWithPrefix(t *testing.T) {
+	hub := NewHub()
+	a, b, c := newTestClient(1), newTestClient(2), newTestClient(3)
+	hub.Subscribe("session:1", a)
+	hub.Subscribe("session:2", b)
+	hub.Subscribe("session-messages:1", c)
+
+	assert.Equal(t, 2, hub.CountChannelsWithPrefix("session:"))
+	assert.Equal(t, 1, hub.CountChannelsWithPrefix("session-messages:"))
+	assert.Equal(t, 0, hub.CountChannelsWithPrefix("nope:"))
+}
+
+// Un canal que queda sin suscriptos se borra del registro (Unsubscribe) -- el
+// conteo tiene que reflejar eso, no contar canales "fantasma".
+func TestCountChannelsWithPrefix_ExcludesEmptiedChannels(t *testing.T) {
+	hub := NewHub()
+	a := newTestClient(1)
+	hub.Subscribe("session:1", a)
+	require.Equal(t, 1, hub.CountChannelsWithPrefix("session:"))
+
+	hub.Unsubscribe("session:1", a)
+	assert.Equal(t, 0, hub.CountChannelsWithPrefix("session:"))
+}

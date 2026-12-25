@@ -1,6 +1,9 @@
 package realtime
 
-import "sync"
+import (
+	"strings"
+	"sync"
+)
 
 // ChannelAuthorizer decide si userID puede suscribirse a channel. Se inyecta
 // desde el wire-up: los patrones de canal (p.ej. session:{id}) no viven en
@@ -160,4 +163,21 @@ func (h *Hub) Count(channel string) int {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return len(h.rooms[channel])
+}
+
+// CountChannelsWithPrefix cuenta cuántos canales ACTIVOS (con al menos un
+// suscripto -- un canal vacío se borra del registro, ver Unsubscribe) tienen
+// ese prefijo. Pensado para "sesiones en vivo activas ahora" (D del panel
+// principal, modulo-administrador-sistema): cuenta canales `session:*` sin
+// que el caller tenga que enumerarlos uno por uno desde afuera del paquete.
+func (h *Hub) CountChannelsWithPrefix(prefix string) int {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	count := 0
+	for channel := range h.rooms {
+		if strings.HasPrefix(channel, prefix) {
+			count++
+		}
+	}
+	return count
 }

@@ -26,8 +26,14 @@ type User struct {
 	PhotoUpdatedAt       *time.Time `gorm:"column:photo_updated_at"`
 	DefaultTheme         string     `gorm:"column:default_theme;not null;default:dark"`
 	AllowTeamInvitations bool       `gorm:"column:allow_team_invitations;not null;default:true"`
-	CreatedAt            time.Time  `gorm:"column:created_at;autoCreateTime"`
-	UpdatedAt            time.Time  `gorm:"column:updated_at;autoUpdateTime"`
+	// LastSeenAt: D4, modulo-administrador-sistema (Supervisión operativa).
+	// nil = nunca tocado por TouchLastSeenMiddleware (usuario viejo que
+	// nunca hizo un request autenticado desde que se agregó esta columna, o
+	// usuario que nunca inició sesión). Actualizado con throttle en
+	// memoria, no en cada request -- ver app/middleware.go.
+	LastSeenAt *time.Time `gorm:"column:last_seen_at"`
+	CreatedAt  time.Time  `gorm:"column:created_at;autoCreateTime"`
+	UpdatedAt  time.Time  `gorm:"column:updated_at;autoUpdateTime"`
 }
 
 // UserName es la proyección mínima para resolver nombres en batch sin traer el
