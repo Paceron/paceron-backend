@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/gin-gonic/gin"
+
 	"simple-arq-golang/cmd/api/config"
 	"simple-arq-golang/cmd/api/controllers"
 	"simple-arq-golang/cmd/api/daos"
@@ -23,6 +25,9 @@ import (
 )
 
 type Application struct {
+	// requireAdminRole gatea mutaciones de roles/tiers/permissions (D2,
+	// modulo-administrador-sistema) — ver RequireAdminRole en middleware.go.
+	requireAdminRole             gin.HandlerFunc
 	pingController               controllers.PingController
 	userController               controllers.UserController
 	authController               controllers.AuthController
@@ -139,6 +144,7 @@ func NewApplication() *Application {
 	roleController := controllers.NewRoleController(roleService)
 
 	userRoleDao := daos.NewUserRoleDao(db)
+	requireAdminRole := RequireAdminRole(roleDao, userRoleDao)
 
 	// Auth flow
 	authDao := daos.NewAuthDao(db)
@@ -424,6 +430,7 @@ func NewApplication() *Application {
 	sessionParticipantsStatusController := controllers.NewSessionParticipantsStatusController(sessionParticipantsStatusService)
 
 	return &Application{
+		requireAdminRole:                    requireAdminRole,
 		pingController:                      controllers.NewPingController(),
 		userController:                      userController,
 		authController:                      authController,

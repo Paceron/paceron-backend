@@ -20,10 +20,10 @@
 
 ## 4. Role-gating retroactivo (deuda técnica ya documentada)
 
-- [ ] 4.1 `PUT /roles`, `/tiers` → `IsPlatformAdmin`. Confirmar si los GET correspondientes necesitan seguir abiertos para pantallas no administrativas del frontend (ver D2) antes de cerrarlos también.
-- [ ] 4.2 `PUT /permissions`, `/auth/permissions` → ídem.
+- [x] 4.1 `POST/PUT/DELETE /roles`, `/tiers`, `/tiers/:id/permissions` → `RequireAdminRole` (nuevo middleware, `app/middleware.go`, no un chequeo agregado dentro de `RoleService`/`TierService`/`TierPermissionService` — ver 4.2 para el motivo). Los GET correspondientes (incluido `GET /tiers/:id/permissions`) quedaron abiertos, confirmado necesario (D2): pantallas no administrativas resuelven nombres de tier/rol contra ellos.
+- [x] 4.2 `POST/PUT/DELETE /permissions` → ídem. **Corrección sobre el texto original de esta tarea:** `GET /auth/permissions` NO se gatea — es una consulta self-service (cualquier usuario autenticado consulta SUS PROPIOS roles/permisos, no un recurso de terceros) que usa toda la app para decisiones de UI (`hasPlatformAdminRole` incluido); gatearlo admin-only habría roto la resolución de roles para todo el mundo. El middleware (`RequireAdminRole(roleDao, userRoleDao) gin.HandlerFunc`, construido una vez en `app.go` y guardado como `app.requireAdminRole`) se eligió en vez de tocar las 4 services CRUD existentes (`RoleService`/`TierService`/`PermissionService`/`TierPermissionService`) porque esos 4 tienen ~3800 líneas de tests ya escritos contra su constructor actual — cambiar su firma para sumar roleDao/userRoleDao + actorID por método era cirugía grande sobre código estable sin necesidad real, ya que `IsPlatformAdmin` (el helper que pide D2) no necesita vivir DENTRO del service para cumplir su función.
 - [x] 4.3 `PUT /platform-settings/marketplace-fee` → conectado `IsPlatformAdmin` en `platform_setting_service.go`, TODO cerrado, el pipeline de error `NOT_APP_OWNER` existente no cambió (mismo string de error, el controller lo mapea igual que antes).
-- [x] 4.4 Tests de regresión del punto 4.3: `TestUpdateMarketplaceFee_NotAdmin` (antes pasaba, ahora 403) + `TestUpdateMarketplaceFee_Success` actualizado para requerir un caller admin. 4.1/4.2 sin tests todavía porque no están implementados.
+- [x] 4.4 Tests de regresión del punto 4.3 (`TestUpdateMarketplaceFee_NotAdmin`/`_Success`) + tests nuevos de 4.1/4.2: `cmd/api/app/require_admin_role_test.go` (sin contexto de auth → 401, no-admin → 403, admin → deja pasar, rol todavía no seedeado → 403) — cero tests existentes de `role_service_test.go`/`tier_service_test.go`/`permission_service_test.go`/`tier_permission_service_test.go` tocados, por ser un middleware nuevo y no un cambio de firma.
 
 ## 5. Moderación de cuentas de terceros
 

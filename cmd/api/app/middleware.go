@@ -14,7 +14,10 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/time/rate"
 
+	"simple-arq-golang/cmd/api/daos"
 	"simple-arq-golang/cmd/api/domains/apierror"
+	"simple-arq-golang/cmd/api/domains/constants"
+	"simple-arq-golang/cmd/api/services"
 	"simple-arq-golang/cmd/api/utils"
 )
 
@@ -240,6 +243,59 @@ func AuthMiddleware() gin.HandlerFunc {
 		c.Set(utils.AuthUserIDKey, claims.UserID)
 		c.Set(utils.AuthSessionIDKey, claims.SessionID)
 		c.Set(utils.AuthRolesKey, claims.Roles)
+		c.Next()
+	}
+}
+
+// RequireAdminRole gatea un endpoint de mutación a usuarios con rol admin
+// (D2, modulo-administrador-sistema — role-gating retroactivo de
+// roles/tiers/permissions). Va DESPUÉS de AuthMiddleware en la cadena (lee
+// utils.AuthUserIDKey, ya seteado por ese middleware). Consulta
+// IsPlatformAdmin en vivo contra la base en cada request — nunca confía en
+// claims.Roles del JWT (utils.AuthRolesKey), que puede quedar desactualizado
+// hasta el próximo refresh si al usuario le otorgan o revocan el rol admin
+// mientras su token sigue vigente.
+//
+// Deliberadamente un middleware y no un chequeo agregado a
+// RoleService/TierService/PermissionService/TierPermissionService: esos 4
+// services son CRUD genérico preexistente, con cientos de tests ya escritos
+// contra su constructor actual — tocar su firma para sumarles roleDao/
+// userRoleDao + un actorID por método habría sido una cirugía grande sobre
+// código estable sin necesidad real (el mismo IsPlatformAdmin ya es "el
+// helper reusable" que pide D2, solo cambia desde dónde se lo invoca). Las
+// rutas de lectura (GET) de esos 4 recursos quedan sin gatear a propósito
+// (D2): pantallas no administrativas del frontend (ej. Mi Perfil) necesitan
+// resolver nombres de tier/rol.
+func RequireAdminRole(roleDao daos.RoleDaoInterface, userRoleDao daos.UserRoleDaoInterface) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		userID, ok := utils.GetAuthUserID(c)
+		if !ok {
+			c.AbortWithStatusJSON(http.StatusUnauthorized, apierror.APIError{
+				StatusCode: http.StatusUnauthorized,
+				Code:       "unauthorized",
+				Message:    "falta autenticación",
+			})
+			return
+		}
+
+		isAdmin, err := services.IsPlatformAdmin(c, roleDao, userRoleDao, userID)
+		if err != nil {
+			c.AbortWithStatusJSON(http.StatusInternalServerError, apierror.APIError{
+				StatusCode: http.StatusInternalServerError,
+				Code:       "Internal Server Error",
+				Message:    "error al verificar permisos de administrador",
+			})
+			return
+		}
+		if !isAdmin {
+			c.AbortWithStatusJSON(http.StatusForbidden, apierror.APIError{
+				StatusCode: http.StatusForbidden,
+				Code:       constants.ErrorCodeNotAppOwner,
+				Message:    "no sos administrador de la plataforma",
+			})
+			return
+		}
+
 		c.Next()
 	}
 }
