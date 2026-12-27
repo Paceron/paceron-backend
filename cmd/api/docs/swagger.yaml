@@ -3447,8 +3447,8 @@ definitions:
         description: Cantidad máxima de integrantes (opcional)
         type: integer
       membership_fee:
-        description: Mensualidad que paga cada corredor (opcional, >= 0; no es retroactivo
-          sobre membresías existentes)
+        description: Mensualidad que paga cada corredor (opcional, >= 0; se aplica
+          a las cuotas sin pagar de quienes ya son miembros)
         type: number
       name:
         description: Nombre del equipo (opcional)

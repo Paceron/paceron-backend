@@ -11,7 +11,7 @@ type UpdateTeamRequest struct {
 	ShowGroupsToRunners *bool    `json:"show_groups_to_runners"` // Si los corredores ven a qué grupo pertenece cada compañero (opcional)
 	Visible             *bool    `json:"visible"`                // Si aparece en resultados de búsqueda (opcional)
 	IsPublic            *bool    `json:"is_public"`              // Si acepta solicitudes de ingreso (opcional)
-	MembershipFee       *float64 `json:"membership_fee"`         // Mensualidad que paga cada corredor (opcional, >= 0; no es retroactivo sobre membresías existentes)
+	MembershipFee       *float64 `json:"membership_fee"`         // Mensualidad que paga cada corredor (opcional, >= 0; se aplica a las cuotas sin pagar de quienes ya son miembros)
 }
 
 // UpdateTeamAddressRequest es el DTO para actualizar la dirección de un equipo.
