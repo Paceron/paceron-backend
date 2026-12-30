@@ -772,7 +772,7 @@ func (s *dashboardService) RunnerKpis(ctx *gin.Context, callerID int64, query Ru
 // RunnerProgress lee todo el historial del corredor autenticado.
 func (s *dashboardService) RunnerProgress(ctx *gin.Context, callerID int64) (*dashboard.RunnerProgressResponse, error) {
 	now := time.Now()
-	rows, err := s.dashboardDao.FindRunnerSeries(ctx, callerID, time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), now.AddDate(0, 0, 1))
+	rows, err := s.dashboardDao.FindRunnerHistory(ctx, callerID, time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), now.AddDate(0, 0, 1))
 	if err != nil {
 		customlogger.Error(ctx, "error finding runner progress series", err,
 			customlogger.TagMethod("Dashboard.RunnerProgress"))

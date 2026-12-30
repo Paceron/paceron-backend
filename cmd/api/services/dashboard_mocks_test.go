@@ -46,6 +46,10 @@ func (m *mockDashboardDao) FindRunnerSeries(ctx *gin.Context, athleteUserID int6
 	return nil, nil
 }
 
+func (m *mockDashboardDao) FindRunnerHistory(ctx *gin.Context, athleteUserID int64, from, to time.Time) ([]daos.DashboardSeriesRow, error) {
+	return m.FindRunnerSeries(ctx, athleteUserID, from, to)
+}
+
 func (m *mockDashboardDao) CountOpenSessions(ctx *gin.Context, filter daos.DashboardScopeFilter) (daos.DashboardOpenSessions, error) {
 	m.calls++
 	if m.countOpenFn != nil {

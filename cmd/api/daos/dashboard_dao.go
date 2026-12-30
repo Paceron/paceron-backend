@@ -283,6 +283,9 @@ type DashboardDaoInterface interface {
 	// FindRunnerSeries son las series propias del corredor para el Home. No
 	// recibe grupos ni equipo: el scope es el athlete_user_id del token.
 	FindRunnerSeries(ctx *gin.Context, athleteUserID int64, from, to time.Time) ([]DashboardSeriesRow, error)
+	// FindRunnerHistory es lo mismo con todos los tipos de ejercicio: el volumen
+	// también lo hacen la entrada en calor y la vuelta a la calma.
+	FindRunnerHistory(ctx *gin.Context, athleteUserID int64, from, to time.Time) ([]DashboardSeriesRow, error)
 	CountOpenSessions(ctx *gin.Context, filter DashboardScopeFilter) (DashboardOpenSessions, error)
 	ScopeDateRange(ctx *gin.Context, groupIDs []int64) (minDate, maxDate *time.Time, err error)
 	UnlinkedExerciseInstances(ctx *gin.Context, groupIDs []int64, from, to time.Time) ([]UnlinkedExerciseInstance, error)
@@ -445,6 +448,14 @@ func (d *dashboardDao) FindSeries(ctx *gin.Context, filter DashboardScopeFilter)
 // sin exigir grupo ni equipo y sin filtrar por rol. Ordena por fecha e id para
 // que el empate de mejor día sea determinista.
 func (d *dashboardDao) FindRunnerSeries(ctx *gin.Context, athleteUserID int64, from, to time.Time) ([]DashboardSeriesRow, error) {
+	return d.runnerSeries(ctx, athleteUserID, from, to, constants.DashboardMetricKinds())
+}
+
+func (d *dashboardDao) FindRunnerHistory(ctx *gin.Context, athleteUserID int64, from, to time.Time) ([]DashboardSeriesRow, error) {
+	return d.runnerSeries(ctx, athleteUserID, from, to, constants.GetValidExerciseKinds())
+}
+
+func (d *dashboardDao) runnerSeries(ctx *gin.Context, athleteUserID int64, from, to time.Time, kinds []string) ([]DashboardSeriesRow, error) {
 	selected := []string{
 		"wf.id AS feedback_id",
 		"wf.assigned_session_id AS session_instance_id",
@@ -490,7 +501,7 @@ func (d *dashboardDao) FindRunnerSeries(ctx *gin.Context, athleteUserID int64, f
 		HasRunnerSession    bool      `gorm:"column:has_runner_session"`
 		ResolvedByName      bool      `gorm:"column:resolved_by_name"`
 	}
-	args := []interface{}{athleteUserID, from, to, constants.DashboardMetricKinds(),
+	args := []interface{}{athleteUserID, from, to, kinds,
 		runnersession.RunnerSessionStatusFinished, runnersession.RunnerSessionStatusInterrupted}
 	if err := contextDB(ctx, d.DB).Raw(query, args...).Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("error finding runner series: %w", err)
