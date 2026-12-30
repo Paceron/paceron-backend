@@ -198,6 +198,15 @@ func (s *competitionService) Create(ctx *gin.Context, callerID, teamID int64, re
 		customlogger.Error(ctx, "error filling competition attempt fields", err, customlogger.TagMethod("CompetitionCreate"))
 		return nil, fmt.Errorf("error al crear la competencia")
 	}
+	if status == competition.StatusPendingApproval {
+		appNotifier.Run("CompetitionProposed", func() {
+			appNotifier.Send([]int64{teamOwnerID}, Notice{
+				Type: "competition_proposed", Title: "Hay una competencia para revisar",
+				Body:  competitionLabel(comp, "Una competencia nueva") + " espera tu aprobación.",
+				Route: fmt.Sprintf("/teams/%d?tab=competencias&focus=%d", teamID, comp.ID),
+			})
+		})
+	}
 	return resp, nil
 }
 
@@ -1037,7 +1046,7 @@ func (s *competitionService) Close(ctx *gin.Context, callerID, competitionID int
 	}
 
 	if len(winners) > 0 {
-		s.notifyFinishAsync(bundle.participants, competitionID, competitionLabel(bundle.comp, "La competencia"))
+		s.notifyFinishAsync(bundle.participants, bundle.comp.TeamID, competitionID, competitionLabel(bundle.comp, "La competencia"))
 	}
 
 	// Respuesta directo del bundle (sin re-Get: el guard de detalle puede
@@ -1168,7 +1177,7 @@ func closeEffects(bundle *competitionBundle, winners []int64, finishedAt time.Ti
 
 // notifyFinishAsync saca el fan-out del cierre del camino de respuesta (D7):
 // goroutine best-effort con recover, sin heredar el contexto de la request.
-func (s *competitionService) notifyFinishAsync(participants []int64, competitionID int64, label string) {
+func (s *competitionService) notifyFinishAsync(participants []int64, teamID, competitionID int64, label string) {
 	if s.pushTokenDao == nil || s.pushClient == nil {
 		return
 	}
@@ -1182,14 +1191,17 @@ func (s *competitionService) notifyFinishAsync(participants []int64, competition
 				customlogger.Error(nil, "panic en push de cierre de competencia", fmt.Errorf("%v", r), customlogger.TagMethod("CompetitionClosePush"))
 			}
 		}()
-		s.notifyFinish(participants, competitionID, label)
+		s.notifyFinish(participants, teamID, competitionID, label)
 	})
 }
 
 // notifyFinish es el push best-effort del cierre a los participantes: label es el
-// nombre de la competencia (o "La competencia" si no tiene), data.route
-// placeholder y fail silencioso con log.
-func (s *competitionService) notifyFinish(participants []int64, competitionID int64, label string) {
+// nombre de la competencia (o "La competencia" si no tiene). Falla en silencio, con log.
+func (s *competitionService) notifyFinish(participants []int64, teamID, competitionID int64, label string) {
+	const title = "Competencia finalizada"
+	body := label + " cerró y ya podés ver el resultado."
+	route := fmt.Sprintf("/teams/%d?tab=competencias&focus=%d", teamID, competitionID)
+	saveNotice(nil, appNotifier.inboxOrNil(), participants, Notice{Type: "competition_finished", Title: title, Body: body, Route: route}, time.Now().UTC())
 	tokens, err := s.pushTokenDao.FindByUserIDs(nil, participants)
 	if err != nil {
 		customlogger.Error(nil, "error finding push tokens for competition close", err,
@@ -1203,12 +1215,11 @@ func (s *competitionService) notifyFinish(participants []int64, competitionID in
 	if len(tokenStrings) == 0 {
 		return
 	}
-	route := fmt.Sprintf("/competencias/%d", competitionID)
 	data := map[string]string{"type": "competition_finished", "route": route}
 	sendCtx, cancel := context.WithTimeout(context.Background(), pushFinishTotalBudget)
 	defer cancel()
 	sendPushTokenChunksWithTimeout(sendCtx, nil, s.pushClient, tokenStrings,
-		"Competencia finalizada", label+" cerró y ya podés ver el resultado.", data, pushSendTimeout,
+		title, body, data, pushSendTimeout,
 		customlogger.Tag("competition_id", fmt.Sprintf("%d", competitionID)))
 }
 
@@ -1220,11 +1231,7 @@ func (s *competitionService) notifyCreator(comp *dbs.Competition, title, body, n
 		return
 	}
 	sendPushToUser(nil, s.pushTokenDao, s.pushClient, comp.CreatedByUserID,
-		title, body, notifType, teamRoute(comp.TeamID))
-}
-
-func teamRoute(teamID int64) string {
-	return fmt.Sprintf("/teams/%d", teamID)
+		title, body, notifType, fmt.Sprintf("/teams/%d?tab=competencias&focus=%d", comp.TeamID, comp.ID))
 }
 
 // competitionLabel devuelve el nombre de la competencia o, si no tiene (las

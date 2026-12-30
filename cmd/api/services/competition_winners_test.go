@@ -93,7 +93,7 @@ func TestCompetitionService_CloseMetric_WinnerUnico(t *testing.T) {
 	assert.Equal(t, 1, client.sendCallCount)
 	assert.Equal(t, []string{"ExponentPushToken[a]", "ExponentPushToken[b]"}, client.lastTokens)
 	assert.Equal(t, "competition_finished", client.lastData["type"])
-	assert.Equal(t, "/competencias/5", client.lastData["route"])
+	assert.Equal(t, "/teams/10?tab=competencias&focus=5", client.lastData["route"])
 }
 
 func TestCompetitionService_Close_PushBatchUnaQuery(t *testing.T) {

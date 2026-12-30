@@ -28,6 +28,7 @@ type DashboardController interface {
 	Periods(c *gin.Context)
 	SessionComparison(c *gin.Context)
 	RunnerKpis(c *gin.Context)
+	RunnerProgress(c *gin.Context)
 }
 
 // Los tipos de respuesta se nombran acá para que swag los resuelva.
@@ -373,6 +374,29 @@ func (dc *dashboardController) RunnerKpis(c *gin.Context) {
 	}
 
 	resp, err := dc.service.RunnerKpis(c, callerID, query)
+	if err != nil {
+		respondDashboardError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, resp)
+}
+
+// RunnerProgress godoc
+// @Summary      Progreso del corredor
+// @Description  Volumen de las últimas 12 semanas, totales, mejores marcas por ejercicio y su evolución, siempre del corredor autenticado y sumando todos sus equipos.
+// @Tags         dashboard
+// @Produce      json
+// @Success      200  {object}  dashboard.RunnerProgressResponse
+// @Failure      401  {object}  apierror.APIError
+// @Failure      500  {object}  apierror.APIError
+// @Router       /api/v1/dashboard/runner-progress [get]
+func (dc *dashboardController) RunnerProgress(c *gin.Context) {
+	callerID, ok := utils.GetAuthUserID(c)
+	if !ok {
+		respondDashboardUnauthorized(c)
+		return
+	}
+	resp, err := dc.service.RunnerProgress(c, callerID)
 	if err != nil {
 		respondDashboardError(c, err)
 		return

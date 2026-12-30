@@ -143,6 +143,7 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 		&dbs.JoinRequest{},
 		&dbs.RefreshToken{},
 		&dbs.PushToken{},
+		&dbs.Notification{},
 		&dbs.Payment{},
 		&dbs.UserRoleTierSubscription{},
 		&dbs.Installment{},

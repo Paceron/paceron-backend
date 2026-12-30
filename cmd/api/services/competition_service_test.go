@@ -858,7 +858,7 @@ func TestCompetitionService_ModeracionPushAlCreador(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, competition.StatusActive, resp.Status)
 	assert.Equal(t, 1, client.sendCallCount)
-	assert.Equal(t, "/teams/10", client.lastData["route"])
+	assert.Equal(t, "/teams/10?tab=competencias&focus=5", client.lastData["route"])
 }
 
 // TestCompetitionService_CreateValidacionesRuta cubre el endurecido del create
