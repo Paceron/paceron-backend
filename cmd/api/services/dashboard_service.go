@@ -778,7 +778,7 @@ func (s *dashboardService) RunnerProgress(ctx *gin.Context, callerID int64) (*da
 			customlogger.TagMethod("Dashboard.RunnerProgress"))
 		return nil, fmt.Errorf("error al obtener el progreso del corredor")
 	}
-	response := dashboard.BuildRunnerProgress(mapSeriesRows(rows), now)
+	response := dashboard.BuildRunnerProgress(scopedSeriesOf(rows), now)
 	return &response, nil
 }
 
@@ -1274,14 +1274,22 @@ func (s *dashboardService) seriesAndQuality(ctx *gin.Context, prepared *validate
 // ---------- helpers ----------
 
 func mapSeriesRows(rows []daos.DashboardSeriesRow) []dashboard.ScopedSeries {
+	// Los KPIs y métricas del dashboard solo consideran los TRES tipos con
+	// métrica. El DAO ya lo filtra en SQL; esto cubre cualquier caller que
+	// arme filas por otro camino y deja la regla en un solo lugar.
+	metric := make([]daos.DashboardSeriesRow, 0, len(rows))
+	for _, row := range rows {
+		if constants.IsDashboardMetricKind(row.Kind) {
+			metric = append(metric, row)
+		}
+	}
+	return scopedSeriesOf(metric)
+}
+
+// scopedSeriesOf convierte las filas sin descartar ninguna.
+func scopedSeriesOf(rows []daos.DashboardSeriesRow) []dashboard.ScopedSeries {
 	out := make([]dashboard.ScopedSeries, 0, len(rows))
 	for _, row := range rows {
-		// Los KPIs y métricas del dashboard solo consideran los TRES tipos con
-		// métrica. El DAO ya lo filtra en SQL; esto cubre cualquier caller que
-		// arme filas por otro camino y deja la regla en un solo lugar.
-		if !constants.IsDashboardMetricKind(row.Kind) {
-			continue
-		}
 		out = append(out, dashboard.ScopedSeries{
 			Series: dashboard.Series{
 				Kind:             row.Kind,
