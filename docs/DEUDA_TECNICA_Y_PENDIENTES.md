@@ -20,7 +20,7 @@ Dos alternativas, a decidir:
 
 Desde el change `cobros-pendientes-y-vencimientos`, lo que un corredor todavía debe (cobros pendientes, a vencer y vencidos, y los próximos vencimientos del usuario) se deriva del alta, `init_amount` y `paid_installments` de cada membresía o suscripción. El motor de cuotas crea la N+1 recién cuando se paga la N, así que los meses no pagados no existen como filas. El cálculo supone tres cosas:
 
-- el monto no cambia sin actualizar `init_amount`;
+- el monto no cambia sin actualizar `init_amount` (lo hacen `teamDao.Update` y `tierDao.Update`, ver `daos/reprice.go`; un cambio de precio directo por SQL no pasa por ahí);
 - `paid_installments` coincide con las cuotas pagadas (en develop, sí en las 8 membresías con cuota al 2026-11-02);
 - ninguna cuota se crea fuera de `installment_engine.go`.
 

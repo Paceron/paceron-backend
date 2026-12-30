@@ -1360,6 +1360,49 @@ func TestHandleWebhook_ApprovedInstallmentUnderpayment_RequiresPostgres(t *testi
 	assert.Nil(t, check.InternalPaymentID)
 }
 
+// El precio cambió entre que se inició el pago y que MP lo confirmó: la cuota ya
+// vale 2000, pero se cobró lo que se había validado al crear el pago. Se aplica.
+func TestHandleWebhook_PriceChangedWhilePaying_AppliesInstallment(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+
+	user := &dbs.User{Name: "Test", Surname: "User", Email: "webhook-reprice@test.com", DNI: "30000077",
+		BirthDate: time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC), Password: "hashed"}
+	require.NoError(t, db.Create(user).Error)
+	role := &dbs.Role{Name: "entrenador"}
+	require.NoError(t, db.Create(role).Error)
+	tier := &dbs.Tier{Name: "premium", RoleID: role.ID, RoleName: role.Name, Hierarchy: 3, PaymentRequired: true, TierAmount: 2000}
+	require.NoError(t, db.Create(tier).Error)
+	sub := &dbs.UserRoleTierSubscription{UserID: user.ID, RoleID: role.ID, TierID: tier.ID,
+		Status: string(constants.SubscriptionStatusActive), InitAmount: 2000, PaidInstallments: 1, StartDate: time.Now()}
+	require.NoError(t, db.Create(sub).Error)
+	ins := &dbs.Installment{SubscriptionID: &sub.ID, UserID: user.ID, InstallmentNumber: 2,
+		Status: string(constants.InstallmentStatusPending), Amount: 2000}
+	require.NoError(t, db.Create(ins).Error)
+
+	insDao := daos.NewInstallmentDao(db)
+	dao := new(mockPaymentDao)
+	client := new(mockMercadoPagoClient)
+	svc := NewPaymentService(dao, client, db, nil, nil, nil, nil, insDao, nil)
+	ctx := config.GetTestContext()
+	notification := payment.WebhookNotification{Type: "payment"}
+	notification.Data.ID = "70077"
+	client.On("GetPayment", ctx, "test-access-token", 70077).Return(&mpsdk.Response{
+		ID: 70077, Status: "approved", StatusDetail: "accredited", TransactionAmount: 1500}, nil)
+	dao.On("FindByPaymentID", ctx, "70077").Return(
+		&dbs.Payment{ID: 777, PaymentID: "70077", Status: "in_process", InstallmentID: &ins.ID, Amount: 1500}, nil)
+	dao.On("UpdateStatus", ctx, int64(777), "approved", "accredited").Return(nil)
+	dao.On("UpdateRawResponse", ctx, int64(777), mock.AnythingOfType("string")).Return(nil)
+
+	require.NoError(t, svc.HandleWebhook(ctx, notification))
+	paid, err := insDao.FindByID(nil, ins.ID)
+	require.NoError(t, err)
+	assert.Equal(t, string(constants.InstallmentStatusPaid), paid.Status)
+	next, err := insDao.FindNext(nil, sub.ID)
+	require.NoError(t, err)
+	require.NotNil(t, next)
+	assert.Equal(t, 2000.0, next.Amount, "la cuota siguiente sale con el precio vigente")
+}
+
 // TestHandleWebhook_ApprovedInstallment_RequiresPostgres cubre el flujo D6/D7 contra
 // Postgres real (se skipea si no hay TEST_DB_HOST, ver docs/TESTING.md): un pago
 // aprobado de la cuota #1 marca la cuota, activa la suscripción, actualiza el tier

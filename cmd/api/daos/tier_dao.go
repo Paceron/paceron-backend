@@ -133,7 +133,15 @@ func (d *tierDao) GetAll(ctx *gin.Context) ([]dbs.Tier, error) {
 }
 
 func (d *tierDao) Update(ctx *gin.Context, tier *dbs.Tier) error {
-	return d.DB.Save(tier).Error
+	return d.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(tier).Error; err != nil {
+			return err
+		}
+		if !tier.PaymentRequired {
+			return nil
+		}
+		return repriceTierSubscriptions(tx, tier.ID, tier.TierAmount)
+	})
 }
 
 func (d *tierDao) SoftDelete(ctx *gin.Context, id int64) error {

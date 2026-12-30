@@ -90,9 +90,9 @@ la cuota #1 (`ApplyTeamMembershipGate`) la resuelve así:
 > o `PUT /api/v1/teams/:id` (para cambiar el de un equipo existente). Si queda en
 > `0` (o no se manda el campo), el equipo es gratis y el flujo de pago no aplica.
 >
-> ⚠️ **El cambio no es retroactivo**: el `init_amount` de cada miembro se congela al
-> momento de sumarse al equipo. Cambiar `membership_fee` afecta solo a futuras
-> membresías, no a las cuotas ya generadas.
+> ⚠️ **Se renueva al precio vigente**: cambiar `membership_fee` actualiza el
+> `init_amount` de los corredores y sus cuotas `pending`. Los meses ya pagados no
+> cambian. Pasar el equipo a gratis no toca las cuotas existentes.
 
 ### P5. Comisión de la plataforma (marketplace fee) — opcional, default 5%
 

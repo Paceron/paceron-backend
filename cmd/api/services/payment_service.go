@@ -626,7 +626,11 @@ func (s *paymentService) HandleWebhook(ctx *gin.Context, notification payment.We
 				customlogger.TagMethod("HandleWebhook"))
 			return &paymentTypedError{kind: ErrPaymentAmountMismatch, msg: "cuota no encontrada"}
 		}
-		if math.Abs(result.TransactionAmount-installment.Amount) > 0.01 {
+		// El precio puede cambiar entre que se inicia el pago y que MP lo
+		// confirma. El monto registrado ya se validó contra la cuota al crear el
+		// pago, así que también es válido.
+		if math.Abs(result.TransactionAmount-installment.Amount) > 0.01 &&
+			math.Abs(result.TransactionAmount-paymentRecord.Amount) > 0.01 {
 			customlogger.Error(ctx, "webhook payment amount does not match installment", nil,
 				customlogger.Tag("installment_id", fmt.Sprintf("%d", installment.ID)),
 				customlogger.Tag("expected_amount", fmt.Sprintf("%.2f", installment.Amount)),

@@ -151,7 +151,12 @@ func (d *teamDao) FindNamesByIDs(ctx *gin.Context, ids []int64) ([]dbs.IDName, e
 
 // Update actualiza los campos de un equipo existente.
 func (d *teamDao) Update(ctx *gin.Context, team *dbs.Team) error {
-	return d.DB.Save(team).Error
+	return d.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(team).Error; err != nil {
+			return err
+		}
+		return repriceTeamMemberships(tx, team.ID, team.MembershipFee)
+	})
 }
 
 // SoftDelete marca un equipo como eliminado lógicamente.

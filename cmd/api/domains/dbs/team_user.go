@@ -16,7 +16,7 @@ type TeamUser struct {
 	RoleInTeam         string     `gorm:"column:role_in_team;not null"`                                                  // Rol del usuario en el equipo (entrenador, corredor)
 	Status             string     `gorm:"column:status;not null;default:active"`                                         // Estado de la asociación (active, inactive)
 	SubscriptionStatus string     `gorm:"column:subscription_status"`                                                    // first_payment_pending | active (nil para equipos gratis previos)
-	InitAmount         float64    `gorm:"column:init_amount;not null;default:0"`                                         // Monto de la cuota mensual al momento de unirse (membership_fee)
+	InitAmount         float64    `gorm:"column:init_amount;not null;default:0"`                                         // Monto de la próxima cuota: el membership_fee vigente (0 = entró gratis)
 	PaidInstallments   int        `gorm:"column:paid_installments;not null;default:0"`                                   // Contador de cuotas pagadas
 	AssignmentDate     time.Time  `gorm:"column:assignment_date;not null"`                                               // Fecha en que se asoció el usuario al equipo
 	DeletedAt          *time.Time `gorm:"column:deleted_at"`                                                             // Fecha de eliminación lógica (nil = activo)

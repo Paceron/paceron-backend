@@ -85,9 +85,9 @@ Confirmá:
 SELECT id, name, owner_id, membership_fee FROM teams WHERE id = :team_id;
 ```
 
-> ⚠️ **No retroactivo**: el `init_amount` del corredor se congela al sumarse al
-> equipo; cambiar `membership_fee` afecta solo a futuras membresías, no a cuotas
-> ya generadas.
+> ⚠️ **Lo pagado no cambia, lo que falta pagar sí**: cambiar `membership_fee`
+> actualiza el `init_amount` de los corredores y sus cuotas `pending` al precio
+> nuevo. Pasar el equipo a gratis no toca las cuotas existentes.
 
 ---
 
