@@ -25,6 +25,9 @@ const (
 	MsgCompetitionAttemptCreated = "intento registrado"
 )
 
+// MaxNameLength es el largo máximo del nombre, en caracteres.
+const MaxNameLength = 60
+
 // GetValidStatuses devuelve la whitelist del filtro status del listado.
 func GetValidStatuses() []string {
 	return []string{StatusPendingApproval, StatusActive, StatusFinished, StatusRejected}
@@ -34,6 +37,9 @@ func GetValidStatuses() []string {
 // El service valida las reglas cruzadas (type ↔ metric/route, rango,
 // participantes): binding solo exige lo estructural.
 type CreateCompetitionRequest struct {
+	// Name es opcional en el contrato para no romper versiones de la app
+	// anteriores al campo; el formulario actual lo exige. Máximo 60 caracteres.
+	Name                   *string    `json:"name"`
 	GroupID                *int64     `json:"group_id"`
 	Type                   string     `json:"type" binding:"required"`
 	Metric                 *string    `json:"metric"`
@@ -87,6 +93,7 @@ func (CompetitionRouteProgressItem) competitionProgress()  {}
 // cumplido (Gap 36 D7).
 type CompetitionResponse struct {
 	ID                     int64                 `json:"id"`
+	Name                   *string               `json:"name"`
 	TeamID                 int64                 `json:"team_id"`
 	GroupID                *int64                `json:"group_id"`
 	Type                   string                `json:"type"`

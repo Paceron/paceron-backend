@@ -366,3 +366,24 @@ func TestCompetitionDAO_SumFeedbackDistanceByInstances(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, rows)
 }
+
+func TestCompetitionDAO_PersisteElNombre(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewCompetitionDao(db)
+	fx := newCompetitionFixture(t, db, "nm01")
+	name := "Vuelta al parque"
+
+	for _, want := range []*string{&name, nil} {
+		comp := newRouteCompetition()
+		comp.Name = want
+		comp.TeamID = fx.team.ID
+		comp.CreatedByUserID = fx.owner.ID
+		comp.CreatedByRole = competition.CreatorRoleTrainer
+		comp.Status = competition.StatusActive
+		require.NoError(t, dao.CreateWithInstance(nil, comp, []int64{fx.owner.ID}))
+
+		got, err := dao.FindByID(nil, comp.ID)
+		require.NoError(t, err)
+		assert.Equal(t, want, got.Name)
+	}
+}
