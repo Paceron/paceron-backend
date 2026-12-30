@@ -169,7 +169,7 @@ func (s *teamService) UploadIcon(ctx *gin.Context, id int64, callerID int64, con
 		return nil, err
 	}
 
-	contentType, ext, err := validatePhotoContent(content)
+	content, contentType, ext, err := preparePhoto(content)
 	if err != nil {
 		return nil, err
 	}

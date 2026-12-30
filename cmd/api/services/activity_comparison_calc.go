@@ -6,6 +6,7 @@ import (
 
 	"simple-arq-golang/cmd/api/daos"
 	"simple-arq-golang/cmd/api/domains/comparison"
+	"simple-arq-golang/cmd/api/domains/constants"
 	"simple-arq-golang/cmd/api/domains/dbs"
 )
 
@@ -58,10 +59,11 @@ func effectiveDurationMs(fb *dbs.WorkoutFeedback) *int64 {
 // que el estado fuera obligatorio).
 func feedbackStatus(fb *dbs.WorkoutFeedback) string {
 	if fb.CompletionStatus != nil {
-		switch *fb.CompletionStatus {
-		case comparison.SetStatusCompleted:
+		switch status, _ := constants.ParseCompletionStatus(*fb.CompletionStatus); status {
+		// Una serie a medias se hizo: cuánto cumplió sale del tiempo o la distancia.
+		case constants.CompletionStatusCompleted, constants.CompletionStatusPartial:
 			return comparison.SetStatusCompleted
-		case comparison.SetStatusSkipped:
+		case constants.CompletionStatusSkipped:
 			return comparison.SetStatusSkipped
 		}
 		return comparison.SetStatusUnregistered

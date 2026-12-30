@@ -130,3 +130,45 @@ func TestMembershipDebt(t *testing.T) {
 	assert.Equal(t, 0, membershipOverdue(&dbs.TeamUser{InitAmount: 12000}, now))
 	assert.Equal(t, 0, membershipOverdue(nil, now))
 }
+
+func TestObligations_StopWhenTheTeamStopsCharging(t *testing.T) {
+	// Alta el 10/7, pagó una. Dejó de cobrar el 15/9: debe agosto y septiembre.
+	c := obligationCycle{Start: artDate(2026, 7, 10), Amount: 1000, Paid: 1, Free: []dbs.FreePeriod{{From: artDate(2026, 9, 15)}}}
+
+	owed := obligationsUntil(c, artDate(2026, 12, 30))
+	require.Len(t, owed, 2)
+	assert.Equal(t, 2, owed[0].Number)
+	assert.Equal(t, 3, owed[1].Number)
+	assert.Equal(t, 2, countOverdue(c, artDate(2026, 12, 30)))
+
+	c.Paid = 3
+	_, ok := nextObligation(c)
+	assert.False(t, ok, "con lo viejo pagado no queda próxima cuota")
+}
+
+func TestObligations_ResumeSkipsTheFreeMonths(t *testing.T) {
+	resumed := artDate(2026, 12, 1)
+	c := obligationCycle{Start: artDate(2026, 7, 10), Amount: 1000, Paid: 2, Free: []dbs.FreePeriod{{From: artDate(2026, 9, 15), To: &resumed}}}
+
+	owed := obligationsUntil(c, artDate(2026, 12, 30))
+	require.Len(t, owed, 2)
+	assert.Equal(t, argentinaDay(artDate(2026, 9, 10)), argentinaDay(owed[0].DueDate))
+	assert.Equal(t, argentinaDay(artDate(2026, 12, 10)), argentinaDay(owed[1].DueDate), "octubre y noviembre no se cobran")
+	assert.Equal(t, 4, owed[1].Number, "la numeración sigue sin huecos")
+}
+
+func TestNextTeamInstallment_FreePeriods(t *testing.T) {
+	due := artDate(2026, 9, 10)
+	paid := &dbs.Installment{InstallmentNumber: 3, DueDate: &due}
+	member := &dbs.TeamUser{TeamID: 1, UserID: 2, InitAmount: 1000, AssignmentDate: artDate(2026, 7, 10)}
+
+	member.FreePeriods = []dbs.FreePeriod{{From: artDate(2026, 9, 15)}}
+	assert.Nil(t, NextTeamInstallment(member, paid), "equipo gratis: no se crea otra")
+
+	resumed := artDate(2026, 12, 1)
+	member.FreePeriods[0].To = &resumed
+	next := NextTeamInstallment(member, paid)
+	require.NotNil(t, next)
+	assert.Equal(t, 4, next.InstallmentNumber)
+	assert.Equal(t, argentinaDay(artDate(2026, 12, 10)), argentinaDay(*next.DueDate))
+}

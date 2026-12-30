@@ -24,6 +24,19 @@ func TestConnString_IncluyeTodosLosCampos(t *testing.T) {
 	assert.Contains(t, dsn, "TimeZone=UTC")
 }
 
+func TestConnString_TLSSegunElHost(t *testing.T) {
+	cases := map[string]string{
+		"localhost": "disable", "127.0.0.1": "disable", "::1": "disable", "db": "disable",
+		"192.168.0.10": "disable", "host.docker.internal": "disable",
+		"aws-1-sa-east-1.pooler.supabase.com": "require", "8.8.8.8": "require",
+	}
+	for host, want := range cases {
+		assert.Contains(t, ConnString(config.DB{Host: host}), "sslmode="+want, host)
+	}
+	assert.Contains(t, ConnString(config.DB{Host: "db.supabase.com", SSLMode: "verify-full"}), "sslmode=verify-full")
+	assert.Contains(t, ConnString(config.DB{Host: "localhost", SSLMode: "require"}), "sslmode=require")
+}
+
 func TestConfigDB_ErrorDeConexionDevuelveError(t *testing.T) {
 	_, err := ConfigDB(config.DB{
 		Host: "127.0.0.1", Port: "1", Username: "postgres", Password: "postgres",

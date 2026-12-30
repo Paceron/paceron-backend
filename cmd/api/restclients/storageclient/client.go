@@ -68,6 +68,9 @@ func (c *s3Client) Upload(ctx context.Context, key string, content []byte, conte
 		Key:         aws.String(key),
 		Body:        bytes.NewReader(content),
 		ContentType: aws.String(contentType),
+		// La URL lleva la versión (?v=), así que el mismo enlace nunca cambia de
+		// contenido: el navegador puede guardarla para siempre.
+		CacheControl: aws.String("public, max-age=31536000, immutable"),
 	})
 	if err != nil {
 		return fmt.Errorf("error uploading object %q: %w", key, err)

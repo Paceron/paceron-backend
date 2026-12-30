@@ -58,15 +58,37 @@ func NextTierInstallment(sub *dbs.UserRoleTierSubscription, paid *dbs.Installmen
 }
 
 // NextTeamInstallment genera la cuota N+1 de la membresía de un corredor a un
-// equipo (change suscripcion-teams-split).
+// equipo (change suscripcion-teams-split), salteando los meses sin cuota.
+// Devuelve nil si el equipo dejó de cobrar y no queda nada por pagar.
 func NextTeamInstallment(tu *dbs.TeamUser, paid *dbs.Installment) *dbs.Installment {
-	return BuildNextInstallment(
+	next := BuildNextInstallment(
 		CycleContext{StartDate: tu.AssignmentDate, InitAmount: tu.InitAmount},
 		paid,
 		nil,
 		&tu.TeamID,
 		tu.UserID,
 	)
+	for free, open := inFreePeriod(*next.DueDate, tu.FreePeriods); free; free, open = inFreePeriod(*next.DueDate, tu.FreePeriods) {
+		if open {
+			return nil
+		}
+		due := next.DueDate.AddDate(0, 1, 0)
+		blocked := due.AddDate(0, 0, 7)
+		next.DueDate, next.BlockedDate = &due, &blocked
+	}
+	return next
+}
+
+// teamInstallmentFrom arma la fila de una cuota de equipo ya calculada.
+func teamInstallmentFrom(tu *dbs.TeamUser, o obligation) *dbs.Installment {
+	due := o.DueDate
+	blocked := due.AddDate(0, 0, 7)
+	ins := FirstInstallment(nil, &tu.TeamID, tu.UserID, o.Amount)
+	ins.InstallmentNumber = o.Number
+	if o.Number > 1 {
+		ins.DueDate, ins.BlockedDate = &due, &blocked
+	}
+	return ins
 }
 
 // HasPendingDebt indica si alguna cuota pendiente de la lista ya vence: cuota

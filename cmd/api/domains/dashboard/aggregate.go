@@ -440,10 +440,20 @@ func BuildTimeSeries(rows []ScopedSeries, granularity string, tolerance float64,
 // bandas quedan en cero: sin objetivo cargado no hay cumplimiento que clasificar.
 func bandCountsOf(rows []ScopedSeries, tolerance float64) BandCounts {
 	evaluable := make([]Evaluable, 0, len(rows))
+	invalid := 0
 	for _, row := range rows {
+		// Una serie que no entra en el cumplimiento tampoco puede sumar en una banda.
+		if !row.Valid() {
+			if hasTarget(row.Kind, row.Targets()) {
+				invalid++
+			}
+			continue
+		}
 		evaluable = append(evaluable, row.Evaluable())
 	}
-	return bandCounts(evaluable, tolerance)
+	counts := bandCounts(evaluable, tolerance)
+	counts.Unknown += invalid
+	return counts
 }
 
 // ---------- detalle de series ----------

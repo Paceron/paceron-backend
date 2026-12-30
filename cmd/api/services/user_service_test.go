@@ -1,8 +1,11 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"image"
+	"image/png"
 	"testing"
 	"time"
 
@@ -818,10 +821,15 @@ func TestChangePassword_UpdateError(t *testing.T) {
 	assert.Contains(t, err.Error(), "error al cambiar la contraseña")
 }
 
-// validPNGContent es el prefijo mínimo que http.DetectContentType reconoce
-// como image/png (8 bytes de firma) — alcanza para las pruebas de validación,
-// no necesita ser un PNG completo.
-var validPNGContent = []byte("\x89PNG\r\n\x1a\n")
+// PNG mínimo real, con transparencia para que se conserve como PNG.
+var validPNGContent = func() []byte {
+	var buf bytes.Buffer
+	img := image.NewNRGBA(image.Rect(0, 0, 2, 2))
+	if err := png.Encode(&buf, img); err != nil {
+		panic(err)
+	}
+	return buf.Bytes()
+}()
 
 func TestUserService_UploadPhoto_Success(t *testing.T) {
 	storage := &mockStorageClient{}

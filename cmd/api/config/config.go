@@ -139,11 +139,14 @@ func IsLocalStage() bool {
 }
 
 type DB struct {
-	Username           string
-	Password           string
-	Host               string
-	Port               string
-	Name               string
+	Username string
+	Password string
+	Host     string
+	Port     string
+	Name     string
+	// SSLMode explícito (DB_SSLMODE o ?sslmode= en la URL). Vacío = lo decide el
+	// host, ver postgresdb.ConnString.
+	SSLMode            string
 	MaxIdleConnections int
 	MaxOpenConnections int
 	ConnMaxLifetime    time.Duration
@@ -479,10 +482,14 @@ func parseDatabaseURL(dbURL string) DB {
 		Host:     host,
 		Port:     port,
 		Name:     strings.TrimPrefix(u.Path, "/"),
+		SSLMode:  u.Query().Get("sslmode"),
 	}
 }
 
 func LoadDBConfigDB(myDB DB) DB {
+	if mode := strings.TrimSpace(os.Getenv("DB_SSLMODE")); mode != "" {
+		myDB.SSLMode = mode
+	}
 	myDB.MaxIdleConnections = getPositiveIntOrDefault("DB_MAX_IDLE_CONNS", defaultDBPoolSize)
 	myDB.MaxOpenConnections = getPositiveIntOrDefault("DB_MAX_OPEN_CONNS", defaultDBPoolSize)
 	myDB.ConnMaxLifetime = getPositiveDurationOrDefault("DB_CONN_MAX_LIFETIME", defaultDBConnMaxLifetime)

@@ -272,9 +272,32 @@ func TestDashboardService_RunnerVeElScopeDeSuEquipo(t *testing.T) {
 				return &daos.DashboardCatalogExercises{ID: id, OwnerID: dashboardOwnerID, Name: "Distancia 4 km", Kind: "ritmo_continuo"}, nil
 			}
 
+			service.groupUserDao = &mockDashboardGroupUserDao{members: []dbs.GroupUser{{GroupID: 39, UserID: 1}, {GroupID: 39, UserID: 77}}}
+
 			require.NoError(t, call(service))
 		})
 	}
+}
+
+// Las métricas de un corredor son las suyas: sin filtro se acotan a él, y pedir
+// las de otro es 403 antes de consultar.
+func TestDashboardService_RunnerVeSoloSusSeries(t *testing.T) {
+	service, _, _ := dashboardFixtureAs(t, 77, false)
+	service.groupUserDao = &mockDashboardGroupUserDao{members: []dbs.GroupUser{{GroupID: 39, UserID: 1}, {GroupID: 39, UserID: 77}}}
+
+	prepared, err := service.prepare(nil, 77, dashboardQuery(), false)
+	require.NoError(t, err)
+	assert.Equal(t, []int64{77}, prepared.AthleteUserIDs)
+
+	query := dashboardQuery()
+	query.AthleteUserIDs = []int64{1}
+	_, err = service.prepare(nil, 77, query, false)
+	assert.ErrorIs(t, err, ErrDashboardForbidden)
+
+	owner, _, _ := dashboardFixture(t)
+	prepared, err = owner.prepare(nil, 10, dashboardQuery(), false)
+	require.NoError(t, err)
+	assert.Empty(t, prepared.AthleteUserIDs, "el dueño sigue viendo a todo el equipo")
 }
 
 // Un team_id fuera del scope es 403 también para el dueño de otro equipo.

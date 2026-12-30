@@ -2,6 +2,8 @@ package postgresdb
 
 import (
 	"fmt"
+	"net"
+	"strings"
 	"time"
 
 	"simple-arq-golang/cmd/api/config"
@@ -25,14 +27,37 @@ const (
 // un advisory lock de migración sobre el mismo conn string.
 func ConnString(configDB config.DB) string {
 	return fmt.Sprintf(
-		"host=%s port=%s user=%s password=%s dbname=%s sslmode=disable TimeZone=%s",
+		"host=%s port=%s user=%s password=%s dbname=%s sslmode=%s TimeZone=%s",
 		configDB.Host,
 		configDB.Port,
 		configDB.Username,
 		configDB.Password,
 		configDB.Name,
+		sslMode(configDB),
 		time.UTC.String(),
 	)
+}
+
+// sslMode decide si la conexión va cifrada. Lo explícito gana (DB_SSLMODE o
+// ?sslmode= en la URL). Sin nada, una base en la misma máquina o en la red de
+// Docker va sin TLS, porque esos contenedores no lo tienen, y cualquier otra lo
+// exige: el default seguro no depende de acordarse de configurarlo.
+func sslMode(configDB config.DB) string {
+	if configDB.SSLMode != "" {
+		return configDB.SSLMode
+	}
+	host := strings.ToLower(configDB.Host)
+	if ip := net.ParseIP(host); ip != nil {
+		if ip.IsLoopback() || ip.IsPrivate() {
+			return "disable"
+		}
+		return "require"
+	}
+	// "db", "localhost" o "host.docker.internal": sin dominio público.
+	if host == "" || !strings.Contains(host, ".") || strings.HasSuffix(host, ".internal") || strings.HasSuffix(host, ".local") {
+		return "disable"
+	}
+	return "require"
 }
 
 // effectivePoolSettings resuelve el pool con los defaults seguros cuando el
@@ -409,6 +434,18 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 	// Es idempotente: solo actualiza referencias NULL.
 	if err := BackfillSourceExerciseID(db); err != nil {
 		customlogger.Error(nil, "error backfilling source_exercise_id", err)
+		return nil, err
+	}
+
+	// 13. Tramos sin cuota: los equipos que ya eran gratis cuando se agregó la
+	// columna dejan de sumar meses desde ahora. Lo vencido hasta hoy se conserva.
+	// Idempotente: solo mira filas sin tramos.
+	if err := db.Exec(`UPDATE team_users tu
+		SET free_periods = jsonb_build_array(jsonb_build_object('from', now()))
+		FROM teams t
+		WHERE t.id = tu.team_id AND t.deleted_at IS NULL AND t.membership_fee = 0
+			AND tu.deleted_at IS NULL AND tu.init_amount > 0 AND tu.free_periods IS NULL;`).Error; err != nil {
+		customlogger.Error(nil, "error backfilling free periods", err)
 		return nil, err
 	}
 

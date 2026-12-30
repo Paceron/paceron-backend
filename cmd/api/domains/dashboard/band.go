@@ -28,10 +28,26 @@ type BandCounts struct {
 // La velocidad va del lado de la distancia, no del tiempo: ir más rápido es
 // mejorar igual que ir más lejos, y con la velocidad en la columna de "menos es
 // mejor" un corredor que mejora caería en `missed`.
+//
+// `met` es exactamente isCompliant: el porcentaje de cumplimiento y el reparto se
+// muestran juntos y tienen que dar lo mismo. En los ejercicios que piden tiempo y
+// distancia, llegar a la velocidad pero quedarse corto en uno de los dos es
+// `near`, no `met`.
 func band(kind string, targets SeriesTargets, achieved SeriesAchieved, tolerance float64) Band {
 	if !hasTarget(kind, targets) {
 		return ""
 	}
+	if isCompliant(kind, targets, achieved, tolerance) {
+		return BandMet
+	}
+	if b := magnitudeBand(kind, targets, achieved, tolerance); b != BandMet {
+		return b
+	}
+	return BandNear
+}
+
+// magnitudeBand mira solo la magnitud del eje, sin los criterios del ejercicio.
+func magnitudeBand(kind string, targets SeriesTargets, achieved SeriesAchieved, tolerance float64) Band {
 
 	axis := objectiveAxisForKind(kind, targets)
 	target, actual, ok := magnitudes(axis, targets, achieved)

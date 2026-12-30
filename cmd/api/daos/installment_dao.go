@@ -22,6 +22,7 @@ type InstallmentDaoInterface interface {
 	FindPendingByUserTeam(ctx *gin.Context, teamID, userID int64) ([]dbs.Installment, error)
 	FindNextByUserTeam(ctx *gin.Context, teamID, userID int64) (*dbs.Installment, error)
 	FindPendingByTeam(ctx *gin.Context, teamID int64) ([]dbs.Installment, error)
+	EnsurePendingForTeam(ctx *gin.Context, installment *dbs.Installment) (*dbs.Installment, error)
 }
 
 type installmentDao struct {
@@ -153,4 +154,37 @@ func (d *installmentDao) FindPendingByTeam(ctx *gin.Context, teamID int64) ([]db
 		return nil, fmt.Errorf("error finding pending installments by team: %w", err)
 	}
 	return installments, nil
+}
+
+// EnsurePendingForTeam devuelve la cuota pendiente del corredor en el equipo, y
+// si no hay ninguna crea la recibida. El lock evita que dos lecturas simultáneas
+// creen dos.
+func (d *installmentDao) EnsurePendingForTeam(ctx *gin.Context, installment *dbs.Installment) (*dbs.Installment, error) {
+	if installment == nil || installment.TeamID == nil {
+		return nil, fmt.Errorf("installment without team")
+	}
+	var result *dbs.Installment
+	err := d.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("SELECT pg_advisory_xact_lock(?::int, ?::int)", *installment.TeamID, installment.UserID).Error; err != nil {
+			return err
+		}
+		var existing []dbs.Installment
+		if err := tx.Where("team_id = ? AND user_id = ? AND status = ?", *installment.TeamID, installment.UserID, string(constants.InstallmentStatusPending)).
+			Order("installment_number ASC").Limit(1).Find(&existing).Error; err != nil {
+			return err
+		}
+		if len(existing) > 0 {
+			result = &existing[0]
+			return nil
+		}
+		if err := tx.Create(installment).Error; err != nil {
+			return err
+		}
+		result = installment
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("error ensuring pending installment: %w", err)
+	}
+	return result, nil
 }

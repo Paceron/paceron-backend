@@ -155,7 +155,7 @@ func init() {
 // de completion_status: dos strings que la app nunca escribe y un null. El
 // primero es el que menos se parece al vocabulario real, a propósito.
 var unknownCompletionStatuses = []*string{
-	strPtr("terminada"),
+	strPtr("sin confirmar"),
 	nil,
 	strPtr("wip manual"),
 }
