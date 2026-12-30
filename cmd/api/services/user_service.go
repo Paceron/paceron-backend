@@ -84,7 +84,7 @@ func (s *userService) UploadPhoto(ctx *gin.Context, userID int64, content []byte
 		return nil, err
 	}
 
-	contentType, ext, err := validatePhotoContent(content)
+	content, contentType, ext, err := preparePhoto(content)
 	if err != nil {
 		return nil, err
 	}

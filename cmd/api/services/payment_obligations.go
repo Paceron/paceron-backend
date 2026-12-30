@@ -18,6 +18,7 @@ type obligationCycle struct {
 	Start  time.Time
 	Amount float64
 	Paid   int
+	Free   []dbs.FreePeriod // meses que no se cobraron: no son cuotas
 }
 
 // obligation es una cuota esperada que todavía no se pagó.
@@ -43,34 +44,73 @@ func obligationDueDate(start time.Time, k int) time.Time {
 	return due
 }
 
-// nextObligation es la próxima cuota sin pagar de un ciclo, o false si el ciclo
-// no tiene monto.
-func nextObligation(c obligationCycle) (obligation, bool) {
-	if c.Amount <= 0 {
-		return obligation{}, false
+// inFreePeriod indica si un vencimiento cae en un tramo sin cuota, y si ese
+// tramo sigue abierto. Lo que vence el mismo día en que se dejó de cobrar
+// todavía se debe; lo que vence el día en que se vuelve a cobrar, también.
+func inFreePeriod(due time.Time, periods []dbs.FreePeriod) (free, open bool) {
+	day := argentinaDay(due)
+	for _, p := range periods {
+		if !day.After(argentinaDay(p.From)) {
+			continue
+		}
+		if p.To == nil {
+			return true, true
+		}
+		if day.Before(argentinaDay(*p.To)) {
+			return true, false
+		}
 	}
-	k := c.Paid + 1
-	return obligation{Number: k, DueDate: obligationDueDate(c.Start, k), Amount: c.Amount}, true
+	return false, false
+}
+
+// each recorre las cuotas sin pagar en orden hasta que visit devuelva false. Los
+// meses de un tramo sin cuota no se numeran: la siguiente cuota lleva el número
+// que sigue a la última que sí existió.
+func (c obligationCycle) each(visit func(obligation) bool) {
+	if c.Amount <= 0 {
+		return
+	}
+	due := c.Start
+	for number, months := 1, 0; number <= c.Paid+maxObligations && months < 2*maxObligations+c.Paid; months++ {
+		if months > 0 {
+			due = due.AddDate(0, 1, 0)
+		}
+		free, open := inFreePeriod(due, c.Free)
+		if open {
+			return
+		}
+		if free {
+			continue
+		}
+		if number > c.Paid && !visit(obligation{Number: number, DueDate: due, Amount: c.Amount}) {
+			return
+		}
+		number++
+	}
+}
+
+// nextObligation es la próxima cuota sin pagar de un ciclo, o false si no hay:
+// el ciclo no tiene monto o el equipo dejó de cobrar.
+func nextObligation(c obligationCycle) (next obligation, ok bool) {
+	c.each(func(o obligation) bool {
+		next, ok = o, true
+		return false
+	})
+	return next, ok
 }
 
 // obligationsUntil devuelve las cuotas sin pagar que vencen hasta el día de
 // until inclusive, en hora argentina.
 func obligationsUntil(c obligationCycle, until time.Time) []obligation {
-	if c.Amount <= 0 {
-		return nil
-	}
 	limit := argentinaDay(until)
 	var out []obligation
-	due := obligationDueDate(c.Start, c.Paid+1)
-	for k := c.Paid + 1; k <= c.Paid+maxObligations; k++ {
-		if k > c.Paid+1 {
-			due = due.AddDate(0, 1, 0)
+	c.each(func(o obligation) bool {
+		if argentinaDay(o.DueDate).After(limit) {
+			return false
 		}
-		if argentinaDay(due).After(limit) {
-			break
-		}
-		out = append(out, obligation{Number: k, DueDate: due, Amount: c.Amount})
-	}
+		out = append(out, o)
+		return true
+	})
 	return out
 }
 
@@ -96,7 +136,7 @@ func countOverdue(c obligationCycle, today time.Time) int {
 // hoy o antes, incluida la #1 (vence en el alta). Es lo que impide dejar el
 // equipo. Se calcula en el momento desde la membresía: no depende de que la
 // cuota exista como fila (la N+1 recién se crea al pagar la N) ni de la cuota
-// que tenga el equipo hoy, que el entrenador puede haber cambiado.
+// que tenga el equipo hoy: si dejó de cobrar, lo que ya había vencido se debe.
 func membershipDebt(tu *dbs.TeamUser, now time.Time) []obligation {
 	if tu == nil || tu.AssignmentDate.IsZero() {
 		return nil
@@ -117,7 +157,7 @@ func membershipOverdue(tu *dbs.TeamUser, now time.Time) int {
 // helpers de arriba descartan una fecha de alta vacía: contaría cuotas desde el
 // año 1.
 func membershipCycle(tu *dbs.TeamUser) obligationCycle {
-	return obligationCycle{Start: tu.AssignmentDate, Amount: tu.InitAmount, Paid: tu.PaidInstallments}
+	return obligationCycle{Start: tu.AssignmentDate, Amount: tu.InitAmount, Paid: tu.PaidInstallments, Free: tu.FreePeriods}
 }
 
 // argentinaDay es la medianoche, en hora argentina, del día de t.

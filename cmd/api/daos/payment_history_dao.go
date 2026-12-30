@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm"
 
 	"simple-arq-golang/cmd/api/domains/constants"
+	"simple-arq-golang/cmd/api/domains/dbs"
 )
 
 // DefaultMarketplaceFeePercent es la comisión que se asume para un cobro de
@@ -125,6 +126,8 @@ type FeeMembershipRow struct {
 	AssignmentDate   time.Time `gorm:"column:assignment_date"`
 	InitAmount       float64   `gorm:"column:init_amount"`
 	PaidInstallments int       `gorm:"column:paid_installments"`
+	// FreePeriods son los tramos en que el equipo no cobró (ver dbs.FreePeriod).
+	FreePeriods []dbs.FreePeriod `gorm:"column:free_periods;serializer:json"`
 }
 
 // TierSubscriptionRow es una suscripción de tier con cuota de un usuario.
@@ -314,7 +317,7 @@ func feeMembershipsQuery(db *gorm.DB) *gorm.DB {
 	return db.Table("team_users AS tu").
 		Select(`tu.team_id, t.name AS team_name, tu.user_id, u.name AS user_name, u.surname AS user_surname,
 			u.email AS user_email, o.id AS trainer_id, o.name AS trainer_name, o.surname AS trainer_surname,
-			tu.assignment_date, tu.init_amount, tu.paid_installments`).
+			tu.assignment_date, tu.init_amount, tu.paid_installments, tu.free_periods`).
 		Joins("JOIN teams t ON t.id = tu.team_id AND t.deleted_at IS NULL").
 		Joins("LEFT JOIN users u ON u.id = tu.user_id").
 		Joins("LEFT JOIN users o ON o.id = t.owner_id").

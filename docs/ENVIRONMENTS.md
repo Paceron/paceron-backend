@@ -31,6 +31,7 @@ Si vienen los dos flags, **gana `local`**: conectar a la base local es reversibl
 | `SUPABASE_TESTING_DATABASE_URL` | testing (default) | — |
 | `SUPABASE_PRODUCTION_DATABASE_URL` | production (`--stage=production`) | — |
 | `DATABASE_URL` | local (`--stage=local`) | — |
+| `DB_SSLMODE` | todos | Cifrado de la conexión a la base. Sin setear se decide por el host: exigido para uno público (Supabase), omitido en `localhost`, la red local y Docker, que no tienen TLS. También se respeta `?sslmode=` en la URL |
 | `WARMUP_BASE_URL` | todos | Origen al que el worker agrega `/ping`; default `https://paceron-backend-as9c.onrender.com` |
 | `WARMUP_INTERVAL_MINUTES` | todos | Frecuencia del warmup en minutos; default `13` |
 

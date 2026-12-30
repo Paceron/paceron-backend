@@ -667,3 +667,7 @@ func TestChangeTier_RunnerRoleRejected(t *testing.T) {
 	assert.Contains(t, err.Error(), "el rol corredor no admite cambios de tier")
 	assert.False(t, subQueried)
 }
+
+func (m *mockInstallmentDao) EnsurePendingForTeam(ctx *gin.Context, installment *dbs.Installment) (*dbs.Installment, error) {
+	return installment, nil
+}

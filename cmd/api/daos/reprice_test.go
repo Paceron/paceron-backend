@@ -62,6 +62,60 @@ func TestTeamDAO_UpdateRepricesUnpaidInstallments(t *testing.T) {
 	assert.Equal(t, 2000.0, pendingAmount)
 }
 
+func TestTeamDAO_UpdateOpensAndClosesTheFreePeriod(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	fx := newCompetitionFixture(t, db, "free01")
+	dao := NewTeamDao(db)
+	var member dbs.TeamUser
+	require.NoError(t, db.Where("team_id = ? AND user_id = ?", fx.team.ID, fx.runnerA.ID).
+		Attrs(dbs.TeamUser{TeamID: fx.team.ID, UserID: fx.runnerA.ID, RoleInTeam: "corredor", Status: "active", AssignmentDate: time.Now().AddDate(0, -3, 0)}).
+		FirstOrCreate(&member).Error)
+	require.NoError(t, db.Model(&member).Update("init_amount", 1500).Error)
+	installment := func(n int, due time.Time) *dbs.Installment {
+		ins := &dbs.Installment{TeamID: &fx.team.ID, UserID: fx.runnerA.ID, InstallmentNumber: n, Status: string(constants.InstallmentStatusPending), Amount: 1500, DueDate: &due}
+		require.NoError(t, db.Create(ins).Error)
+		return ins
+	}
+	late := installment(2, time.Now().AddDate(0, -1, 0))
+	future := installment(3, time.Now().AddDate(0, 0, 10))
+	reload := func() {
+		member = dbs.TeamUser{}
+		require.NoError(t, db.Where("team_id = ? AND user_id = ?", fx.team.ID, fx.runnerA.ID).First(&member).Error)
+		require.NoError(t, db.First(late, late.ID).Error)
+		require.NoError(t, db.First(future, future.ID).Error)
+	}
+
+	fx.team.MembershipFee = 0
+	require.NoError(t, dao.Update(nil, fx.team))
+	require.NoError(t, dao.Update(nil, fx.team)) // editar otra cosa no abre un segundo tramo
+	reload()
+	require.Len(t, member.FreePeriods, 1)
+	assert.Nil(t, member.FreePeriods[0].To)
+	assert.Equal(t, string(constants.InstallmentStatusPending), late.Status, "lo vencido se sigue debiendo")
+	assert.Equal(t, string(constants.InstallmentStatusCanceled), future.Status, "lo que no venció no es deuda")
+
+	fx.team.MembershipFee = 1800
+	require.NoError(t, dao.Update(nil, fx.team))
+	reload()
+	require.Len(t, member.FreePeriods, 1)
+	assert.NotNil(t, member.FreePeriods[0].To)
+
+	// La fila de la próxima cuota se crea una sola vez.
+	insDao := NewInstallmentDao(db)
+	require.NoError(t, db.Model(late).Update("status", string(constants.InstallmentStatusPaid)).Error)
+	next := func() *dbs.Installment {
+		got, err := insDao.EnsurePendingForTeam(nil, &dbs.Installment{TeamID: &fx.team.ID, UserID: fx.runnerA.ID, InstallmentNumber: 3, Status: string(constants.InstallmentStatusPending), Amount: 1800})
+		require.NoError(t, err)
+		return got
+	}
+	assert.Equal(t, next().ID, next().ID)
+
+	rows, err := NewPaymentHistoryDao(db).ListUserFeeMemberships(nil, fx.runnerA.ID)
+	require.NoError(t, err)
+	require.NotEmpty(t, rows)
+	assert.Len(t, rows[0].FreePeriods, 1, "el cálculo de lo adeudado recibe los tramos")
+}
+
 func TestTierDAO_UpdateRepricesLiveSubscriptions(t *testing.T) {
 	db := testutils.SetupTestDB(t)
 	fx := newCompetitionFixture(t, db, "reprice02")

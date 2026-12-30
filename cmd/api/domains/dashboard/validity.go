@@ -79,15 +79,17 @@ func completionTaxonomy(s Series) Completion {
 	if s.CompletionStatus == nil {
 		return CompletionUnknown
 	}
-	switch Completion(*s.CompletionStatus) {
-	case CompletionCompleta:
-		return CompletionCompleta
-	case CompletionPartial:
-		return CompletionPartial
-	case CompletionSkipped:
-		return CompletionSkipped
-	default:
+	status, ok := constants.ParseCompletionStatus(*s.CompletionStatus)
+	if !ok {
 		return CompletionUnknown
+	}
+	switch status {
+	case constants.CompletionStatusCompleted:
+		return CompletionCompleta
+	case constants.CompletionStatusPartial:
+		return CompletionPartial
+	default:
+		return CompletionSkipped
 	}
 }
 

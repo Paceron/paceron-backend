@@ -128,6 +128,7 @@ func (s *trainerHomeKpisService) collectionsForPeriod(ctx *gin.Context, trainerI
 	for _, membership := range memberships {
 		cycle := obligationCycle{
 			Start: membership.AssignmentDate, Amount: membership.InitAmount, Paid: membership.PaidInstallments,
+			Free: membership.FreePeriods,
 		}
 		for _, due := range obligationsUntil(cycle, periodEnd) {
 			dueDate := argentinaDay(due.DueDate)

@@ -225,6 +225,21 @@ func (s *teamSubscriptionService) GetTeamSubscription(ctx *gin.Context, userID, 
 		return nil, fmt.Errorf("error al obtener el estado de cuenta")
 	}
 
+	// Sin fila y con algo por pagar (membresías viejas, o un equipo que volvió a
+	// cobrar): se crea ahora, porque el checkout necesita su id.
+	if next == nil && !membership.AssignmentDate.IsZero() {
+		if owed, ok := nextObligation(membershipCycle(membership)); ok {
+			next, err = s.installDao.EnsurePendingForTeam(ctx, teamInstallmentFrom(membership, owed))
+			if err != nil {
+				customlogger.Error(ctx, "error creating missing installment", err,
+					customlogger.Tag("team_id", fmt.Sprintf("%d", teamID)),
+					customlogger.Tag("user_id", fmt.Sprintf("%d", userID)),
+					customlogger.TagMethod("GetTeamSubscription"))
+				return nil, fmt.Errorf("error al obtener el estado de cuenta")
+			}
+		}
+	}
+
 	if next != nil {
 		resp.NextInstallment = &teambio.NextInstallmentInfo{
 			InstallmentID:     next.ID,

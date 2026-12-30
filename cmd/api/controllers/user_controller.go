@@ -429,7 +429,7 @@ func (u *userController) UploadPhoto(c *gin.Context) {
 		if errors.Is(err, services.ErrPhotoTooLarge) {
 			statusCode = http.StatusBadRequest
 			code = "PHOTO_TOO_LARGE"
-		} else if errors.Is(err, services.ErrPhotoInvalidType) {
+		} else if errors.Is(err, services.ErrPhotoInvalidType) || errors.Is(err, services.ErrPhotoUnreadable) {
 			statusCode = http.StatusBadRequest
 			code = "PHOTO_INVALID_TYPE"
 		} else if errors.Is(err, services.ErrStorageUnavailable) {

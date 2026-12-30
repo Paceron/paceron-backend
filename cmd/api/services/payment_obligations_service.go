@@ -50,7 +50,7 @@ func addPendingObligations(ctx *gin.Context, feePercent float64, memberships []d
 	}
 
 	for _, m := range memberships {
-		cycle := obligationCycle{Start: m.AssignmentDate, Amount: m.InitAmount, Paid: m.PaidInstallments}
+		cycle := obligationCycle{Start: m.AssignmentDate, Amount: m.InitAmount, Paid: m.PaidInstallments, Free: m.FreePeriods}
 		for _, o := range obligationsUntil(cycle, horizon) {
 			net := netOfFee(o.Amount, feePercent)
 			month := o.DueDate.In(argentinaTZ).Format("2006-01")
@@ -243,7 +243,7 @@ func (s *paymentHistoryService) GetUpcoming(ctx *gin.Context, userID int64, prof
 		if m.TrainerID != nil {
 			item.Trainer = &payment.PaymentTrainerRef{ID: *m.TrainerID, Name: deref(m.TrainerName), Surname: deref(m.TrainerSurname)}
 		}
-		add(obligationCycle{Start: m.AssignmentDate, Amount: m.InitAmount, Paid: m.PaidInstallments}, item)
+		add(obligationCycle{Start: m.AssignmentDate, Amount: m.InitAmount, Paid: m.PaidInstallments, Free: m.FreePeriods}, item)
 	}
 	for _, sub := range subscriptions {
 		add(obligationCycle{Start: sub.StartDate, Amount: sub.InitAmount, Paid: sub.PaidInstallments}, payment.UpcomingPaymentItem{

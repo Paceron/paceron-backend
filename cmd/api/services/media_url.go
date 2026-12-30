@@ -44,19 +44,20 @@ func buildMediaURL(key *string, updatedAt *time.Time) *string {
 }
 
 // MaxPhotoSizeBytes acota fotos de perfil/ícono de equipo — no es un caso de uso
-// de archivos grandes, 5MB alcanza de sobra para una foto comprimida.
-const MaxPhotoSizeBytes = 5 * 1024 * 1024
+// de archivos grandes. 10 MB cubre una foto sin comprimir de un teléfono actual:
+// lo que se guarda pesa mucho menos (ver OptimizePhoto).
+const MaxPhotoSizeBytes = 10 * 1024 * 1024
 
-// allowedPhotoTypes mapea el content-type real (detectado por magic bytes, no por
-// lo que declare el cliente) a la extensión usada en la key del bucket.
-var allowedPhotoTypes = map[string]string{
-	"image/jpeg": "jpg",
-	"image/png":  "png",
-	"image/webp": "webp",
+// allowedPhotoTypes son los content-type aceptados, detectados por magic bytes y
+// no por lo que declare el cliente.
+var allowedPhotoTypes = map[string]bool{
+	"image/jpeg": true,
+	"image/png":  true,
+	"image/webp": true,
 }
 
 var (
-	ErrPhotoTooLarge      = errors.New("el archivo supera el tamaño máximo permitido (5MB)")
+	ErrPhotoTooLarge      = errors.New("el archivo supera el tamaño máximo permitido (10 MB)")
 	ErrPhotoInvalidType   = errors.New("tipo de archivo no permitido, solo se aceptan imágenes JPEG, PNG o WEBP")
 	ErrStorageUnavailable = errors.New("el servicio de almacenamiento no está disponible")
 )
@@ -72,18 +73,22 @@ func requireStorageClient(client storageclient.StorageClientInterface) error {
 }
 
 // validatePhotoContent valida tamaño y tipo real (magic bytes) de una foto de
-// perfil/ícono de equipo, y devuelve el content-type detectado y la extensión
-// correspondiente para armar la key determinística.
-func validatePhotoContent(content []byte) (contentType, ext string, err error) {
+// perfil/ícono de equipo.
+func validatePhotoContent(content []byte) error {
 	if len(content) > MaxPhotoSizeBytes {
-		return "", "", ErrPhotoTooLarge
+		return ErrPhotoTooLarge
 	}
-
-	detected := http.DetectContentType(content)
-	ext, ok := allowedPhotoTypes[detected]
-	if !ok {
-		return "", "", ErrPhotoInvalidType
+	if !allowedPhotoTypes[http.DetectContentType(content)] {
+		return ErrPhotoInvalidType
 	}
+	return nil
+}
 
-	return detected, ext, nil
+// preparePhoto valida lo que llegó y devuelve lo que se guarda: la imagen
+// optimizada, con su content-type y la extensión de la key.
+func preparePhoto(content []byte) (out []byte, contentType, ext string, err error) {
+	if err := validatePhotoContent(content); err != nil {
+		return nil, "", "", err
+	}
+	return OptimizePhoto(content)
 }

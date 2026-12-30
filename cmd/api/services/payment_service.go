@@ -875,6 +875,9 @@ func (s *paymentService) applyApprovedTeamInstallment(ctx *gin.Context, paymentR
 
 		// Generar siguiente cuota de equipo
 		nextIns := NextTeamInstallment(teamUser, installment)
+		if nextIns == nil {
+			return nil
+		}
 		return insDao.Create(ctx, nextIns)
 	})
 }
