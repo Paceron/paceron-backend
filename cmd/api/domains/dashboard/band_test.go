@@ -38,6 +38,7 @@ func TestBand(t *testing.T) {
 		{"ritmo_continuo dentro de la tolerancia", kindRitmoContinuo, ptrInt(4), ptrInt(1000), 240000, ptrFloat(1000), BandMet},
 		{"ritmo_continuo corriendo mas rapido es met", kindRitmoContinuo, ptrInt(4), ptrInt(1000), 235000, ptrFloat(1000), BandMet},
 		{"ritmo_continuo corriendo mas lento es near", kindRitmoContinuo, ptrInt(4), ptrInt(1000), 260000, ptrFloat(1000), BandNear},
+		{"ritmo_continuo a ritmo pero corto de distancia es near", kindRitmoContinuo, ptrInt(4), ptrInt(1000), 192000, ptrFloat(800), BandNear},
 		{"ritmo_continuo claramente lento es missed", kindRitmoContinuo, ptrInt(4), ptrInt(1000), 280000, ptrFloat(1000), BandMissed},
 
 		// Objetivo cargado pero la serie no trae el campo de su eje.

@@ -211,7 +211,7 @@ func TestGenerateSeries_UnknownStatusFueraDelVocabulario(t *testing.T) {
 	spec := generateSeries(rand.New(rand.NewSource(seedRandomSeed)), in)
 
 	if status := spec.CompletionStatus; status != nil {
-		assert.NotContains(t, []string{"completa", "partial", "skipped"}, *status,
+		assert.NotContains(t, []string{"completed", "completa", "terminada", "partial", "skipped"}, *status,
 			"el vocabulario reconocido no puede aparecer en una serie planeada como desconocida")
 	}
 }
