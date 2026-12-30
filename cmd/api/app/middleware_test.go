@@ -226,7 +226,7 @@ func TestWebhookAndWSWithoutRateLimiter(t *testing.T) {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
 	router.Use(gin.Recovery())
-	app := NewApplication()
+	app := NewApplication(nil)
 	mapUrls(router, app)
 
 	for i := 0; i < ipRateBurst*2; i++ {
@@ -253,7 +253,7 @@ func TestOversizedJSONRouteGives413Not500(t *testing.T) {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
 	router.Use(gin.Recovery())
-	app := NewApplication()
+	app := NewApplication(nil)
 	mapUrls(router, app)
 
 	oversized := `{"email":"a@b.c","password":"` + strings.Repeat("a", maxRequestBodyBytes) + `"}`

@@ -12,7 +12,7 @@ import (
 func TestPingRouteExists(t *testing.T) {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
-	app := NewApplication()
+	app := NewApplication(nil)
 	mapUrls(router, app)
 
 	routes := make(map[string]bool)
@@ -39,7 +39,7 @@ func TestWSRouteIsPublic(t *testing.T) {
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
 	router.Use(gin.Recovery())
-	app := NewApplication()
+	app := NewApplication(nil)
 	mapUrls(router, app)
 
 	w := httptest.NewRecorder()

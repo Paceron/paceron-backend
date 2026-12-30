@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 
 	"simple-arq-golang/cmd/api/config"
 	"simple-arq-golang/cmd/api/infrastructure/customlogger"
@@ -95,8 +96,19 @@ func StartApp() {
 			customlogger.Tag("stage", config.ResolvedStage()))
 	}
 
+	// Sin base no hay nada que servir. Salir con error deja el motivo a la vista
+	// en el deploy y Render reintenta solo; seguir con la base en nil hacía que
+	// /ping respondiera 200 mientras toda otra consulta daba un 500 vacío.
+	db, err := openDatabase(connectDatabase, databaseOpenAttempts, databaseRetryDelay)
+	if err != nil {
+		customlogger.Error(nil, "database unavailable, shutting down", err,
+			customlogger.Tag("host", config.MyDB.Host),
+			customlogger.Tag("stage", config.ResolvedStage()))
+		os.Exit(1)
+	}
+
 	router := newRouter()
-	app := NewApplication()
+	app := NewApplication(db)
 	mapUrls(router, app)
 
 	for _, route := range router.Routes() {
