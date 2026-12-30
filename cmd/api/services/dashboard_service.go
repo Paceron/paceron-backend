@@ -780,6 +780,15 @@ func (s *dashboardService) prepare(ctx *gin.Context, callerID int64, query Metri
 	if ownerOnly && !scope.OwnsTeam(query.TeamID) {
 		return nil, ErrDashboardForbidden
 	}
+	// Quien no es dueño del equipo ve sus propias series y nada más.
+	if !scope.OwnsTeam(query.TeamID) {
+		for _, athleteID := range query.AthleteUserIDs {
+			if athleteID != callerID {
+				return nil, newDashboardAthleteForbidden(athleteID)
+			}
+		}
+		query.AthleteUserIDs = []int64{callerID}
+	}
 	return s.validate(ctx, scope, query, true)
 }
 
