@@ -9,7 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 
@@ -93,6 +95,10 @@ func (s *competitionService) Create(ctx *gin.Context, callerID, teamID int64, re
 	if err := validateCreateRequest(req); err != nil {
 		return nil, err
 	}
+	name, err := normalizeCompetitionName(req.Name)
+	if err != nil {
+		return nil, err
+	}
 	if req.GroupID != nil {
 		belongs, err := s.dao.GroupBelongsToTeam(ctx, *req.GroupID, teamID)
 		if err != nil {
@@ -157,6 +163,7 @@ func (s *competitionService) Create(ctx *gin.Context, callerID, teamID int64, re
 	}
 
 	comp := &dbs.Competition{
+		Name:                   name,
 		TeamID:                 teamID,
 		GroupID:                req.GroupID,
 		Type:                   req.Type,
@@ -234,6 +241,22 @@ func (s *competitionService) CreateAttempt(ctx *gin.Context, callerID, competiti
 		return nil, fmt.Errorf("error al registrar el intento")
 	}
 	return attempt, nil
+}
+
+// normalizeCompetitionName recorta espacios y valida el largo. Vacío o ausente
+// queda NULL: una app anterior al campo sigue pudiendo crear competencias.
+func normalizeCompetitionName(name *string) (*string, error) {
+	if name == nil {
+		return nil, nil
+	}
+	trimmed := strings.TrimSpace(*name)
+	if trimmed == "" {
+		return nil, nil
+	}
+	if utf8.RuneCountInString(trimmed) > competition.MaxNameLength {
+		return nil, fmt.Errorf("%w: el nombre no puede superar los %d caracteres", ErrCompetitionInvalid, competition.MaxNameLength)
+	}
+	return &trimmed, nil
 }
 
 // validateCreateRequest aplica las reglas cruzadas del spec: metric exige
@@ -385,7 +408,7 @@ func (s *competitionService) Approve(ctx *gin.Context, callerID, competitionID i
 	// cualquier caso de guard distinto), y no hay razón para releer.
 	bundle.comp.Status = competition.StatusActive
 	bundle.comp.ApprovedByUserID = &callerID
-	s.notifyCreator(bundle.comp, "Competencia aprobada", "Tu competencia fue aprobada y ya está activa.", "competition_approved")
+	s.notifyCreator(bundle.comp, "Competencia aprobada", fmt.Sprintf("%s fue aprobada y ya está activa.", competitionLabel(bundle.comp, "Tu competencia")), "competition_approved")
 	resp, err := s.detailResponse(ctx, bundle, callerID)
 	if err != nil {
 		return nil, fmt.Errorf("error al consultar la competencia")
@@ -408,7 +431,7 @@ func (s *competitionService) Reject(ctx *gin.Context, callerID, competitionID in
 	}
 	bundle.comp.Status = competition.StatusRejected
 	bundle.comp.RejectionReason = reason
-	s.notifyCreator(bundle.comp, "Competencia rechazada", "Tu competencia propuesta fue rechazada.", "competition_rejected")
+	s.notifyCreator(bundle.comp, "Competencia rechazada", fmt.Sprintf("%s fue rechazada.", competitionLabel(bundle.comp, "Tu competencia propuesta")), "competition_rejected")
 	resp, err := s.detailResponse(ctx, bundle, callerID)
 	if err != nil {
 		return nil, fmt.Errorf("error al consultar la competencia")
@@ -1014,7 +1037,7 @@ func (s *competitionService) Close(ctx *gin.Context, callerID, competitionID int
 	}
 
 	if len(winners) > 0 {
-		s.notifyFinishAsync(bundle.participants, competitionID)
+		s.notifyFinishAsync(bundle.participants, competitionID, competitionLabel(bundle.comp, "La competencia"))
 	}
 
 	// Respuesta directo del bundle (sin re-Get: el guard de detalle puede
@@ -1126,7 +1149,7 @@ func closeEffects(bundle *competitionBundle, winners []int64, finishedAt time.Ti
 				UserID:     uid,
 				Type:       "competition",
 				SourceID:   bundle.comp.ID,
-				SourceName: fmt.Sprintf("Competencia %d", bundle.comp.ID),
+				SourceName: competitionLabel(bundle.comp, fmt.Sprintf("Competencia %d", bundle.comp.ID)),
 				GrantedAt:  finishedAt,
 				Count:      1,
 			})
@@ -1145,7 +1168,7 @@ func closeEffects(bundle *competitionBundle, winners []int64, finishedAt time.Ti
 
 // notifyFinishAsync saca el fan-out del cierre del camino de respuesta (D7):
 // goroutine best-effort con recover, sin heredar el contexto de la request.
-func (s *competitionService) notifyFinishAsync(participants []int64, competitionID int64) {
+func (s *competitionService) notifyFinishAsync(participants []int64, competitionID int64, label string) {
 	if s.pushTokenDao == nil || s.pushClient == nil {
 		return
 	}
@@ -1159,14 +1182,14 @@ func (s *competitionService) notifyFinishAsync(participants []int64, competition
 				customlogger.Error(nil, "panic en push de cierre de competencia", fmt.Errorf("%v", r), customlogger.TagMethod("CompetitionClosePush"))
 			}
 		}()
-		s.notifyFinish(participants, competitionID)
+		s.notifyFinish(participants, competitionID, label)
 	})
 }
 
-// notifyFinish es el push best-effort del cierre a los participantes: texto
-// genérico (D8: sin title, "Competencia Finalizada"), data.route placeholder y
-// fail silencioso con log.
-func (s *competitionService) notifyFinish(participants []int64, competitionID int64) {
+// notifyFinish es el push best-effort del cierre a los participantes: label es el
+// nombre de la competencia (o "La competencia" si no tiene), data.route
+// placeholder y fail silencioso con log.
+func (s *competitionService) notifyFinish(participants []int64, competitionID int64, label string) {
 	tokens, err := s.pushTokenDao.FindByUserIDs(nil, participants)
 	if err != nil {
 		customlogger.Error(nil, "error finding push tokens for competition close", err,
@@ -1185,7 +1208,7 @@ func (s *competitionService) notifyFinish(participants []int64, competitionID in
 	sendCtx, cancel := context.WithTimeout(context.Background(), pushFinishTotalBudget)
 	defer cancel()
 	sendPushTokenChunksWithTimeout(sendCtx, nil, s.pushClient, tokenStrings,
-		"Competencia finalizada", "La competencia cerró y ya podés ver el resultado.", data, pushSendTimeout,
+		"Competencia finalizada", label+" cerró y ya podés ver el resultado.", data, pushSendTimeout,
 		customlogger.Tag("competition_id", fmt.Sprintf("%d", competitionID)))
 }
 
@@ -1204,9 +1227,19 @@ func teamRoute(teamID int64) string {
 	return fmt.Sprintf("/teams/%d", teamID)
 }
 
+// competitionLabel devuelve el nombre de la competencia o, si no tiene (las
+// anteriores al campo), el texto genérico de cada caso.
+func competitionLabel(comp *dbs.Competition, fallback string) string {
+	if comp.Name != nil && *comp.Name != "" {
+		return *comp.Name
+	}
+	return fallback
+}
+
 func toCompetitionResponse(comp *dbs.Competition, participants, winners []int64) *competition.CompetitionResponse {
 	return &competition.CompetitionResponse{
 		ID:                     comp.ID,
+		Name:                   comp.Name,
 		TeamID:                 comp.TeamID,
 		GroupID:                comp.GroupID,
 		Type:                   comp.Type,

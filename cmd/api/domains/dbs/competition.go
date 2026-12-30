@@ -4,11 +4,14 @@ import "time"
 
 // Competition es una competencia del gamificacion-core (design.md D8). group_id (FK
 // opaca al patrón del repo: sin constraint, existencia delegada al service) delimita
-// la competencia a un grupo; nil = todo el team. Sin campo title: los pushes usan
-// texto genérico. La FK opaca runner_session.competition_id apunta acá (BIGINT > 0
+// la competencia a un grupo; nil = todo el team. name es nullable: las
+// competencias anteriores al campo (y las que cree una app vieja) no lo tienen. La FK opaca runner_session.competition_id apunta acá (BIGINT > 0
 // sin constraint, igual que attendances.training_session_id).
 type Competition struct {
 	ID int64 `gorm:"column:id;primaryKey"`
+	// Name lo elige quien crea la competencia (NULL = sin nombre: el cliente
+	// arma un título con la métrica o el trazado).
+	Name *string `gorm:"column:name;type:varchar(60)"`
 	// RouteSessionInstanceID es la sesión instanciada sintética del intento de
 	// una competencia type=route (competencias-ruta-intake D1). FK opaca
 	// (BIGINT nullable, sin constraint de DB, app-managed): nil para metric.
