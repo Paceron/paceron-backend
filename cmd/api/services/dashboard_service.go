@@ -150,6 +150,8 @@ type DashboardServiceInterface interface {
 	Periods(ctx *gin.Context, callerID int64, request dashboard.PeriodsRequest) (*dashboard.PeriodsResponse, error)
 	SessionComparison(ctx *gin.Context, callerID int64, request dashboard.SessionComparisonRequest) (*dashboard.SessionComparisonResponse, error)
 	RunnerKpis(ctx *gin.Context, callerID int64, query RunnerKpisQuery) (*dashboard.RunnerKpisResponse, error)
+	// RunnerProgress es el historial propio: volumen semanal, marcas y evolución.
+	RunnerProgress(ctx *gin.Context, callerID int64) (*dashboard.RunnerProgressResponse, error)
 }
 
 // RunnerKpisQuery son los tres parámetros del Home del corredor. No incluye
@@ -765,6 +767,19 @@ func (s *dashboardService) RunnerKpis(ctx *gin.Context, callerID int64, query Ru
 		Sessions:       len(sessions),
 		Metrics:        dashboard.BuildRunnerKpis(series, tab),
 	}, nil
+}
+
+// RunnerProgress lee todo el historial del corredor autenticado.
+func (s *dashboardService) RunnerProgress(ctx *gin.Context, callerID int64) (*dashboard.RunnerProgressResponse, error) {
+	now := time.Now()
+	rows, err := s.dashboardDao.FindRunnerSeries(ctx, callerID, time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), now.AddDate(0, 0, 1))
+	if err != nil {
+		customlogger.Error(ctx, "error finding runner progress series", err,
+			customlogger.TagMethod("Dashboard.RunnerProgress"))
+		return nil, fmt.Errorf("error al obtener el progreso del corredor")
+	}
+	response := dashboard.BuildRunnerProgress(mapSeriesRows(rows), now)
+	return &response, nil
 }
 
 // ---------- validación ----------

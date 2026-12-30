@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -826,7 +827,8 @@ func (s *paymentService) applyApprovedTeamInstallment(ctx *gin.Context, paymentR
 		return fmt.Errorf("payment service sin db configurada")
 	}
 
-	return s.db.Transaction(func(tx *gorm.DB) error {
+	var paid *dbs.Installment
+	err := s.db.Transaction(func(tx *gorm.DB) error {
 		insDao := daos.NewInstallmentDao(tx)
 		tuDao := daos.NewTeamUserDao(tx)
 
@@ -873,12 +875,37 @@ func (s *paymentService) applyApprovedTeamInstallment(ctx *gin.Context, paymentR
 			}
 		}
 
+		paid = installment
 		// Generar siguiente cuota de equipo
 		nextIns := NextTeamInstallment(teamUser, installment)
 		if nextIns == nil {
 			return nil
 		}
 		return insDao.Create(ctx, nextIns)
+	})
+	// Un webhook repetido no llega a marcar la cuota, así que no avisa dos veces.
+	if err == nil && paid != nil {
+		s.notifyTeamPayment(paid)
+	}
+	return err
+}
+
+// notifyTeamPayment le avisa al entrenador que un corredor pagó.
+func (s *paymentService) notifyTeamPayment(installment *dbs.Installment) {
+	appNotifier.Run("PaymentReceived", func() {
+		team, err := s.teamDao.FindByID(nil, *installment.TeamID)
+		if err != nil || team == nil {
+			return
+		}
+		name := "Un corredor"
+		if users, err := daos.NewUserDao(s.db).FindNamesByIDs(nil, []int64{installment.UserID}); err == nil && len(users) > 0 {
+			name = strings.TrimSpace(users[0].Name + " " + users[0].Surname)
+		}
+		appNotifier.Send([]int64{team.OwnerID}, Notice{
+			Type: "payment_received", Title: "Recibiste un pago",
+			Body:  fmt.Sprintf("%s pagó la cuota %d de %s.", name, installment.InstallmentNumber, team.Name),
+			Route: "/profile/payments",
+		})
 	})
 }
 

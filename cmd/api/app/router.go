@@ -8,8 +8,10 @@ import (
 	"os"
 
 	"simple-arq-golang/cmd/api/config"
+	"simple-arq-golang/cmd/api/daos"
 	"simple-arq-golang/cmd/api/infrastructure/customlogger"
 	"simple-arq-golang/cmd/api/infrastructure/warmup"
+	"simple-arq-golang/cmd/api/services"
 
 	"github.com/gin-gonic/gin"
 )
@@ -110,6 +112,7 @@ func StartApp() {
 	router := newRouter()
 	app := NewApplication(db)
 	mapUrls(router, app)
+	go services.NewNotificationService(daos.NewNotificationDao(db)).PurgeOld()
 
 	for _, route := range router.Routes() {
 		customlogger.Info(nil, "endpoint registered",

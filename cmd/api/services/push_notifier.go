@@ -57,6 +57,7 @@ func sendPushToUserWithContext(
 	userID int64,
 	title, body, notifType, route string,
 ) {
+	saveNotice(logCtx, appNotifier.inboxOrNil(), []int64{userID}, Notice{Type: notifType, Title: title, Body: body, Route: route}, time.Now().UTC())
 	if pushClient == nil {
 		return
 	}
