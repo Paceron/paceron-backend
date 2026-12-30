@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
 	"simple-arq-golang/cmd/api/config"
 	"simple-arq-golang/cmd/api/controllers"
@@ -15,7 +16,6 @@ import (
 	"simple-arq-golang/cmd/api/infrastructure/customlogger"
 	"simple-arq-golang/cmd/api/infrastructure/httpclient"
 	"simple-arq-golang/cmd/api/infrastructure/mailer"
-	"simple-arq-golang/cmd/api/infrastructure/postgresdb"
 	"simple-arq-golang/cmd/api/realtime"
 	"simple-arq-golang/cmd/api/restclients/exampleweatherclient"
 	"simple-arq-golang/cmd/api/restclients/expopushclient"
@@ -88,13 +88,10 @@ type Application struct {
 	realtimeGateway *realtime.Gateway
 }
 
-func NewApplication() *Application {
-	// Database
-	db, err := postgresdb.ConfigDB(config.MyDB)
-	if err != nil {
-		fmt.Println("error initializing DB:", err)
-	}
-
+// NewApplication arma el grafo de dependencias sobre una base ya abierta. La
+// conexión la resuelve StartApp (ver openDatabase): los tests que solo miran
+// rutas pasan nil.
+func NewApplication(db *gorm.DB) *Application {
 	// Mailer: una única instancia compartida por todos los flujos que envían correo.
 	// Si falla su construcción se deja la interfaz en nil (no un *Client nulo), para
 	// que los chequeos `mailer != nil` de los services sigan funcionando.

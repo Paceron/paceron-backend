@@ -49,6 +49,12 @@ Dos services (`render.yaml`), mismo repo:
 | `paceron-backend` | `master` | `--stage=production` | `SUPABASE_PRODUCTION_DATABASE_URL` |
 | `paceron-backend-develop` | `develop` | *(ninguno)* | `SUPABASE_TESTING_DATABASE_URL` |
 
+### Si la base no responde
+
+El proceso reintenta 4 veces (cada 3 s) y después termina con error: el motivo queda en el log como `database unavailable, shutting down` y Render marca el deploy como fallido y lo reinicia. Antes seguía vivo con la base en `nil`, así que `/ping` daba 200 y cualquier otra ruta un 500 sin cuerpo.
+
+El caso típico en testing es que Supabase pausó el proyecto por inactividad (plan free). El error que se ve es `tenant/user postgres.<ref> not found`. Hay que restaurarlo desde el dashboard de Supabase y, si el servicio no se recuperó solo, reiniciarlo en Render.
+
 ### Warmup periódico
 
 El backend hace un `GET` inicial y luego cada `WARMUP_INTERVAL_MINUTES` al path `/ping` de `WARMUP_BASE_URL`. El valor por defecto es `https://paceron-backend-as9c.onrender.com` y el intervalo, `13` minutos. Si el intervalo está ausente o no es un entero positivo se usa el default; una URL que no sea un origen HTTP(S) válido deshabilita solo el warmup y deja una advertencia en logs.
