@@ -272,7 +272,7 @@ func TestDashboardService_RunnerVeElScopeDeSuEquipo(t *testing.T) {
 				return &daos.DashboardCatalogExercises{ID: id, OwnerID: dashboardOwnerID, Name: "Distancia 4 km", Kind: "ritmo_continuo"}, nil
 			}
 
-			service.groupUserDao = &mockDashboardGroupUserDao{members: []dbs.GroupUser{{UserID: 1}, {UserID: 77}}}
+			service.groupUserDao = &mockDashboardGroupUserDao{members: []dbs.GroupUser{{GroupID: 39, UserID: 1}, {GroupID: 39, UserID: 77}}}
 
 			require.NoError(t, call(service))
 		})
@@ -283,7 +283,7 @@ func TestDashboardService_RunnerVeElScopeDeSuEquipo(t *testing.T) {
 // las de otro es 403 antes de consultar.
 func TestDashboardService_RunnerVeSoloSusSeries(t *testing.T) {
 	service, _, _ := dashboardFixtureAs(t, 77, false)
-	service.groupUserDao = &mockDashboardGroupUserDao{members: []dbs.GroupUser{{UserID: 1}, {UserID: 77}}}
+	service.groupUserDao = &mockDashboardGroupUserDao{members: []dbs.GroupUser{{GroupID: 39, UserID: 1}, {GroupID: 39, UserID: 77}}}
 
 	prepared, err := service.prepare(nil, 77, dashboardQuery(), false)
 	require.NoError(t, err)
