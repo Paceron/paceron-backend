@@ -136,7 +136,6 @@ func (s *achievementsService) GetUserAchievements(ctx *gin.Context, targetUserID
 		unlocked[row.AchievementID] = row
 	}
 	values := s.currentValues(ctx, targetUserID)
-	s.catchUp(ctx, targetUserID, values, unlocked)
 
 	hasUnseen, err := s.gamificationDao.HasUnseenSection(ctx, targetUserID, constants.GamificationSectionAchievements)
 	if err != nil {
@@ -181,33 +180,6 @@ func (s *achievementsService) currentValues(ctx *gin.Context, userID int64) map[
 		}
 	}
 	return out
-}
-
-// catchUp da por ganados los logros que ya se cumplían y no se registraron: los
-// anteriores a que existieran, o los de una carga manual. Sin push, porque son
-// viejos. Suma a unlocked los que agrega.
-func (s *achievementsService) catchUp(ctx *gin.Context, userID int64, values map[string]float64, unlocked map[string]dbs.UserAchievementProgress) {
-	missing := make([]string, 0)
-	for _, row := range appconstants.AchievementCatalog {
-		if _, ok := unlocked[row.ID]; ok {
-			continue
-		}
-		if value, ok := values[row.ID]; ok && value >= row.Threshold {
-			missing = append(missing, row.ID)
-		}
-	}
-	if len(missing) == 0 {
-		return
-	}
-	now := time.Now()
-	inserted, err := s.achievementDao.InsertUnlocksWithUnseen(ctx, userID, missing, now)
-	if err != nil {
-		customlogger.Error(ctx, "error catching up achievements", err, customlogger.TagMethod("GetUserAchievements"))
-		return
-	}
-	for _, id := range inserted {
-		unlocked[id] = dbs.UserAchievementProgress{UserID: userID, AchievementID: id, UnlockedAt: now}
-	}
 }
 
 func (s *achievementsService) GetUserStamps(ctx *gin.Context, targetUserID int64) (*gamification.StampsResponse, error) {
