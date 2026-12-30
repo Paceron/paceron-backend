@@ -4,6 +4,7 @@ package services
 
 import (
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -134,6 +135,8 @@ func (s *achievementsService) GetUserAchievements(ctx *gin.Context, targetUserID
 	for _, row := range progress {
 		unlocked[row.AchievementID] = row
 	}
+	values := s.currentValues(ctx, targetUserID)
+	s.catchUp(ctx, targetUserID, values, unlocked)
 
 	hasUnseen, err := s.gamificationDao.HasUnseenSection(ctx, targetUserID, constants.GamificationSectionAchievements)
 	if err != nil {
@@ -148,13 +151,63 @@ func (s *achievementsService) GetUserAchievements(ctx *gin.Context, targetUserID
 			when := row.UnlockedAt
 			unlockedAt = &when
 		}
+		var count *float64
+		if value, ok := values[row.ID]; ok {
+			rounded := math.Round(value*10) / 10
+			count = &rounded
+		}
 		items = append(items, gamification.UserAchievementItem{
 			AchievementID:  row.ID,
+			Count:          count,
 			UnlockedAt:     unlockedAt,
 			LastUnlockedAt: unlockedAt,
 		})
 	}
 	return &gamification.UserAchievementsResponse{Data: items, HasUnseen: hasUnseen}, nil
+}
+
+// currentValues es cuánto lleva el usuario de cada logro, bloqueado o no. Lo que
+// no se pudo calcular falta en el mapa y sale como null, no como cero.
+func (s *achievementsService) currentValues(ctx *gin.Context, userID int64) map[string]float64 {
+	out := make(map[string]float64, len(appconstants.AchievementCatalog))
+	for _, trigger := range []AchievementTrigger{AchievementTriggerRunnerSession, AchievementTriggerFeedback, AchievementTriggerGPSPoints, AchievementTriggerAttendance} {
+		values, err := s.valuesFor(ctx, userID, trigger, nil)
+		if err != nil {
+			customlogger.Error(ctx, "error reading achievement progress", err, customlogger.TagMethod("GetUserAchievements"))
+			continue
+		}
+		for id, value := range values {
+			out[id] = value
+		}
+	}
+	return out
+}
+
+// catchUp da por ganados los logros que ya se cumplían y no se registraron: los
+// anteriores a que existieran, o los de una carga manual. Sin push, porque son
+// viejos. Suma a unlocked los que agrega.
+func (s *achievementsService) catchUp(ctx *gin.Context, userID int64, values map[string]float64, unlocked map[string]dbs.UserAchievementProgress) {
+	missing := make([]string, 0)
+	for _, row := range appconstants.AchievementCatalog {
+		if _, ok := unlocked[row.ID]; ok {
+			continue
+		}
+		if value, ok := values[row.ID]; ok && value >= row.Threshold {
+			missing = append(missing, row.ID)
+		}
+	}
+	if len(missing) == 0 {
+		return
+	}
+	now := time.Now()
+	inserted, err := s.achievementDao.InsertUnlocksWithUnseen(ctx, userID, missing, now)
+	if err != nil {
+		customlogger.Error(ctx, "error catching up achievements", err, customlogger.TagMethod("GetUserAchievements"))
+		return
+	}
+	for _, id := range inserted {
+		unlocked[id] = dbs.UserAchievementProgress{UserID: userID, AchievementID: id, UnlockedAt: now}
+	}
 }
 
 func (s *achievementsService) GetUserStamps(ctx *gin.Context, targetUserID int64) (*gamification.StampsResponse, error) {

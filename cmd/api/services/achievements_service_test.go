@@ -539,11 +539,32 @@ func TestAchievementsService_GetUserAchievements_Merge(t *testing.T) {
 		} else {
 			assert.Nil(t, item.LastUnlockedAt)
 		}
-		// Shape v1: current_level y count SIEMPRE en null.
 		assert.Nil(t, item.CurrentLevel)
-		assert.Nil(t, item.Count)
+		assert.NotNil(t, item.Count, "el progreso viaja también en los bloqueados")
 	}
 	assert.Equal(t, 2, unlocked, "2 desbloqueados y 19 con unlocked_at null")
+}
+
+// Un logro ya cumplido que nadie registró (datos de antes) aparece ganado al
+// abrir la pantalla, sin mandar push.
+func TestAchievementsService_GetUserAchievements_SePoneAlDia(t *testing.T) {
+	dao := &fakeAchievementDao{alreadyUnlocked: map[string]bool{}, finishedCount: 6, sumDistance: 12_345}
+	client := &stubPushClient{}
+	svc := newAchievementsTestService(dao, &mockGamificationDao{}, &fakeStreakView{}, &fakePushTokenDAO{}, client)
+
+	resp, err := svc.GetUserAchievements(nil, 7)
+
+	require.NoError(t, err)
+	byID := map[string]gamification.UserAchievementItem{}
+	for _, item := range resp.Data {
+		byID[item.AchievementID] = item
+	}
+	assert.NotNil(t, byID["sessions_5"].UnlockedAt)
+	assert.NotNil(t, byID["distance_10k"].UnlockedAt)
+	assert.Nil(t, byID["sessions_25"].UnlockedAt)
+	assert.Equal(t, 6.0, *byID["sessions_25"].Count)
+	assert.Equal(t, 12.3, *byID["distance_50k"].Count)
+	assert.Empty(t, client.calls)
 }
 
 func TestAchievementsService_GetUserAchievements_Error(t *testing.T) {
