@@ -111,6 +111,9 @@ func mapUrls(r *gin.Engine, app *Application) {
 	r.DELETE("/api/v1/users/:id/roles/:role_id/subscriptions/pending", app.tierSubscriptionController.CancelPendingSubscription)
 	r.GET("/api/v1/users/:id/subscriptions/:period", app.tierSubscriptionController.GetCurrentSubscription)
 	r.POST("/api/v1/push-tokens", app.pushTokenController.RegisterToken)
+	r.GET("/api/v1/notifications", app.notificationController.List)
+	r.GET("/api/v1/notifications/unread", app.notificationController.Unread)
+	r.POST("/api/v1/notifications/read", app.notificationController.MarkRead)
 	// GET de permissions/tiers/roles/tier-permissions queda abierto a propósito
 	// (D2, modulo-administrador-sistema): pantallas no administrativas del
 	// frontend (ej. Mi Perfil) necesitan resolver nombres de tier/rol. Las
@@ -256,6 +259,7 @@ func mapUrls(r *gin.Engine, app *Application) {
 	// guard de caller; la moderación/cierre/detalle bajo el recurso.
 	r.POST("/api/v1/teams/:id/competitions", app.competitionController.Create)
 	r.GET("/api/v1/teams/:id/competitions", app.competitionController.ListByTeam)
+	r.GET("/api/v1/users/:id/competitions", app.competitionController.ListByParticipant)
 	r.PATCH("/api/v1/competitions/:id/approve", app.competitionController.Approve)
 	r.PATCH("/api/v1/competitions/:id/reject", app.competitionController.Reject)
 	r.PATCH("/api/v1/competitions/:id/close", app.competitionController.Close)
@@ -330,6 +334,7 @@ func mapUrls(r *gin.Engine, app *Application) {
 	r.POST("/api/v1/dashboard/comparisons/sessions", app.dashboardController.SessionComparison)
 	// KPIs del Home del corredor: sin team_id, scoped por el token.
 	r.GET("/api/v1/dashboard/runner-kpis", app.dashboardController.RunnerKpis)
+	r.GET("/api/v1/dashboard/runner-progress", app.dashboardController.RunnerProgress)
 	// KPIs del Home del entrenador: el alcance sale exclusivamente del token.
 	r.GET("/api/v1/dashboard/trainer-home-kpis", app.trainerHomeKpisController.Get)
 
@@ -338,6 +343,9 @@ func mapUrls(r *gin.Engine, app *Application) {
 	// antes: este es el primer bloque bajo ese recurso.
 	r.POST("/api/v1/session-instances/:id/runner", app.runnerSessionController.Create)
 	r.PATCH("/api/v1/session-instances/:id/runner", app.runnerSessionController.Finish)
+	// Sesión asincrónica completa en un solo pedido; la presencial sigue serie por
+	// serie para que el entrenador la vea en vivo.
+	r.POST("/api/v1/session-instances/:id/runner/record", app.runnerSessionController.Record)
 	r.GET("/api/v1/session-instances/:id/runner", app.runnerSessionController.Get)
 	r.GET("/api/v1/session-instances/:id/feedback", app.workoutFeedbackController.GetBySession)
 	// Estado batch de participantes para owner/entrenador (session-participants-status):

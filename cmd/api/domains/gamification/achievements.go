@@ -22,13 +22,14 @@ type AchievementCatalogResponse struct {
 }
 
 // UserAchievementItem es un logro del merge catálogo + progreso de
-// GET /users/{id}/achievements. current_level y count llegan en null en v1
-// (regla futura); unlocked_at null cuando el logro no está desbloqueado;
+// GET /users/{id}/achievements. current_level llega en null en v1 (regla
+// futura); count es cuánto lleva, en la unidad del catálogo, y null si no se pudo
+// calcular; unlocked_at null cuando el logro no está desbloqueado;
 // last_unlocked_at replica unlocked_at en v1.
 type UserAchievementItem struct {
 	AchievementID  string     `json:"achievement_id"`
 	CurrentLevel   *int       `json:"current_level"`
-	Count          *int       `json:"count"`
+	Count          *float64   `json:"count"`
 	UnlockedAt     *time.Time `json:"unlocked_at"`
 	LastUnlockedAt *time.Time `json:"last_unlocked_at"`
 }

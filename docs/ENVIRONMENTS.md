@@ -118,3 +118,12 @@ El frontend consume las URLs públicas (`photo_url`/`icon_url`) directo contra S
 - **Local cloud** (sin `--stage=local`): `.env` con `SUPABASE_TESTING_DATABASE_URL` (nunca `SUPABASE_PRODUCTION_DATABASE_URL` salvo necesidad puntual explícita — y ahí sí, correr con `go run ./cmd/api --stage=production` a sabiendas).
 - **Local stack** (`--stage=local`): todo contra el docker-compose, con `.env.local`. Es lo que se documenta en [`ENTORNO_LOCAL.md`](ENTORNO_LOCAL.md) y lo que corresponde usar para desarrollar.
 - **CI** (`ci.yml`): no usa ninguna — los tests de `daos` pegan contra el Postgres efímero del service container (`TEST_DB_*`, ver `docs/TESTING.md`), completamente separado de los tres ambientes. Los targets `test-db-*` del `Makefile` son eso, no el stack de desarrollo local.
+
+## Arranque y esquema
+
+Revisar el esquema completo son unas 880 consultas en serie. Medido con 160 ms por consulta, que es lo que hay entre Render y la base de testing en San Pablo: 2 min 25 s sin responder en cada arranque. Desde el 2026-12-31 se guarda la huella del esquema aplicado en la tabla `schema_state` y, si no cambió, se saltea: 2 s.
+
+- La huella sale de los modelos con sus tags y del código de `postgres.go` y `backfill_source_exercise.go`. Al cambiar cualquiera de esas cosas se revisa todo una vez, sin subir ninguna versión a mano.
+- Si la migración falla no se guarda la huella: el próximo arranque la reintenta.
+- `DB_FORCE_MIGRATE=true` obliga a revisar. Hace falta si alguien cambió la base a mano.
+- Al sumar una migración en otro archivo del paquete hay que agregarlo a la huella (`schema_state.go`).

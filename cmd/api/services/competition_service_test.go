@@ -858,7 +858,7 @@ func TestCompetitionService_ModeracionPushAlCreador(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, competition.StatusActive, resp.Status)
 	assert.Equal(t, 1, client.sendCallCount)
-	assert.Equal(t, "/teams/10", client.lastData["route"])
+	assert.Equal(t, "/teams/10?tab=competencias&focus=5", client.lastData["route"])
 }
 
 // TestCompetitionService_CreateValidacionesRuta cubre el endurecido del create
@@ -1092,4 +1092,8 @@ func TestCompetitionResponse_ExposesSessionInstanceID(t *testing.T) {
 
 	compMetric := &dbs.Competition{ID: 2, TeamID: 10, Type: competition.TypeMetric, Status: competition.StatusActive}
 	assert.Nil(t, toCompetitionResponse(compMetric, []int64{11}, nil).SessionInstanceID)
+}
+
+func (m *mockCompetitionDAO) ListByParticipant(ctx *gin.Context, userID int64, status *string) ([]daos.CompetitionWithTeam, error) {
+	return nil, nil
 }

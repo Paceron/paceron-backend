@@ -150,6 +150,8 @@ type DashboardServiceInterface interface {
 	Periods(ctx *gin.Context, callerID int64, request dashboard.PeriodsRequest) (*dashboard.PeriodsResponse, error)
 	SessionComparison(ctx *gin.Context, callerID int64, request dashboard.SessionComparisonRequest) (*dashboard.SessionComparisonResponse, error)
 	RunnerKpis(ctx *gin.Context, callerID int64, query RunnerKpisQuery) (*dashboard.RunnerKpisResponse, error)
+	// RunnerProgress es el historial propio: volumen semanal, marcas y evolución.
+	RunnerProgress(ctx *gin.Context, callerID int64) (*dashboard.RunnerProgressResponse, error)
 }
 
 // RunnerKpisQuery son los tres parámetros del Home del corredor. No incluye
@@ -767,6 +769,19 @@ func (s *dashboardService) RunnerKpis(ctx *gin.Context, callerID int64, query Ru
 	}, nil
 }
 
+// RunnerProgress lee todo el historial del corredor autenticado.
+func (s *dashboardService) RunnerProgress(ctx *gin.Context, callerID int64) (*dashboard.RunnerProgressResponse, error) {
+	now := time.Now()
+	rows, err := s.dashboardDao.FindRunnerHistory(ctx, callerID, time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), now.AddDate(0, 0, 1))
+	if err != nil {
+		customlogger.Error(ctx, "error finding runner progress series", err,
+			customlogger.TagMethod("Dashboard.RunnerProgress"))
+		return nil, fmt.Errorf("error al obtener el progreso del corredor")
+	}
+	response := dashboard.BuildRunnerProgress(scopedSeriesOf(rows), now)
+	return &response, nil
+}
+
 // ---------- validación ----------
 
 // prepare es el camino común: valida los parámetros y resuelve el scope. Con
@@ -1259,14 +1274,22 @@ func (s *dashboardService) seriesAndQuality(ctx *gin.Context, prepared *validate
 // ---------- helpers ----------
 
 func mapSeriesRows(rows []daos.DashboardSeriesRow) []dashboard.ScopedSeries {
+	// Los KPIs y métricas del dashboard solo consideran los TRES tipos con
+	// métrica. El DAO ya lo filtra en SQL; esto cubre cualquier caller que
+	// arme filas por otro camino y deja la regla en un solo lugar.
+	metric := make([]daos.DashboardSeriesRow, 0, len(rows))
+	for _, row := range rows {
+		if constants.IsDashboardMetricKind(row.Kind) {
+			metric = append(metric, row)
+		}
+	}
+	return scopedSeriesOf(metric)
+}
+
+// scopedSeriesOf convierte las filas sin descartar ninguna.
+func scopedSeriesOf(rows []daos.DashboardSeriesRow) []dashboard.ScopedSeries {
 	out := make([]dashboard.ScopedSeries, 0, len(rows))
 	for _, row := range rows {
-		// Los KPIs y métricas del dashboard solo consideran los TRES tipos con
-		// métrica. El DAO ya lo filtra en SQL; esto cubre cualquier caller que
-		// arme filas por otro camino y deja la regla en un solo lugar.
-		if !constants.IsDashboardMetricKind(row.Kind) {
-			continue
-		}
 		out = append(out, dashboard.ScopedSeries{
 			Series: dashboard.Series{
 				Kind:             row.Kind,

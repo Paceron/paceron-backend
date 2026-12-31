@@ -4,6 +4,7 @@ package services
 
 import (
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -134,8 +135,7 @@ func (s *achievementsService) GetUserAchievements(ctx *gin.Context, targetUserID
 	for _, row := range progress {
 		unlocked[row.AchievementID] = row
 	}
-
-	hasUnseen, err := s.gamificationDao.HasUnseenSection(ctx, targetUserID, constants.GamificationSectionAchievements)
+	values, hasUnseen, err := s.currentValues(ctx, targetUserID)
 	if err != nil {
 		customlogger.Error(ctx, "error checking gamification unseen", err, customlogger.TagMethod("GetUserAchievements"))
 		return nil, fmt.Errorf("error al consultar logros")
@@ -148,13 +148,50 @@ func (s *achievementsService) GetUserAchievements(ctx *gin.Context, targetUserID
 			when := row.UnlockedAt
 			unlockedAt = &when
 		}
+		var count *float64
+		if value, ok := values[row.ID]; ok {
+			rounded := math.Round(value*10) / 10
+			count = &rounded
+		}
 		items = append(items, gamification.UserAchievementItem{
 			AchievementID:  row.ID,
+			Count:          count,
 			UnlockedAt:     unlockedAt,
 			LastUnlockedAt: unlockedAt,
 		})
 	}
 	return &gamification.UserAchievementsResponse{Data: items, HasUnseen: hasUnseen}, nil
+}
+
+// currentValues es cuánto lleva el usuario de cada logro, bloqueado o no, y si
+// tiene logros sin ver. Que falle una cuenta no tapa la pantalla: esos logros van
+// sin progreso.
+func (s *achievementsService) currentValues(ctx *gin.Context, userID int64) (map[string]float64, bool, error) {
+	out := make(map[string]float64, len(appconstants.AchievementCatalog))
+	add := func(values map[string]float64) {
+		for id, value := range values {
+			out[id] = value
+		}
+	}
+
+	snapshot, err := s.streaks.ComputeSnapshot(ctx, userID)
+	if err != nil {
+		customlogger.Error(ctx, "error reading streak progress", err, customlogger.TagMethod("GetUserAchievements"))
+	} else {
+		add(streakValues(snapshot))
+	}
+
+	totals, err := s.achievementDao.RunnerTotals(ctx, userID)
+	if err != nil {
+		customlogger.Error(ctx, "error reading achievement progress", err, customlogger.TagMethod("GetUserAchievements"))
+		hasUnseen, err := s.gamificationDao.HasUnseenSection(ctx, userID, constants.GamificationSectionAchievements)
+		return out, hasUnseen, err
+	}
+	add(sessionValues(totals.Finished, totals.Early))
+	add(distanceValues(totals.DistanceTotal, totals.DistanceMax))
+	add(gpsValues(totals.GPSSessions))
+	add(attendanceValues(totals.AttendanceDays))
+	return out, totals.HasUnseen, nil
 }
 
 func (s *achievementsService) GetUserStamps(ctx *gin.Context, targetUserID int64) (*gamification.StampsResponse, error) {
@@ -173,6 +210,39 @@ func (s *achievementsService) GetUserStamps(ctx *gin.Context, targetUserID int64
 	return &gamification.StampsResponse{Data: items}, nil
 }
 
+// Qué logros mide cada cuenta. Una sola definición para mostrarlos y para
+// desbloquearlos.
+func sessionValues(finished, early int64) map[string]float64 {
+	return map[string]float64{
+		"first_session": float64(finished), "sessions_5": float64(finished),
+		"sessions_25": float64(finished), "sessions_50": float64(finished),
+		"sessions_100": float64(finished), "sessions_200": float64(finished),
+		"early_5": float64(early),
+	}
+}
+
+func streakValues(snapshot *StreakSnapshot) map[string]float64 {
+	best := float64(max(snapshot.StrictCurrent, snapshot.StrictBest))
+	return map[string]float64{
+		"streak_3": best, "streak_7": best, "streak_14": best, "streak_30": best, "streak_60": best,
+	}
+}
+
+func distanceValues(totalMeters, maxMeters float64) map[string]float64 {
+	return map[string]float64{
+		"distance_10k": totalMeters / 1000, "distance_50k": totalMeters / 1000,
+		"distance_100k": totalMeters / 1000, "distance_42k_single": maxMeters / 1000,
+	}
+}
+
+func gpsValues(sessions int64) map[string]float64 {
+	return map[string]float64{"gps_first": float64(sessions), "gps_10": float64(sessions), "gps_50": float64(sessions)}
+}
+
+func attendanceValues(days int64) map[string]float64 {
+	return map[string]float64{"team_first": float64(days), "team_10": float64(days)}
+}
+
 func (s *achievementsService) valuesFor(ctx *gin.Context, userID int64, trigger AchievementTrigger, snapshot *StreakSnapshot) (map[string]float64, error) {
 	switch trigger {
 	case AchievementTriggerRunnerSession:
@@ -180,58 +250,34 @@ func (s *achievementsService) valuesFor(ctx *gin.Context, userID int64, trigger 
 		if err != nil {
 			return nil, err
 		}
-		finished, early := counts.Finished, counts.Early
-		var bestStrict int
-		if snapshot != nil {
-			bestStrict = snapshot.StrictCurrent
-			if snapshot.StrictBest > bestStrict {
-				bestStrict = snapshot.StrictBest
-			}
-		} else {
-			streaks, err := s.streaks.GetStreaks(ctx, userID, 1)
-			if err != nil {
+		if snapshot == nil {
+			if snapshot, err = s.streaks.ComputeSnapshot(ctx, userID); err != nil {
 				return nil, err
 			}
-			bestStrict = streaks.Strict.Current
-			if streaks.Strict.Best > bestStrict {
-				bestStrict = streaks.Strict.Best
-			}
 		}
-		return map[string]float64{
-			"first_session": float64(finished), "sessions_5": float64(finished),
-			"sessions_25": float64(finished), "sessions_50": float64(finished),
-			"sessions_100": float64(finished), "sessions_200": float64(finished),
-			"streak_3": float64(bestStrict), "streak_7": float64(bestStrict),
-			"streak_14": float64(bestStrict), "streak_30": float64(bestStrict),
-			"streak_60": float64(bestStrict),
-			"early_5":   float64(early),
-		}, nil
+		values := sessionValues(counts.Finished, counts.Early)
+		for id, value := range streakValues(snapshot) {
+			values[id] = value
+		}
+		return values, nil
 	case AchievementTriggerFeedback:
 		distances, err := s.achievementDao.SumAndMaxDistance(ctx, userID)
 		if err != nil {
 			return nil, err
 		}
-		totalMeters, maxMeters := distances.Total, distances.MaxSingle
-		return map[string]float64{
-			"distance_10k": totalMeters / 1000, "distance_50k": totalMeters / 1000,
-			"distance_100k": totalMeters / 1000, "distance_42k_single": maxMeters / 1000,
-		}, nil
+		return distanceValues(distances.Total, distances.MaxSingle), nil
 	case AchievementTriggerGPSPoints:
 		n, err := s.achievementDao.CountGPSFinishedSessions(ctx, userID)
 		if err != nil {
 			return nil, err
 		}
-		return map[string]float64{
-			"gps_first": float64(n), "gps_10": float64(n), "gps_50": float64(n),
-		}, nil
+		return gpsValues(n), nil
 	case AchievementTriggerAttendance:
 		days, err := s.achievementDao.CountAttendanceDays(ctx, userID)
 		if err != nil {
 			return nil, err
 		}
-		return map[string]float64{
-			"team_first": float64(days), "team_10": float64(days),
-		}, nil
+		return attendanceValues(days), nil
 	default:
 		return map[string]float64{}, nil
 	}

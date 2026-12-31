@@ -205,26 +205,7 @@ SELECT
         FROM session_exercise_instances sei
         WHERE sei.session_instance_id = $1 AND sei.exercise_instance_id = $2
     ) AS belongs,
-    COALESCE(
-        NULLIF((SELECT g.team_id
-         FROM group_assignments gcd
-         JOIN groups g ON g.id = gcd.group_id AND g.deleted_at IS NULL
-         JOIN teams t ON t.id = g.team_id AND t.deleted_at IS NULL
-         WHERE gcd.session_instance_id = $1
-         ORDER BY gcd.id
-         LIMIT 1), 0),
-        NULLIF((SELECT c.team_id
-         FROM competition c
-         WHERE c.route_session_instance_id = $1 AND c.type = $3
-         ORDER BY c.id
-         LIMIT 1), 0),
-        NULLIF((SELECT c.team_id
-         FROM runner_session rs
-         JOIN competition c ON c.id = rs.competition_id AND c.type = $3
-         WHERE rs.session_instance_id = $1
-         ORDER BY rs.id
-         LIMIT 1), 0)
-    ) AS team_id`, instanceID, exerciseInstanceID, competition.TypeRoute).Scan(&row).Error
+    `+sessionInstanceTeamSQL("$1", "$3")+` AS team_id`, instanceID, exerciseInstanceID, competition.TypeRoute).Scan(&row).Error
 	if err != nil {
 		return false, nil, fmt.Errorf("error checking session instance exercise and team: %w", err)
 	}
@@ -445,4 +426,29 @@ func (d *sessionInstanceDao) HasInstanceAccessBatch(ctx *gin.Context, instanceID
 		access[id] = true
 	}
 	return access, nil
+}
+
+// sessionInstanceTeamSQL es la expresión que deriva el equipo de una instancia:
+// por su asignación en el calendario o por la competencia de ruta que la usa.
+// Recibe los marcadores de parámetro, no valores.
+func sessionInstanceTeamSQL(instance, routeType string) string {
+	return `COALESCE(
+        NULLIF((SELECT g.team_id
+         FROM group_assignments gcd
+         JOIN groups g ON g.id = gcd.group_id AND g.deleted_at IS NULL
+         JOIN teams t ON t.id = g.team_id AND t.deleted_at IS NULL
+         WHERE gcd.session_instance_id = ` + instance + `
+         ORDER BY gcd.id
+         LIMIT 1), 0),
+        NULLIF((SELECT c.team_id
+         FROM competition c
+         WHERE c.route_session_instance_id = ` + instance + ` AND c.type = ` + routeType + `
+         ORDER BY c.id
+         LIMIT 1), 0),
+        NULLIF((SELECT c.team_id
+         FROM runner_session rs
+         JOIN competition c ON c.id = rs.competition_id AND c.type = ` + routeType + `
+         WHERE rs.session_instance_id = ` + instance + `
+         ORDER BY rs.id
+         LIMIT 1), 0))`
 }

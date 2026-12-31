@@ -101,6 +101,10 @@ func (s *stubDashboardService) SessionComparison(c *gin.Context, callerID int64,
 	return &dashboard.SessionComparisonResponse{}, nil
 }
 
+func (s *stubDashboardService) RunnerProgress(*gin.Context, int64) (*dashboard.RunnerProgressResponse, error) {
+	return &dashboard.RunnerProgressResponse{}, s.err
+}
+
 func (s *stubDashboardService) RunnerKpis(c *gin.Context, callerID int64, query services.RunnerKpisQuery) (*dashboard.RunnerKpisResponse, error) {
 	s.lastCallerID, s.lastRunnerQuery = callerID, query
 	if s.err != nil {

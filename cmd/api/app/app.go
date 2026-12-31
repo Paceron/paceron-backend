@@ -62,6 +62,7 @@ type Application struct {
 	trainingPlanController       controllers.TrainingPlanController
 	calendarController           controllers.CalendarController
 	pushTokenController          controllers.PushTokenController
+	notificationController       controllers.NotificationController
 	paymentController            controllers.PaymentController
 	paymentHistoryController     controllers.PaymentHistoryController
 	activityComparisonController controllers.ActivityComparisonController
@@ -119,6 +120,13 @@ func NewApplication(db *gorm.DB) *Application {
 		httpclient.WithLogger(customlogger.NewHTTPClientLogger()),
 	)
 	expoPushClient := expopushclient.New(expoPushHTTPClient)
+
+	// Centro de notificaciones: todo push queda además guardado.
+	notificationDao := daos.NewNotificationDao(db)
+	notifier := services.NewNotifier(notificationDao, pushTokenDao, expoPushClient)
+	services.UseNotifier(notifier)
+	notificationService := services.NewNotificationService(notificationDao)
+	notificationController := controllers.NewNotificationController(notificationService)
 
 	// Storage: fotos de perfil de usuario e ícono de equipo, S3-compatible contra
 	// Supabase Storage o contra el storage local del docker-compose, según el
@@ -258,7 +266,7 @@ func NewApplication(db *gorm.DB) *Application {
 
 	// Join Request flow
 	joinRequestService := services.NewJoinRequestService(joinRequestDao, teamDao, teamUserDao, userDao, groupDao, groupUserDao, installmentDao, db)
-	joinRequestController := controllers.NewJoinRequestController(joinRequestService)
+	joinRequestController := controllers.NewJoinRequestController(services.WithJoinRequestNotices(joinRequestService, notifier, joinRequestDao, teamDao))
 
 	// Catalog flow (Exercise/Session/TrainingPlan)
 	exerciseDao := daos.NewExerciseDao(db)
@@ -274,7 +282,7 @@ func NewApplication(db *gorm.DB) *Application {
 	sessionService := services.NewSessionService(sessionDao, sessionExerciseDao, exerciseDao)
 	calendarService := services.NewCalendarService(groupAssignmentDao, groupDao, teamDao, groupUserDao, teamUserDao, trainingPlanDao, planActivityDao, sessionDao, db)
 	sessionController := controllers.NewSessionController(sessionService)
-	calendarController := controllers.NewCalendarController(calendarService)
+	calendarController := controllers.NewCalendarController(services.WithCalendarNotices(calendarService, notifier, groupAssignmentDao, groupDao, groupUserDao))
 
 	trainingPlanService := services.NewTrainingPlanService(trainingPlanDao, planActivityDao, sessionDao, groupAssignmentDao)
 	trainingPlanController := controllers.NewTrainingPlanController(trainingPlanService)
@@ -446,7 +454,8 @@ func NewApplication(db *gorm.DB) *Application {
 	// (develop) lo comparte con el flujo normal del corredor.
 	runnerSessionService := services.NewRunnerSessionServiceWithAccess(runnerSessionDao, sessionInstanceDao, presencialSessionService, competitionDao)
 
-	runnerSessionController := controllers.NewRunnerSessionController(runnerSessionService, presencialSessionService, realtimeNotifier, streakTrigger, achievementsService)
+	sessionRecordService := services.NewSessionRecordService(runnerSessionDao, sessionInstanceDao, daos.NewSessionRecordDao(db), presencialSessionService, competitionDao)
+	runnerSessionController := controllers.NewRunnerSessionControllerWithRecord(runnerSessionService, sessionRecordService, presencialSessionService, realtimeNotifier, streakTrigger, achievementsService)
 
 	// Estado batch de participantes de la sesión en vivo
 	// (session-participants-status): cinco lecturas constantes, reutilizando
@@ -489,6 +498,7 @@ func NewApplication(db *gorm.DB) *Application {
 		trainingPlanController:              trainingPlanController,
 		calendarController:                  calendarController,
 		pushTokenController:                 pushTokenController,
+		notificationController:              notificationController,
 		paymentController:                   paymentController,
 		paymentHistoryController:            paymentHistoryController,
 		activityComparisonController:        activityComparisonController,

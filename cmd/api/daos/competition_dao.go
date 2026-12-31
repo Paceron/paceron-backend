@@ -35,6 +35,12 @@ func isGormNotFound(err error) bool {
 	return errors.Is(err, gorm.ErrRecordNotFound)
 }
 
+// CompetitionWithTeam es una competencia con el nombre de su equipo.
+type CompetitionWithTeam struct {
+	dbs.Competition
+	TeamName string `gorm:"column:team_name"`
+}
+
 // CompetitionDAOInterface es el acceso a datos de competencias (gamificacion-core
 // D8/D9). La integridad de participants la gobierna el service: Create inserta
 // competencia + participantes en una transacción.
@@ -71,6 +77,10 @@ type CompetitionDAOInterface interface {
 	ListWinnersByCompetitionIDs(ctx *gin.Context, competitionIDs []int64) ([]dbs.CompetitionWinner, error)
 	// ListByTeam aplica los filtros opcionales status y group_id.
 	ListByTeam(ctx *gin.Context, teamID int64, status *string, groupID *int64) ([]dbs.Competition, error)
+	// ListByParticipant trae las competencias en las que está anotado el usuario,
+	// de los equipos vigentes de los que sigue siendo miembro, con el nombre del
+	// equipo.
+	ListByParticipant(ctx *gin.Context, userID int64, status *string) ([]CompetitionWithTeam, error)
 	// IsParticipant indica si el usuario está entre los participantes.
 	IsParticipant(ctx *gin.Context, competitionID, userID int64) (bool, error)
 	// ExistsAttemptByCompetitionAndAthlete consulta si el atleta ya tiene
@@ -603,6 +613,26 @@ func deleteSyntheticRouteInstance(tx *gorm.DB, instanceID int64) error {
 		return fmt.Errorf("error deleting competition session instance: %w", err)
 	}
 	return nil
+}
+
+func (d *competitionDao) ListByParticipant(ctx *gin.Context, userID int64, status *string) ([]CompetitionWithTeam, error) {
+	q := contextDB(ctx, d.DB).Table("competition").
+		Select("competition.*, teams.name AS team_name").
+		Joins("JOIN competition_participant cp ON cp.competition_id = competition.id AND cp.user_id = ?", userID).
+		Joins("JOIN teams ON teams.id = competition.team_id AND teams.deleted_at IS NULL").
+		Where(`EXISTS (
+			SELECT 1 FROM group_users gu
+			JOIN groups g ON g.id = gu.group_id AND g.deleted_at IS NULL
+			WHERE g.team_id = competition.team_id AND gu.user_id = ? AND gu.deleted_at IS NULL
+			  AND (gu.date_end IS NULL OR gu.date_end > NOW()))`, userID)
+	if status != nil {
+		q = q.Where("competition.status = ?", *status)
+	}
+	var rows []CompetitionWithTeam
+	if err := q.Order("competition.created_at DESC").Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("error listing participant competitions: %w", err)
+	}
+	return rows, nil
 }
 
 func (d *competitionDao) HasUnseenTeam(ctx *gin.Context, userID, teamID int64) (bool, error) {

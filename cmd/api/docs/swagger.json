@@ -2803,6 +2803,38 @@
                 }
             }
         },
+        "/api/v1/dashboard/runner-progress": {
+            "get": {
+                "description": "Volumen de las últimas 12 semanas, totales, mejores marcas por ejercicio y su evolución, siempre del corredor autenticado y sumando todos sus equipos.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "dashboard"
+                ],
+                "summary": "Progreso del corredor",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/dashboard.RunnerProgressResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/dashboard/trainer-home-kpis": {
             "get": {
                 "description": "Resumen del período del entrenador autenticado: sesiones programadas/realizadas, presencial, cobranzas netas y cuotas pendientes; además de equipos y corredores activos actuales. La identidad se toma del token.",
@@ -4557,6 +4589,142 @@
                 }
             }
         },
+        "/api/v1/notifications": {
+            "get": {
+                "description": "Avisos del usuario autenticado, del más nuevo al más viejo, de a 20. Con role devuelve los de ese rol y los que valen para ambos.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "summary": "Notificaciones del usuario",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "corredor o entrenador",
+                        "name": "role",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Página, desde 1",
+                        "name": "page",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/notification.ListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/notifications/read": {
+            "post": {
+                "description": "Marca los ids dados. Sin ids, todas las del rol; sin rol, todas.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "summary": "Marcar notificaciones como leídas",
+                "parameters": [
+                    {
+                        "description": "Qué marcar",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/notification.MarkReadRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/notification.MarkReadResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/notifications/unread": {
+            "get": {
+                "description": "Separadas por rol: quien tiene los dos ve también las que le esperan en el otro.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "notifications"
+                ],
+                "summary": "Cantidad de notificaciones sin leer",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/notification.UnreadResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/payments": {
             "post": {
                 "description": "Processes a payment with card token from Card Form Brick",
@@ -6242,6 +6410,82 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/session-instances/{id}/runner/record": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Guarda en un solo pedido el estado, todas las series y sus recorridos, y cierra la sesión (finished o interrupted). Pensado para sesiones asincrónicas, que el teléfono registra sin conexión. Idempotente: repetirlo completa lo que falte sin duplicar ni pisar.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "runner-session"
+                ],
+                "summary": "Registrar una sesión terminada completa",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID de la sesión asignada",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Sesión completa",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/runnersession.RecordSessionRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/runnersession.RecordSessionResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/apierror.APIError"
                         }
@@ -8980,6 +9224,64 @@
                     },
                     "403": {
                         "description": "Forbidden"
+                    }
+                }
+            }
+        },
+        "/api/v1/users/{id}/competitions": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Lista, de todos los equipos del usuario, las competencias en las que está anotado, con el nombre del equipo. Solo las propias. Reemplaza pedir el listado de cada equipo.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "competitions"
+                ],
+                "summary": "Competencias en las que participa un usuario",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "ID del usuario (el autenticado)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "pending_approval, active, finished o rejected",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/competition.MyCompetitionsResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/apierror.APIError"
+                        }
                     }
                 }
             }
@@ -12431,6 +12733,101 @@
                 }
             }
         },
+        "competition.MyCompetitionResponse": {
+            "type": "object",
+            "properties": {
+                "acceptance_radius_meters": {
+                    "type": "number"
+                },
+                "approved_by_user_id": {
+                    "type": "integer"
+                },
+                "attempts_used": {
+                    "type": "integer"
+                },
+                "can_attempt": {
+                    "type": "boolean"
+                },
+                "created_by_role": {
+                    "type": "string"
+                },
+                "created_by_user_id": {
+                    "type": "integer"
+                },
+                "end_at": {
+                    "type": "string"
+                },
+                "finished_at": {
+                    "type": "string"
+                },
+                "group_id": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "max_attempts": {
+                    "type": "integer"
+                },
+                "metric": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "participants": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "progress": {
+                    "type": "array",
+                    "items": {}
+                },
+                "rejection_reason": {
+                    "type": "string"
+                },
+                "route": {
+                    "type": "string"
+                },
+                "session_instance_id": {
+                    "type": "integer"
+                },
+                "start_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "team_id": {
+                    "type": "integer"
+                },
+                "team_name": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                },
+                "winner_user_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                }
+            }
+        },
+        "competition.MyCompetitionsResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/competition.MyCompetitionResponse"
+                    }
+                }
+            }
+        },
         "competition.RejectRequest": {
             "type": "object",
             "properties": {
@@ -13019,6 +13416,138 @@
                     "type": "string"
                 },
                 "time": {
+                    "type": "string"
+                }
+            }
+        },
+        "dashboard.RunnerProgressExercise": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string"
+                },
+                "metric": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "points": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dashboard.RunnerProgressPoint"
+                    }
+                }
+            }
+        },
+        "dashboard.RunnerProgressPoint": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "number"
+                }
+            }
+        },
+        "dashboard.RunnerProgressRecord": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string"
+                },
+                "distance_m": {
+                    "type": "number"
+                },
+                "improve_pct": {
+                    "type": "number"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "metric": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "previous": {
+                    "type": "number"
+                },
+                "sessions": {
+                    "type": "integer"
+                },
+                "speed_kph": {
+                    "type": "number"
+                },
+                "time_ms": {
+                    "type": "integer"
+                },
+                "value": {
+                    "type": "number"
+                }
+            }
+        },
+        "dashboard.RunnerProgressResponse": {
+            "type": "object",
+            "properties": {
+                "exercises": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dashboard.RunnerProgressExercise"
+                    }
+                },
+                "has_data": {
+                    "type": "boolean"
+                },
+                "records": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dashboard.RunnerProgressRecord"
+                    }
+                },
+                "totals": {
+                    "$ref": "#/definitions/dashboard.RunnerProgressTotals"
+                },
+                "weeks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dashboard.RunnerProgressWeek"
+                    }
+                }
+            }
+        },
+        "dashboard.RunnerProgressTotals": {
+            "type": "object",
+            "properties": {
+                "distance_m": {
+                    "type": "number"
+                },
+                "sessions": {
+                    "type": "integer"
+                },
+                "since": {
+                    "type": "string"
+                },
+                "time_ms": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dashboard.RunnerProgressWeek": {
+            "type": "object",
+            "properties": {
+                "distance_m": {
+                    "type": "number"
+                },
+                "sessions": {
+                    "type": "integer"
+                },
+                "time_ms": {
+                    "type": "integer"
+                },
+                "week_start": {
                     "type": "string"
                 }
             }
@@ -13918,7 +14447,7 @@
                     "type": "string"
                 },
                 "count": {
-                    "type": "integer"
+                    "type": "number"
                 },
                 "current_level": {
                     "type": "integer"
@@ -14327,6 +14856,85 @@
                 "token_expires_at": {
                     "description": "TokenExpiresAt es el vencimiento del access token (RFC3339 UTC), o null si\nno hay conexión o no se registró. Mercado Pago lo emite por 180 días y\nnada lo renueva: pasada esa fecha hay que volver a conectar la cuenta.",
                     "type": "string"
+                }
+            }
+        },
+        "notification.ListResponse": {
+            "type": "object",
+            "properties": {
+                "has_more": {
+                    "type": "boolean"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/notification.Response"
+                    }
+                }
+            }
+        },
+        "notification.MarkReadRequest": {
+            "type": "object",
+            "properties": {
+                "ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "role": {
+                    "type": "string"
+                }
+            }
+        },
+        "notification.MarkReadResponse": {
+            "type": "object",
+            "properties": {
+                "updated": {
+                    "type": "integer"
+                }
+            }
+        },
+        "notification.Response": {
+            "type": "object",
+            "properties": {
+                "body": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "read": {
+                    "type": "boolean"
+                },
+                "role": {
+                    "type": "string"
+                },
+                "route": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
+        "notification.UnreadResponse": {
+            "type": "object",
+            "properties": {
+                "runner": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                },
+                "trainer": {
+                    "type": "integer"
                 }
             }
         },
@@ -15500,6 +16108,126 @@
             "properties": {
                 "data": {
                     "$ref": "#/definitions/runnersession.ParticipantsStatusData"
+                }
+            }
+        },
+        "runnersession.RecordPoint": {
+            "type": "object",
+            "properties": {
+                "latitude": {
+                    "type": "number"
+                },
+                "longitude": {
+                    "type": "number"
+                },
+                "order": {
+                    "type": "integer"
+                },
+                "recorded_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "runnersession.RecordSessionData": {
+            "type": "object",
+            "properties": {
+                "points_created": {
+                    "type": "integer"
+                },
+                "points_skipped": {
+                    "type": "integer"
+                },
+                "runner_session": {
+                    "$ref": "#/definitions/runnersession.RunnerSessionResponse"
+                },
+                "sets_created": {
+                    "type": "integer"
+                },
+                "sets_skipped": {
+                    "type": "integer"
+                }
+            }
+        },
+        "runnersession.RecordSessionRequest": {
+            "type": "object",
+            "required": [
+                "report_source",
+                "session_date",
+                "start_date",
+                "status"
+            ],
+            "properties": {
+                "athlete_user_id": {
+                    "type": "integer"
+                },
+                "competition_id": {
+                    "type": "integer"
+                },
+                "report_source": {
+                    "type": "string"
+                },
+                "session_date": {
+                    "description": "YYYY-MM-DD",
+                    "type": "string"
+                },
+                "sets": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/runnersession.RecordSet"
+                    }
+                },
+                "start_date": {
+                    "type": "string"
+                },
+                "status": {
+                    "description": "finished | interrupted",
+                    "type": "string"
+                }
+            }
+        },
+        "runnersession.RecordSessionResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/runnersession.RecordSessionData"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "runnersession.RecordSet": {
+            "type": "object",
+            "properties": {
+                "active_duration_ms": {
+                    "type": "integer"
+                },
+                "completion_status": {
+                    "type": "string"
+                },
+                "distance_meters": {
+                    "type": "number"
+                },
+                "duration_ms": {
+                    "type": "integer"
+                },
+                "ended_at": {
+                    "type": "string"
+                },
+                "exercise_instance_id": {
+                    "type": "integer"
+                },
+                "points": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/runnersession.RecordPoint"
+                    }
+                },
+                "set_number": {
+                    "type": "integer"
+                },
+                "started_at": {
+                    "type": "string"
                 }
             }
         },

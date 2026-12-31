@@ -765,3 +765,55 @@ func TestAchievementDAO_InsertUnlocksWithUnseen_DBError(t *testing.T) {
 	assert.Empty(t, inserted)
 	assert.Contains(t, err.Error(), "error inserting achievement unlocks")
 }
+
+// RunnerTotals reemplaza cinco lecturas: tiene que dar lo mismo que ellas.
+func TestAchievementDAO_RunnerTotals_CoincideConLasCuentasSueltas(t *testing.T) {
+	db := testutils.SetupTestDB(t)
+	dao := NewAchievementDao(db)
+	runner := setupAchievementsRunner(t, db, "41")
+	other := setupAchievementsRunner(t, db, "42")
+
+	empty, err := dao.RunnerTotals(nil, runner.ID)
+	require.NoError(t, err)
+	assert.Equal(t, RunnerTotals{}, empty, "sin datos da todo en cero, no un error")
+
+	early := time.Date(2026, 10, 4, 10, 30, 0, 0, time.UTC) // 07:30 en Córdoba
+	late := time.Date(2026, 10, 4, 14, 0, 0, 0, time.UTC)
+	for i, start := range []time.Time{early, late, late} {
+		require.NoError(t, db.Create(&dbs.RunnerSession{SessionInstanceID: int64(7300 + i), AthleteUserID: runner.ID, Status: "finished", StartDate: start}).Error)
+	}
+	require.NoError(t, db.Create(&dbs.RunnerSession{SessionInstanceID: 7310, AthleteUserID: runner.ID, Status: "wip", StartDate: late}).Error)
+	require.NoError(t, db.Create(&dbs.RunnerSession{SessionInstanceID: 7311, AthleteUserID: other.ID, Status: "finished", StartDate: late}).Error)
+
+	long, short := 12000.0, 3000.0
+	withDistance := func(id int64, meters float64) int64 {
+		require.NoError(t, db.Model(&dbs.WorkoutFeedback{}).Where("id = ?", id).Update("distance_meters", meters).Error)
+		return id
+	}
+	seedGPSPoint(t, db, withDistance(seedGPSFeedback(t, db, runner.ID, 7300, nil), long), 7300, 0, early)
+	withDistance(seedGPSFeedback(t, db, runner.ID, 7301, nil), short)
+	withDistance(seedGPSFeedback(t, db, other.ID, 7311, nil), long)
+	require.NoError(t, db.Create(&dbs.GamificationUnseen{UserID: runner.ID, Section: constants.GamificationSectionAchievements}).Error)
+
+	totals, err := dao.RunnerTotals(nil, runner.ID)
+	require.NoError(t, err)
+
+	sessions, err := dao.CountFinishedSessionStats(nil, runner.ID)
+	require.NoError(t, err)
+	distance, err := dao.SumAndMaxDistance(nil, runner.ID)
+	require.NoError(t, err)
+	gps, err := dao.CountGPSFinishedSessions(nil, runner.ID)
+	require.NoError(t, err)
+	days, err := dao.CountAttendanceDays(nil, runner.ID)
+	require.NoError(t, err)
+
+	assert.Equal(t, RunnerTotals{
+		Finished: sessions.Finished, Early: sessions.Early,
+		DistanceTotal: distance.Total, DistanceMax: distance.MaxSingle,
+		GPSSessions: gps, AttendanceDays: days, HasUnseen: true,
+	}, totals)
+	assert.Equal(t, int64(3), totals.Finished)
+	assert.Equal(t, int64(1), totals.Early)
+	assert.Equal(t, 15000.0, totals.DistanceTotal)
+	assert.Equal(t, int64(1), totals.GPSSessions)
+}

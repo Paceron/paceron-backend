@@ -49,6 +49,9 @@ type CompetitionServiceInterface interface {
 	Reject(ctx *gin.Context, callerID, competitionID int64, reason *string) (*competition.CompetitionResponse, error)
 	Cancel(ctx *gin.Context, callerID, competitionID int64) (*competition.CompetitionResponse, error)
 	ListByTeam(ctx *gin.Context, callerID, teamID int64, status string, groupID *int64) (*competition.CompetitionsListResponse, error)
+	// ListByParticipant lista las competencias en las que participa el usuario, en
+	// todos sus equipos. Solo las propias (403 si el target es otro).
+	ListByParticipant(ctx *gin.Context, callerID, targetID int64, status string) (*competition.MyCompetitionsResponse, error)
 	Get(ctx *gin.Context, callerID, competitionID int64) (*competition.CompetitionDetailResponse, error)
 	// ListAttempts lista los intentos de un atleta en la competencia (Gap 36
 	// D4): guard 404 → miembro-u-owner 403, sin guard de tipo/status. Sin
@@ -197,6 +200,15 @@ func (s *competitionService) Create(ctx *gin.Context, callerID, teamID int64, re
 	if err := s.fillAttemptFields(ctx, resp, comp, callerID); err != nil {
 		customlogger.Error(ctx, "error filling competition attempt fields", err, customlogger.TagMethod("CompetitionCreate"))
 		return nil, fmt.Errorf("error al crear la competencia")
+	}
+	if status == competition.StatusPendingApproval {
+		appNotifier.Run("CompetitionProposed", func() {
+			appNotifier.Send([]int64{teamOwnerID}, Notice{
+				Type: "competition_proposed", Title: "Hay una competencia para revisar",
+				Body:  competitionLabel(comp, "Una competencia nueva") + " espera tu aprobación.",
+				Route: fmt.Sprintf("/teams/%d?tab=competencias&focus=%d", teamID, comp.ID),
+			})
+		})
 	}
 	return resp, nil
 }
@@ -488,18 +500,9 @@ func (s *competitionService) Cancel(ctx *gin.Context, callerID, competitionID in
 }
 
 func (s *competitionService) ListByTeam(ctx *gin.Context, callerID, teamID int64, status string, groupID *int64) (*competition.CompetitionsListResponse, error) {
-	var statusFilter *string
-	if status != "" {
-		validStatus := false
-		for _, v := range competition.GetValidStatuses() {
-			if v == status {
-				validStatus = true
-			}
-		}
-		if !validStatus {
-			return nil, fmt.Errorf("%w: status debe ser una de: pending_approval, active, finished, rejected", ErrCompetitionInvalid)
-		}
-		statusFilter = &status
+	statusFilter, err := parseStatusFilter(status)
+	if err != nil {
+		return nil, err
 	}
 
 	// Guard: miembro de algún grupo del team O owner (403 otro caso).
@@ -526,6 +529,60 @@ func (s *competitionService) ListByTeam(ctx *gin.Context, callerID, teamID int64
 		customlogger.Error(ctx, "error listing competitions", err, customlogger.TagMethod("CompetitionListByTeam"))
 		return nil, fmt.Errorf("error al consultar las competencias")
 	}
+	items, err := s.toListItems(ctx, comps, callerID)
+	if err != nil {
+		return nil, err
+	}
+	return &competition.CompetitionsListResponse{Data: items, HasUnseen: hasUnseen}, nil
+}
+
+// ListByParticipant devuelve, de todos los equipos del usuario, las competencias
+// en las que está anotado. La cantidad de consultas no depende de cuántos equipos
+// tiene.
+func (s *competitionService) ListByParticipant(ctx *gin.Context, callerID, targetID int64, status string) (*competition.MyCompetitionsResponse, error) {
+	if callerID != targetID {
+		return nil, ErrCompetitionForbidden
+	}
+	statusFilter, err := parseStatusFilter(status)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.dao.ListByParticipant(ctx, targetID, statusFilter)
+	if err != nil {
+		customlogger.Error(ctx, "error listing participant competitions", err, customlogger.TagMethod("CompetitionListByParticipant"))
+		return nil, fmt.Errorf("error al consultar las competencias")
+	}
+	comps := make([]dbs.Competition, len(rows))
+	for i := range rows {
+		comps[i] = rows[i].Competition
+	}
+	items, err := s.toListItems(ctx, comps, callerID)
+	if err != nil {
+		return nil, err
+	}
+	data := make([]competition.MyCompetitionResponse, len(items))
+	for i := range items {
+		data[i] = competition.MyCompetitionResponse{CompetitionResponse: items[i], TeamName: rows[i].TeamName}
+	}
+	return &competition.MyCompetitionsResponse{Data: data}, nil
+}
+
+// parseStatusFilter valida el filtro opcional de estado (nil = sin filtro).
+func parseStatusFilter(status string) (*string, error) {
+	if status == "" {
+		return nil, nil
+	}
+	for _, valid := range competition.GetValidStatuses() {
+		if valid == status {
+			return &status, nil
+		}
+	}
+	return nil, fmt.Errorf("%w: status debe ser una de: pending_approval, active, finished, rejected", ErrCompetitionInvalid)
+}
+
+// toListItems arma las filas de un listado con participantes, ganadores e
+// intentos del caller, todo en batch.
+func (s *competitionService) toListItems(ctx *gin.Context, comps []dbs.Competition, callerID int64) ([]competition.CompetitionResponse, error) {
 	ids := make([]int64, 0, len(comps))
 	for _, c := range comps {
 		ids = append(ids, c.ID)
@@ -545,7 +602,7 @@ func (s *competitionService) ListByTeam(ctx *gin.Context, callerID, teamID int64
 		customlogger.Error(ctx, "error filling competition attempt fields", err, customlogger.TagMethod("CompetitionListByTeam"))
 		return nil, fmt.Errorf("error al consultar las competencias")
 	}
-	return &competition.CompetitionsListResponse{Data: items, HasUnseen: hasUnseen}, nil
+	return items, nil
 }
 
 func (s *competitionService) Get(ctx *gin.Context, callerID, competitionID int64) (*competition.CompetitionDetailResponse, error) {
@@ -1037,7 +1094,7 @@ func (s *competitionService) Close(ctx *gin.Context, callerID, competitionID int
 	}
 
 	if len(winners) > 0 {
-		s.notifyFinishAsync(bundle.participants, competitionID, competitionLabel(bundle.comp, "La competencia"))
+		s.notifyFinishAsync(bundle.participants, bundle.comp.TeamID, competitionID, competitionLabel(bundle.comp, "La competencia"))
 	}
 
 	// Respuesta directo del bundle (sin re-Get: el guard de detalle puede
@@ -1168,7 +1225,7 @@ func closeEffects(bundle *competitionBundle, winners []int64, finishedAt time.Ti
 
 // notifyFinishAsync saca el fan-out del cierre del camino de respuesta (D7):
 // goroutine best-effort con recover, sin heredar el contexto de la request.
-func (s *competitionService) notifyFinishAsync(participants []int64, competitionID int64, label string) {
+func (s *competitionService) notifyFinishAsync(participants []int64, teamID, competitionID int64, label string) {
 	if s.pushTokenDao == nil || s.pushClient == nil {
 		return
 	}
@@ -1182,14 +1239,17 @@ func (s *competitionService) notifyFinishAsync(participants []int64, competition
 				customlogger.Error(nil, "panic en push de cierre de competencia", fmt.Errorf("%v", r), customlogger.TagMethod("CompetitionClosePush"))
 			}
 		}()
-		s.notifyFinish(participants, competitionID, label)
+		s.notifyFinish(participants, teamID, competitionID, label)
 	})
 }
 
 // notifyFinish es el push best-effort del cierre a los participantes: label es el
-// nombre de la competencia (o "La competencia" si no tiene), data.route
-// placeholder y fail silencioso con log.
-func (s *competitionService) notifyFinish(participants []int64, competitionID int64, label string) {
+// nombre de la competencia (o "La competencia" si no tiene). Falla en silencio, con log.
+func (s *competitionService) notifyFinish(participants []int64, teamID, competitionID int64, label string) {
+	const title = "Competencia finalizada"
+	body := label + " cerró y ya podés ver el resultado."
+	route := fmt.Sprintf("/teams/%d?tab=competencias&focus=%d", teamID, competitionID)
+	saveNotice(nil, appNotifier.inboxOrNil(), participants, Notice{Type: "competition_finished", Title: title, Body: body, Route: route}, time.Now().UTC())
 	tokens, err := s.pushTokenDao.FindByUserIDs(nil, participants)
 	if err != nil {
 		customlogger.Error(nil, "error finding push tokens for competition close", err,
@@ -1203,12 +1263,11 @@ func (s *competitionService) notifyFinish(participants []int64, competitionID in
 	if len(tokenStrings) == 0 {
 		return
 	}
-	route := fmt.Sprintf("/competencias/%d", competitionID)
 	data := map[string]string{"type": "competition_finished", "route": route}
 	sendCtx, cancel := context.WithTimeout(context.Background(), pushFinishTotalBudget)
 	defer cancel()
 	sendPushTokenChunksWithTimeout(sendCtx, nil, s.pushClient, tokenStrings,
-		"Competencia finalizada", label+" cerró y ya podés ver el resultado.", data, pushSendTimeout,
+		title, body, data, pushSendTimeout,
 		customlogger.Tag("competition_id", fmt.Sprintf("%d", competitionID)))
 }
 
@@ -1220,11 +1279,7 @@ func (s *competitionService) notifyCreator(comp *dbs.Competition, title, body, n
 		return
 	}
 	sendPushToUser(nil, s.pushTokenDao, s.pushClient, comp.CreatedByUserID,
-		title, body, notifType, teamRoute(comp.TeamID))
-}
-
-func teamRoute(teamID int64) string {
-	return fmt.Sprintf("/teams/%d", teamID)
+		title, body, notifType, fmt.Sprintf("/teams/%d?tab=competencias&focus=%d", comp.TeamID, comp.ID))
 }
 
 // competitionLabel devuelve el nombre de la competencia o, si no tiene (las
