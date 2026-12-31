@@ -62,6 +62,31 @@ func (s *tierService) tierRoleIsProtected(ctx *gin.Context, roleID int64) (bool,
 	return role != nil && role.Name == protectedRoleName, nil
 }
 
+// protectedRoles resuelve en una lectura cuáles de los roles de esos tiers son
+// internos.
+func (s *tierService) protectedRoles(ctx *gin.Context, tiers []dbs.Tier) (map[int64]bool, error) {
+	seen := make(map[int64]bool, len(tiers))
+	ids := make([]int64, 0, len(tiers))
+	for _, t := range tiers {
+		if !seen[t.RoleID] {
+			seen[t.RoleID] = true
+			ids = append(ids, t.RoleID)
+		}
+	}
+	protected := make(map[int64]bool, len(ids))
+	if len(ids) == 0 {
+		return protected, nil
+	}
+	roles, err := s.roleDao.FindByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, role := range roles {
+		protected[role.ID] = role.Name == protectedRoleName
+	}
+	return protected, nil
+}
+
 func (s *tierService) Create(ctx *gin.Context, req *tier.CreateTierRequest) (*tier.TierResponse, error) {
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
@@ -352,21 +377,15 @@ func (s *tierService) GetAll(ctx *gin.Context, roleID *int64) ([]tier.TierRespon
 	} else {
 		// El tier base del corredor es soporte interno: no se expone en el catálogo.
 		// El rol se resuelve por RoleID (vivo), no por el RoleName del tier.
-		protectedByRole := make(map[int64]bool, len(tiers))
+		protectedByRole, err := s.protectedRoles(ctx, tiers)
+		if err != nil {
+			customlogger.Error(ctx, "error finding roles for tier filter", err,
+				customlogger.TagMethod("GetAll"))
+			return nil, fmt.Errorf("error al obtener tiers")
+		}
 		filtered := make([]dbs.Tier, 0, len(tiers))
 		for _, t := range tiers {
-			protected, ok := protectedByRole[t.RoleID]
-			if !ok {
-				protected, err = s.tierRoleIsProtected(ctx, t.RoleID)
-				if err != nil {
-					customlogger.Error(ctx, "error finding role for tier filter", err,
-						customlogger.Tag("role_id", fmt.Sprintf("%d", t.RoleID)),
-						customlogger.TagMethod("GetAll"))
-					return nil, fmt.Errorf("error al obtener tiers")
-				}
-				protectedByRole[t.RoleID] = protected
-			}
-			if !protected {
+			if !protectedByRole[t.RoleID] {
 				filtered = append(filtered, t)
 			}
 		}

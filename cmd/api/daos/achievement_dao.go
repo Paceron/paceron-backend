@@ -1,6 +1,7 @@
 package daos
 
 import (
+	"database/sql"
 	"fmt"
 	"strings"
 	"time"
@@ -67,6 +68,21 @@ type AchievementDAOInterface interface {
 	// CountAttendanceDaysByUsers agrupa en una sola lectura los días distintos
 	// con asistencia de varios usuarios (solo aparecen los que tienen filas).
 	CountAttendanceDaysByUsers(ctx *gin.Context, userIDs []int64) (map[int64]int64, error)
+	// RunnerTotals junta en una lectura todo lo que muestra la pantalla de
+	// logros. Son los mismos cálculos de los métodos de arriba: por separado eran
+	// cinco viajes a la base, y esta consulta corre cada vez que se abre la app.
+	RunnerTotals(ctx *gin.Context, userID int64) (RunnerTotals, error)
+}
+
+// RunnerTotals es cuánto lleva un corredor de cada cosa que cuenta para logros.
+type RunnerTotals struct {
+	Finished       int64
+	Early          int64
+	DistanceTotal  float64
+	DistanceMax    float64
+	GPSSessions    int64 `gorm:"column:gps_sessions"`
+	AttendanceDays int64
+	HasUnseen      bool
 }
 
 type achievementDao struct {
@@ -313,4 +329,52 @@ func (d *achievementDao) CountAttendanceDaysByUsers(ctx *gin.Context, userIDs []
 		counts[row.UserID] = row.Days
 	}
 	return counts, nil
+}
+
+func (d *achievementDao) RunnerTotals(ctx *gin.Context, userID int64) (RunnerTotals, error) {
+	var totals RunnerTotals
+	err := contextDB(ctx, d.DB).Raw(`
+		WITH sessions AS (
+			SELECT
+				COUNT(*) AS finished,
+				COUNT(*) FILTER (WHERE EXTRACT(HOUR FROM start_date AT TIME ZONE @tz) < @early) AS early
+			FROM runner_session
+			WHERE athlete_user_id = @user AND status = @finished
+		), distances AS (
+			SELECT COALESCE(SUM(total), 0) AS distance_total, COALESCE(MAX(total), 0) AS distance_max
+			FROM (
+				SELECT SUM(distance_meters) AS total
+				FROM workout_feedback
+				WHERE athlete_user_id = @user AND deleted_at IS NULL AND distance_meters IS NOT NULL
+				GROUP BY assigned_session_id
+			) per_session
+		), gps AS (
+			SELECT COUNT(DISTINCT points.session_instance_id) AS gps_sessions
+			FROM workout_feedback_points points
+			INNER JOIN runner_session rs
+				ON rs.session_instance_id = points.session_instance_id
+				AND rs.athlete_user_id = @user
+				AND rs.status = @finished
+			INNER JOIN workout_feedback wf
+				ON wf.id = points.feedback_id
+				AND wf.athlete_user_id = rs.athlete_user_id
+		), attended AS (
+			SELECT COUNT(DISTINCT gcd.date) AS attendance_days
+			FROM attendances att
+			INNER JOIN group_assignments gcd ON gcd.session_instance_id = att.training_session_id
+			WHERE att.user_id = @user
+		)
+		SELECT sessions.*, distances.*, gps.*, attended.*,
+			EXISTS (SELECT 1 FROM gamification_unseen WHERE user_id = @user AND section = @section) AS has_unseen
+		FROM sessions, distances, gps, attended`,
+		sql.Named("tz", gametime.Location.String()),
+		sql.Named("early", earlySessionStartHour),
+		sql.Named("user", userID),
+		sql.Named("finished", runnersession.RunnerSessionStatusFinished),
+		sql.Named("section", constants.GamificationSectionAchievements),
+	).Scan(&totals).Error
+	if err != nil {
+		return RunnerTotals{}, fmt.Errorf("error reading runner totals: %w", err)
+	}
+	return totals, nil
 }

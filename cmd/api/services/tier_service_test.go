@@ -118,7 +118,17 @@ func (m *mockRoleDaoForTier) FindByID(ctx *gin.Context, id int64) (*dbs.Role, er
 }
 
 func (m *mockRoleDaoForTier) FindByIDs(ctx *gin.Context, ids []int64) ([]dbs.Role, error) {
-	return nil, nil
+	out := make([]dbs.Role, 0, len(ids))
+	for _, id := range ids {
+		role, err := m.FindByID(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if role != nil {
+			out = append(out, *role)
+		}
+	}
+	return out, nil
 }
 
 func (m *mockRoleDaoForTier) FindByName(ctx *gin.Context, name string) (*dbs.Role, error) {

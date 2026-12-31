@@ -105,6 +105,7 @@ func (s *stubPushClient) SendBatch(ctx context.Context, tokens []string, title, 
 // los unlocks y sus unseen. alreadyUnlocked modela la idempotencia de la PK
 // compuesta.
 type fakeAchievementDao struct {
+	hasUnseen bool
 	// agregados por criterio.
 	finishedCount  int64
 	earlyCount     int64
@@ -224,6 +225,17 @@ func (f *fakeAchievementDao) CountGPSFinishedSessions(ctx *gin.Context, userID i
 		return 0, f.queriesErr
 	}
 	return f.gpsCount, nil
+}
+
+func (f *fakeAchievementDao) RunnerTotals(ctx *gin.Context, userID int64) (daos.RunnerTotals, error) {
+	if f.queriesErr != nil {
+		return daos.RunnerTotals{}, f.queriesErr
+	}
+	return daos.RunnerTotals{
+		Finished: f.finishedCount, Early: f.earlyCount,
+		DistanceTotal: f.sumDistance, DistanceMax: f.maxSingle,
+		GPSSessions: f.gpsCount, AttendanceDays: f.attendanceDays, HasUnseen: f.hasUnseen,
+	}, nil
 }
 
 func (f *fakeAchievementDao) CountEarlyFinishedSessions(ctx *gin.Context, userID int64) (int64, error) {
@@ -514,7 +526,7 @@ func TestAchievementsService_SinTokensNoPush(t *testing.T) {
 
 func TestAchievementsService_GetUserAchievements_Merge(t *testing.T) {
 	now := time.Now()
-	dao := &fakeAchievementDao{listProgressRows: []dbs.UserAchievementProgress{
+	dao := &fakeAchievementDao{hasUnseen: true, listProgressRows: []dbs.UserAchievementProgress{
 		{UserID: 7, AchievementID: "first_session", UnlockedAt: now},
 		{UserID: 7, AchievementID: "gps_first", UnlockedAt: now},
 	}}
@@ -561,6 +573,31 @@ func TestAchievementsService_GetUserAchievements_NoEscribe(t *testing.T) {
 	assert.Equal(t, 6.0, *byID["sessions_5"].Count)
 	assert.Equal(t, 12.3, *byID["distance_50k"].Count)
 	assert.Empty(t, dao.unlocks)
+}
+
+// Si falla la cuenta, la pantalla igual muestra lo desbloqueado y si hay algo nuevo.
+func TestAchievementsService_GetUserAchievements_SinTotales(t *testing.T) {
+	dao := &fakeAchievementDao{queriesErr: errors.New("timeout"), listProgressRows: []dbs.UserAchievementProgress{
+		{UserID: 7, AchievementID: "first_session", UnlockedAt: time.Now()},
+	}}
+	gamDao := &mockGamificationDao{hasUnseenFn: func(ctx *gin.Context, userID int64, section string) (bool, error) {
+		return section == "achievements", nil
+	}}
+	svc := newAchievementsTestService(dao, gamDao, &fakeStreakView{strictBest: 4}, &fakePushTokenDAO{}, &stubPushClient{})
+
+	resp, err := svc.GetUserAchievements(nil, 7)
+
+	require.NoError(t, err)
+	assert.True(t, resp.HasUnseen)
+	for _, item := range resp.Data {
+		switch item.AchievementID {
+		case "first_session":
+			assert.NotNil(t, item.UnlockedAt)
+			assert.Nil(t, item.Count, "sin la cuenta no se inventa un cero")
+		case "streak_3":
+			assert.Equal(t, 4.0, *item.Count, "la racha se calcula aparte")
+		}
+	}
 }
 
 func TestAchievementsService_GetUserAchievements_Error(t *testing.T) {

@@ -58,9 +58,9 @@ func TestFinishHooks_UnifiedSnapshot_NoReleeHistorial(t *testing.T) {
 	require.NoError(t, achievements.EvaluateEventWithSnapshot(nil, unifiedUser.ID, AchievementTriggerRunnerSession, snapshot))
 	unifiedQueries := counter
 
-	// La diferencia exacta es el GetStreaks que hacía logros (4 queries:
-	// EXISTS unseen + memberships + días + sesiones finished).
-	assert.Equal(t, 4, legacyQueries-unifiedQueries,
+	// La diferencia exacta es el historial que vuelve a leer logros (3 queries:
+	// memberships + días + sesiones finished).
+	assert.Equal(t, 3, legacyQueries-unifiedQueries,
 		"el finish unificado no duplica loadStreakHistory")
 }
 

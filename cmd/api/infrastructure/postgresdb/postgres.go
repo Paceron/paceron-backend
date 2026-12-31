@@ -127,7 +127,22 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 		)
 	}
 
-	err = db.AutoMigrate(
+	models := schemaModels()
+	if err := ensureSchema(db, schemaFingerprint(models), func(db *gorm.DB) error {
+		return migrateSchema(db, models)
+	}); err != nil {
+		return nil, err
+	}
+
+	customlogger.Info(nil, "DB initialized successfully",
+		customlogger.Tag("db_name", configDB.Name))
+
+	return db, nil
+}
+
+// schemaModels son las tablas que administra GORM.
+func schemaModels() []any {
+	return []any{
 		&dbs.User{},
 		&dbs.Permission{},
 		&dbs.Role{},
@@ -186,10 +201,15 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 		// Versionado de ToS con reaceptación bloqueante (D6, modulo-administrador-sistema).
 		&dbs.TosVersion{},
 		&dbs.UserTosAcceptance{},
-	)
-	if err != nil {
+	}
+}
+
+// migrateSchema deja la base al día. Todo es idempotente: puede correr de nuevo
+// sobre una base ya migrada. Se saltea si el esquema no cambió (ver ensureSchema).
+func migrateSchema(db *gorm.DB, models []any) error {
+	if err := db.AutoMigrate(models...); err != nil {
 		customlogger.Error(nil, "auto-migrate failed", err)
-		return nil, err
+		return err
 	}
 
 	// Constraints que GORM no expresa por tags: se crean con SQL crudo post-
@@ -203,19 +223,19 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 	//    ambos estados y no admitía esa coexistencia — se reemplaza.
 	if err := db.Exec(`DROP INDEX IF EXISTS uq_sub_ids_user_role_active;`).Error; err != nil {
 		customlogger.Error(nil, "error dropping legacy tier subscription partial unique index", err)
-		return nil, err
+		return err
 	}
 	if err := db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_sub_ids_user_role_active
 		ON user_role_tier_subscriptions (user_id, role_id)
 		WHERE status = 'active';`).Error; err != nil {
 		customlogger.Error(nil, "error creating partial unique index on active tier subscriptions", err)
-		return nil, err
+		return err
 	}
 	if err := db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_sub_ids_user_role_pending
 		ON user_role_tier_subscriptions (user_id, role_id)
 		WHERE status = 'first_payment_pending';`).Error; err != nil {
 		customlogger.Error(nil, "error creating partial unique index on pending tier subscriptions", err)
-		return nil, err
+		return err
 	}
 
 	// 2. Arco exclusivo en installments: exactamente uno de subscription_id o team_id.
@@ -226,7 +246,7 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 		END IF;
 	END $$;`).Error; err != nil {
 		customlogger.Error(nil, "error creating exclusive parent check on installments", err)
-		return nil, err
+		return err
 	}
 
 	// 3. FK de payments.installment_id -> installments.id (columna aditiva sobre
@@ -238,7 +258,7 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 		END IF;
 	END $$;`).Error; err != nil {
 		customlogger.Error(nil, "error creating payments installment FK", err)
-		return nil, err
+		return err
 	}
 
 	// 4. seller_connections: la clave única pasa de (user_id) a (user_id, client_id).
@@ -257,7 +277,7 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 	for _, stmt := range migSellerConn {
 		if err := db.Exec(stmt).Error; err != nil {
 			customlogger.Error(nil, "error migrating seller_connections unique key", err)
-			return nil, err
+			return err
 		}
 	}
 
@@ -269,7 +289,7 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 		ON workout_feedback (assigned_session_id, assigned_exercise_id,
 		athlete_user_id, feedback_owner_user_id, set_number) WHERE deleted_at IS NULL;`).Error; err != nil {
 		customlogger.Error(nil, "error creating partial unique index on workout_feedback", err)
-		return nil, err
+		return err
 	}
 
 	// 6. workout_feedback.rpe: CHECK 1..10 (doble control con la validación del service).
@@ -280,7 +300,7 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 		END IF;
 	END $$;`).Error; err != nil {
 		customlogger.Error(nil, "error creating rpe check on workout_feedback", err)
-		return nil, err
+		return err
 	}
 
 	// 6bis. workout_feedback_points: "un punto por posición de serie" vía índice
@@ -290,7 +310,7 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 	if err := db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_feedback_point_order
 		ON workout_feedback_points (feedback_id, "order");`).Error; err != nil {
 		customlogger.Error(nil, "error creating unique index on workout_feedback_points", err)
-		return nil, err
+		return err
 	}
 
 	// 7. presencial_time/default_time (single) -> *_from/*_to (par obligatorio,
@@ -304,7 +324,7 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 	for _, stmt := range migPresencialTimeRange {
 		if err := db.Exec(stmt).Error; err != nil {
 			customlogger.Error(nil, "error dropping legacy presencial/default time columns", err)
-			return nil, err
+			return err
 		}
 	}
 
@@ -313,7 +333,7 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 	// junto con su índice si lo hubiera; session_instance_id la reemplaza.
 	if err := db.Exec(`ALTER TABLE group_assignments DROP COLUMN IF EXISTS session_id;`).Error; err != nil {
 		customlogger.Error(nil, "error dropping legacy group_assignments.session_id", err)
-		return nil, err
+		return err
 	}
 
 	// 9. exercises / exercise_instances: kind original -> vigente (2026-10-12).
@@ -352,7 +372,7 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 	for _, stmt := range kindMigrationStmts {
 		if err := db.Exec(stmt).Error; err != nil {
 			customlogger.Error(nil, "error migrating exercise kind values", err)
-			return nil, err
+			return err
 		}
 	}
 
@@ -373,7 +393,7 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 	for _, stmt := range redundantIndexes {
 		if err := db.Exec(stmt).Error; err != nil {
 			customlogger.Error(nil, "error dropping redundant index", err)
-			return nil, err
+			return err
 		}
 	}
 
@@ -384,13 +404,13 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 		ON runner_session (competition_id)
 		WHERE competition_id IS NOT NULL;`).Error; err != nil {
 		customlogger.Error(nil, "error creating partial index on runner_session competition attempts", err)
-		return nil, err
+		return err
 	}
 	if err := db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_competition_route_session_instance
 		ON competition (route_session_instance_id)
 		WHERE route_session_instance_id IS NOT NULL;`).Error; err != nil {
 		customlogger.Error(nil, "error creating partial unique index on competition route session instance", err)
-		return nil, err
+		return err
 	}
 
 	// CONCURRENTLY es viable porque ConfigDB no abre transacciones: todo lo de
@@ -424,7 +444,7 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 	for _, stmt := range dashboardIndexes {
 		if err := db.Exec(stmt).Error; err != nil {
 			customlogger.Error(nil, "error creating dashboard analytics index", err)
-			return nil, err
+			return err
 		}
 	}
 
@@ -435,7 +455,7 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 	// Es idempotente: solo actualiza referencias NULL.
 	if err := BackfillSourceExerciseID(db); err != nil {
 		customlogger.Error(nil, "error backfilling source_exercise_id", err)
-		return nil, err
+		return err
 	}
 
 	// 13. Tramos sin cuota: los equipos que ya eran gratis cuando se agregó la
@@ -447,11 +467,8 @@ func ConfigDB(configDB config.DB) (*gorm.DB, error) {
 		WHERE t.id = tu.team_id AND t.deleted_at IS NULL AND t.membership_fee = 0
 			AND tu.deleted_at IS NULL AND tu.init_amount > 0 AND tu.free_periods IS NULL;`).Error; err != nil {
 		customlogger.Error(nil, "error backfilling free periods", err)
-		return nil, err
+		return err
 	}
 
-	customlogger.Info(nil, "DB initialized successfully",
-		customlogger.Tag("db_name", configDB.Name))
-
-	return db, nil
+	return nil
 }
