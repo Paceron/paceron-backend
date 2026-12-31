@@ -12,6 +12,7 @@ import (
 	"simple-arq-golang/cmd/api/domains/apierror"
 	"simple-arq-golang/cmd/api/domains/dbs"
 	"simple-arq-golang/cmd/api/domains/runnersession"
+	"simple-arq-golang/cmd/api/domains/workoutfeedback"
 	"simple-arq-golang/cmd/api/infrastructure/customlogger"
 	"simple-arq-golang/cmd/api/realtime"
 	"simple-arq-golang/cmd/api/services"
@@ -24,10 +25,14 @@ type RunnerSessionController interface {
 	Create(c *gin.Context)
 	Finish(c *gin.Context)
 	Get(c *gin.Context)
+	Record(c *gin.Context)
 }
 
 type runnerSessionController struct {
 	runnerSessionService services.RunnerSessionServiceInterface
+	// recorder guarda una sesión entera (POST .../runner/record). nil solo en tests
+	// que no usan ese endpoint.
+	recorder services.SessionRecordServiceInterface
 	// presencial es opcional (nil en tests sin calendario): hooks D7 de
 	// apertura (Create) y cierre (PATCH finished) del día presencial.
 	presencial services.PresencialSessionServiceInterface
@@ -48,6 +53,18 @@ type runnerSessionController struct {
 }
 
 // NewRunnerSessionController crea una nueva instancia de RunnerSessionController.
+// NewRunnerSessionControllerWithRecord suma la carga completa de una sesión.
+func NewRunnerSessionControllerWithRecord(runnerSessionService services.RunnerSessionServiceInterface, recorder services.SessionRecordServiceInterface, presencial services.PresencialSessionServiceInterface, notifier realtime.Notifier, streakTrigger services.StreakTriggerServiceInterface, achievementsTrigger services.AchievementsTriggerInterface) RunnerSessionController {
+	return &runnerSessionController{
+		runnerSessionService: runnerSessionService,
+		recorder:             recorder,
+		presencial:           presencial,
+		notifier:             notifier,
+		streakTrigger:        streakTrigger,
+		achievementsTrigger:  achievementsTrigger,
+	}
+}
+
 func NewRunnerSessionController(runnerSessionService services.RunnerSessionServiceInterface, presencial services.PresencialSessionServiceInterface, notifier realtime.Notifier, streakTrigger services.StreakTriggerServiceInterface, achievementsTrigger services.AchievementsTriggerInterface) RunnerSessionController {
 	return &runnerSessionController{
 		runnerSessionService: runnerSessionService,
@@ -102,7 +119,7 @@ func respondRunnerSessionError(c *gin.Context, err error) {
 	statusCode := http.StatusInternalServerError
 	code := "Internal Server Error"
 	switch {
-	case errors.Is(err, services.ErrRunnerSessionInvalid):
+	case errors.Is(err, services.ErrRunnerSessionInvalid), errors.Is(err, services.ErrWorkoutFeedbackInvalid):
 		statusCode = http.StatusBadRequest
 		code = "Bad request"
 	case errors.Is(err, services.ErrRunnerSessionForbidden):
@@ -409,5 +426,108 @@ func (rc *runnerSessionController) Get(c *gin.Context) {
 
 	c.JSON(http.StatusOK, runnersession.RunnerSessionListResponse{
 		Data: toRunnerSessionResponse(rs),
+	})
+}
+
+// Record godoc
+// @Summary      Registrar una sesión terminada completa
+// @Description  Guarda en un solo pedido el estado, todas las series y sus recorridos, y cierra la sesión (finished o interrupted). Pensado para sesiones asincrónicas, que el teléfono registra sin conexión. Idempotente: repetirlo completa lo que falte sin duplicar ni pisar.
+// @Tags         runner-session
+// @Accept       json
+// @Produce      json
+// @Param        id    path      int                                 true  "ID de la sesión asignada"
+// @Param        body  body      runnersession.RecordSessionRequest  true  "Sesión completa"
+// @Success      200   {object}  runnersession.RecordSessionResponse
+// @Failure      400   {object}  apierror.APIError
+// @Failure      401   {object}  apierror.APIError
+// @Failure      403   {object}  apierror.APIError
+// @Failure      404   {object}  apierror.APIError
+// @Failure      409   {object}  apierror.APIError
+// @Security     BearerAuth
+// @Router       /api/v1/session-instances/{id}/runner/record [post]
+func (rc *runnerSessionController) Record(c *gin.Context) {
+	authUserID, ok := utils.GetAuthUserID(c)
+	if !ok {
+		c.JSON(http.StatusUnauthorized, apierror.APIError{
+			StatusCode: http.StatusUnauthorized,
+			Code:       "unauthorized",
+			Message:    "no se pudo resolver el usuario autenticado",
+		})
+		return
+	}
+	sessionInstanceID, err := parsePositivePathParam(c, "id")
+	var req runnersession.RecordSessionRequest
+	if err == nil {
+		err = c.ShouldBindJSON(&req)
+	}
+	if err != nil {
+		c.JSON(http.StatusBadRequest, apierror.APIError{
+			StatusCode: http.StatusBadRequest,
+			Code:       "Bad request",
+			Message:    err.Error(),
+		})
+		return
+	}
+
+	result, err := rc.recorder.Record(c, authUserID, sessionInstanceID, req)
+	if err != nil {
+		respondRunnerSessionError(c, err)
+		return
+	}
+	rs := result.RunnerSession
+
+	// Los mismos avisos que disparan por separado crear, cargar series y cerrar.
+	if rc.presencial != nil {
+		if result.StateCreated {
+			day, mutated, hookErr := rc.presencial.OnRunnerCreated(c, sessionInstanceID, authUserID, result.CalendarDay, result.CalendarOwnerID)
+			if hookErr != nil {
+				respondRunnerSessionError(c, hookErr)
+				return
+			}
+			if mutated {
+				rc.emitSessionState(sessionInstanceID, day)
+			}
+		}
+		if rs.Status == runnersession.RunnerSessionStatusFinished {
+			day, mutated, hookErr := rc.presencial.OnRunnerFinished(c, sessionInstanceID, authUserID)
+			if hookErr != nil {
+				respondRunnerSessionError(c, hookErr)
+				return
+			}
+			if mutated {
+				rc.emitSessionState(sessionInstanceID, day)
+			}
+		}
+	}
+	if rc.notifier != nil && result.Saved.SetsCreated > 0 {
+		channel := sessionChannel(sessionInstanceID)
+		for i := range result.Saved.Feedbacks {
+			feedback := toWorkoutFeedbackResponse(&result.Saved.Feedbacks[i])
+			rc.notifier.Emit(channel, realtime.MarshalUpdateSetEvent(channel, workoutfeedback.MutationResponse{
+				Message: workoutfeedback.MsgFeedbackCreated,
+				Data:    &feedback,
+			}))
+		}
+	}
+	rc.runFinishHooks(c, rs.AthleteUserID)
+	if rc.achievementsTrigger != nil {
+		if result.Saved.SetsCreated > 0 {
+			rc.achievementsTrigger.OnEvent(c, rs.AthleteUserID, services.AchievementTriggerFeedback)
+		}
+		if result.Saved.PointsCreated > 0 {
+			rc.achievementsTrigger.OnEvent(c, rs.AthleteUserID, services.AchievementTriggerGPSPoints)
+		}
+	}
+	rc.emitCompetitionProgress(sessionInstanceID, rs)
+
+	c.JSON(http.StatusOK, runnersession.RecordSessionResponse{
+		Message: runnersession.MsgRunnerSessionRecorded,
+		Data: runnersession.RecordSessionData{
+			RunnerSession: toRunnerSessionResponse(rs),
+			SetsCreated:   result.Saved.SetsCreated,
+			SetsSkipped:   result.SetsSent - result.Saved.SetsCreated,
+			PointsCreated: result.Saved.PointsCreated,
+			PointsSkipped: result.PointsSent - result.Saved.PointsCreated,
+		},
 	})
 }

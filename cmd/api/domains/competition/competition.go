@@ -124,6 +124,18 @@ type CompetitionsListResponse struct {
 	HasUnseen bool                  `json:"has_unseen"`
 }
 
+// MyCompetitionResponse es una fila de GET /users/{id}/competitions: el shape del
+// listado de un equipo más el nombre del equipo, porque acá se mezclan varios.
+type MyCompetitionResponse struct {
+	CompetitionResponse
+	TeamName string `json:"team_name"`
+}
+
+// MyCompetitionsResponse es la respuesta de GET /users/{id}/competitions.
+type MyCompetitionsResponse struct {
+	Data []MyCompetitionResponse `json:"data"`
+}
+
 // CompetitionDetailResponse es la respuesta de GET /competitions/{id}: shape
 // del listado + progreso en vivo por participante (sin broadcast WS).
 type CompetitionDetailResponse struct {

@@ -191,6 +191,12 @@ func (s *runnerSessionService) Create(ctx *gin.Context, authUserID, sessionInsta
 		return nil, nil, nil, false, err
 	}
 
+	return s.createState(ctx, authUserID, sessionInstanceID, athleteUserID, req.StartDate, req.CompetitionID)
+}
+
+// createState corre el gate presencial y la validación de competencia y crea la
+// fila en wip. Los accesos ya están resueltos por el caller.
+func (s *runnerSessionService) createState(ctx *gin.Context, authUserID, sessionInstanceID, athleteUserID int64, startDate time.Time, competitionID *int64) (*dbs.RunnerSession, *dbs.GroupAssignment, *int64, bool, error) {
 	// Gate presencial D9: después de resolveAthlete (403 precede al 409) y
 	// antes del write — un día cerrado/sin abrir no acepta entrada del
 	// corredor. Owner exento (CheckAthleteEntry lo resuelve). El día y su
@@ -199,6 +205,7 @@ func (s *runnerSessionService) Create(ctx *gin.Context, authUserID, sessionInsta
 	var calendarDay *dbs.GroupAssignment
 	var calendarDayOwnerID *int64
 	if s.presencial != nil {
+		var err error
 		calendarDay, calendarDayOwnerID, err = s.presencial.CheckAthleteEntry(ctx, sessionInstanceID, authUserID)
 		if err != nil {
 			return nil, nil, nil, false, err
@@ -207,8 +214,8 @@ func (s *runnerSessionService) Create(ctx *gin.Context, authUserID, sessionInsta
 
 	// Marca de competencia (E4.1): validar ANTES del write; sin el campo el
 	// flujo es byte-idéntico al de siempre.
-	if req.CompetitionID != nil {
-		if err := s.validateCompetitionIntent(ctx, sessionInstanceID, athleteUserID, req.CompetitionID); err != nil {
+	if competitionID != nil {
+		if err := s.validateCompetitionIntent(ctx, sessionInstanceID, athleteUserID, competitionID); err != nil {
 			return nil, nil, nil, false, err
 		}
 	}
@@ -217,8 +224,8 @@ func (s *runnerSessionService) Create(ctx *gin.Context, authUserID, sessionInsta
 		SessionInstanceID: sessionInstanceID,
 		AthleteUserID:     athleteUserID,
 		Status:            runnersession.RunnerSessionStatusWip,
-		StartDate:         req.StartDate,
-		CompetitionID:     req.CompetitionID,
+		StartDate:         startDate,
+		CompetitionID:     competitionID,
 	}
 	created, err := s.runnerSessionDao.Create(ctx, rs)
 	if err != nil {
@@ -268,7 +275,12 @@ func (s *runnerSessionService) Finish(ctx *gin.Context, authUserID, sessionInsta
 	if err != nil {
 		return nil, err
 	}
-	if current.Status == req.Status {
+	return s.applyStatus(ctx, current, sessionInstanceID, athleteUserID, req.Status)
+}
+
+// applyStatus aplica la transición sobre la fila ya leída.
+func (s *runnerSessionService) applyStatus(ctx *gin.Context, current *dbs.RunnerSession, sessionInstanceID, athleteUserID int64, status string) (*dbs.RunnerSession, error) {
+	if current.Status == status {
 		return current, nil
 	}
 	if current.Status == runnersession.RunnerSessionStatusFinished {
@@ -276,7 +288,7 @@ func (s *runnerSessionService) Finish(ctx *gin.Context, authUserID, sessionInsta
 	}
 
 	now := time.Now()
-	updated, err := s.runnerSessionDao.UpdateStatus(ctx, current.ID, req.Status, []string{runnersession.RunnerSessionStatusWip, runnersession.RunnerSessionStatusInterrupted}, now)
+	updated, err := s.runnerSessionDao.UpdateStatus(ctx, current.ID, status, []string{runnersession.RunnerSessionStatusWip, runnersession.RunnerSessionStatusInterrupted}, now)
 	if err != nil {
 		return nil, err
 	}

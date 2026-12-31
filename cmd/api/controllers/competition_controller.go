@@ -30,6 +30,7 @@ type CompetitionController interface {
 	ListAttempts(c *gin.Context)
 	Close(c *gin.Context)
 	CreateAttempt(c *gin.Context)
+	ListByParticipant(c *gin.Context)
 }
 
 type competitionController struct {
@@ -450,4 +451,39 @@ func (cc *competitionController) CreateAttempt(c *gin.Context) {
 		Message: competition.MsgCompetitionAttemptCreated,
 		Data:    &response,
 	})
+}
+
+// ListByParticipant godoc
+// @Summary      Competencias en las que participa un usuario
+// @Description  Lista, de todos los equipos del usuario, las competencias en las que está anotado, con el nombre del equipo. Solo las propias. Reemplaza pedir el listado de cada equipo.
+// @Tags         competitions
+// @Produce      json
+// @Param        id      path      int     true   "ID del usuario (el autenticado)"
+// @Param        status  query     string  false  "pending_approval, active, finished o rejected"
+// @Success      200     {object}  competition.MyCompetitionsResponse
+// @Failure      400     {object}  apierror.APIError
+// @Failure      401     {object}  apierror.APIError
+// @Failure      403     {object}  apierror.APIError
+// @Security     BearerAuth
+// @Router       /api/v1/users/{id}/competitions [get]
+func (cc *competitionController) ListByParticipant(c *gin.Context) {
+	authUserID, ok := requireAuthForCompetition(c)
+	if !ok {
+		return
+	}
+	userID, err := parsePositivePathParam(c, "id")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, apierror.APIError{
+			StatusCode: http.StatusBadRequest,
+			Code:       "Bad request",
+			Message:    err.Error(),
+		})
+		return
+	}
+	resp, err := cc.competitionService.ListByParticipant(c, authUserID, userID, c.Query("status"))
+	if err != nil {
+		respondCompetitionError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, resp)
 }

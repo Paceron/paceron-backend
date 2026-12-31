@@ -454,7 +454,8 @@ func NewApplication(db *gorm.DB) *Application {
 	// (develop) lo comparte con el flujo normal del corredor.
 	runnerSessionService := services.NewRunnerSessionServiceWithAccess(runnerSessionDao, sessionInstanceDao, presencialSessionService, competitionDao)
 
-	runnerSessionController := controllers.NewRunnerSessionController(runnerSessionService, presencialSessionService, realtimeNotifier, streakTrigger, achievementsService)
+	sessionRecordService := services.NewSessionRecordService(runnerSessionDao, sessionInstanceDao, daos.NewSessionRecordDao(db), presencialSessionService, competitionDao)
+	runnerSessionController := controllers.NewRunnerSessionControllerWithRecord(runnerSessionService, sessionRecordService, presencialSessionService, realtimeNotifier, streakTrigger, achievementsService)
 
 	// Estado batch de participantes de la sesión en vivo
 	// (session-participants-status): cinco lecturas constantes, reutilizando

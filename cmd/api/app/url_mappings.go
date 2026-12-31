@@ -259,6 +259,7 @@ func mapUrls(r *gin.Engine, app *Application) {
 	// guard de caller; la moderación/cierre/detalle bajo el recurso.
 	r.POST("/api/v1/teams/:id/competitions", app.competitionController.Create)
 	r.GET("/api/v1/teams/:id/competitions", app.competitionController.ListByTeam)
+	r.GET("/api/v1/users/:id/competitions", app.competitionController.ListByParticipant)
 	r.PATCH("/api/v1/competitions/:id/approve", app.competitionController.Approve)
 	r.PATCH("/api/v1/competitions/:id/reject", app.competitionController.Reject)
 	r.PATCH("/api/v1/competitions/:id/close", app.competitionController.Close)
@@ -342,6 +343,9 @@ func mapUrls(r *gin.Engine, app *Application) {
 	// antes: este es el primer bloque bajo ese recurso.
 	r.POST("/api/v1/session-instances/:id/runner", app.runnerSessionController.Create)
 	r.PATCH("/api/v1/session-instances/:id/runner", app.runnerSessionController.Finish)
+	// Sesión asincrónica completa en un solo pedido; la presencial sigue serie por
+	// serie para que el entrenador la vea en vivo.
+	r.POST("/api/v1/session-instances/:id/runner/record", app.runnerSessionController.Record)
 	r.GET("/api/v1/session-instances/:id/runner", app.runnerSessionController.Get)
 	r.GET("/api/v1/session-instances/:id/feedback", app.workoutFeedbackController.GetBySession)
 	// Estado batch de participantes para owner/entrenador (session-participants-status):

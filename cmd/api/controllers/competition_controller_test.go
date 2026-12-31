@@ -655,3 +655,7 @@ func TestCompetitionController_ListAttempts_FailingDB_NoLeak(t *testing.T) {
 	assert.NotContains(t, resp.Body.String(), "inyectado", "sin leak del error de DB de test")
 	assert.NotContains(t, resp.Body.String(), "FailingDB")
 }
+
+func (m *mockCompetitionService) ListByParticipant(ctx *gin.Context, callerID, targetID int64, status string) (*competition.MyCompetitionsResponse, error) {
+	return &competition.MyCompetitionsResponse{Data: []competition.MyCompetitionResponse{}}, nil
+}

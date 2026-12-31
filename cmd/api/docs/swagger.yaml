@@ -1103,6 +1103,69 @@ definitions:
     - start_at
     - type
     type: object
+  competition.MyCompetitionResponse:
+    properties:
+      acceptance_radius_meters:
+        type: number
+      approved_by_user_id:
+        type: integer
+      attempts_used:
+        type: integer
+      can_attempt:
+        type: boolean
+      created_by_role:
+        type: string
+      created_by_user_id:
+        type: integer
+      end_at:
+        type: string
+      finished_at:
+        type: string
+      group_id:
+        type: integer
+      id:
+        type: integer
+      max_attempts:
+        type: integer
+      metric:
+        type: string
+      name:
+        type: string
+      participants:
+        items:
+          type: integer
+        type: array
+      progress:
+        items: {}
+        type: array
+      rejection_reason:
+        type: string
+      route:
+        type: string
+      session_instance_id:
+        type: integer
+      start_at:
+        type: string
+      status:
+        type: string
+      team_id:
+        type: integer
+      team_name:
+        type: string
+      type:
+        type: string
+      winner_user_ids:
+        items:
+          type: integer
+        type: array
+    type: object
+  competition.MyCompetitionsResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/competition.MyCompetitionResponse'
+        type: array
+    type: object
   competition.RejectRequest:
     properties:
       reason:
@@ -1498,6 +1561,92 @@ definitions:
       speed:
         type: string
       time:
+        type: string
+    type: object
+  dashboard.RunnerProgressExercise:
+    properties:
+      kind:
+        type: string
+      metric:
+        type: string
+      name:
+        type: string
+      points:
+        items:
+          $ref: '#/definitions/dashboard.RunnerProgressPoint'
+        type: array
+    type: object
+  dashboard.RunnerProgressPoint:
+    properties:
+      date:
+        type: string
+      value:
+        type: number
+    type: object
+  dashboard.RunnerProgressRecord:
+    properties:
+      date:
+        type: string
+      distance_m:
+        type: number
+      improve_pct:
+        type: number
+      kind:
+        type: string
+      metric:
+        type: string
+      name:
+        type: string
+      previous:
+        type: number
+      sessions:
+        type: integer
+      speed_kph:
+        type: number
+      time_ms:
+        type: integer
+      value:
+        type: number
+    type: object
+  dashboard.RunnerProgressResponse:
+    properties:
+      exercises:
+        items:
+          $ref: '#/definitions/dashboard.RunnerProgressExercise'
+        type: array
+      has_data:
+        type: boolean
+      records:
+        items:
+          $ref: '#/definitions/dashboard.RunnerProgressRecord'
+        type: array
+      totals:
+        $ref: '#/definitions/dashboard.RunnerProgressTotals'
+      weeks:
+        items:
+          $ref: '#/definitions/dashboard.RunnerProgressWeek'
+        type: array
+    type: object
+  dashboard.RunnerProgressTotals:
+    properties:
+      distance_m:
+        type: number
+      sessions:
+        type: integer
+      since:
+        type: string
+      time_ms:
+        type: integer
+    type: object
+  dashboard.RunnerProgressWeek:
+    properties:
+      distance_m:
+        type: number
+      sessions:
+        type: integer
+      time_ms:
+        type: integer
+      week_start:
         type: string
     type: object
   dashboard.SeriesDetailItem:
@@ -2112,7 +2261,7 @@ definitions:
       achievement_id:
         type: string
       count:
-        type: integer
+        type: number
       current_level:
         type: integer
       last_unlocked_at:
@@ -2400,6 +2549,57 @@ definitions:
           no hay conexión o no se registró. Mercado Pago lo emite por 180 días y
           nada lo renueva: pasada esa fecha hay que volver a conectar la cuenta.
         type: string
+    type: object
+  notification.ListResponse:
+    properties:
+      has_more:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/notification.Response'
+        type: array
+    type: object
+  notification.MarkReadRequest:
+    properties:
+      ids:
+        items:
+          type: integer
+        type: array
+      role:
+        type: string
+    type: object
+  notification.MarkReadResponse:
+    properties:
+      updated:
+        type: integer
+    type: object
+  notification.Response:
+    properties:
+      body:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: integer
+      read:
+        type: boolean
+      role:
+        type: string
+      route:
+        type: string
+      title:
+        type: string
+      type:
+        type: string
+    type: object
+  notification.UnreadResponse:
+    properties:
+      runner:
+        type: integer
+      total:
+        type: integer
+      trainer:
+        type: integer
     type: object
   payment.AmountPeriod:
     properties:
@@ -3201,6 +3401,86 @@ definitions:
     properties:
       data:
         $ref: '#/definitions/runnersession.ParticipantsStatusData'
+    type: object
+  runnersession.RecordPoint:
+    properties:
+      latitude:
+        type: number
+      longitude:
+        type: number
+      order:
+        type: integer
+      recorded_at:
+        type: string
+    type: object
+  runnersession.RecordSessionData:
+    properties:
+      points_created:
+        type: integer
+      points_skipped:
+        type: integer
+      runner_session:
+        $ref: '#/definitions/runnersession.RunnerSessionResponse'
+      sets_created:
+        type: integer
+      sets_skipped:
+        type: integer
+    type: object
+  runnersession.RecordSessionRequest:
+    properties:
+      athlete_user_id:
+        type: integer
+      competition_id:
+        type: integer
+      report_source:
+        type: string
+      session_date:
+        description: YYYY-MM-DD
+        type: string
+      sets:
+        items:
+          $ref: '#/definitions/runnersession.RecordSet'
+        type: array
+      start_date:
+        type: string
+      status:
+        description: finished | interrupted
+        type: string
+    required:
+    - report_source
+    - session_date
+    - start_date
+    - status
+    type: object
+  runnersession.RecordSessionResponse:
+    properties:
+      data:
+        $ref: '#/definitions/runnersession.RecordSessionData'
+      message:
+        type: string
+    type: object
+  runnersession.RecordSet:
+    properties:
+      active_duration_ms:
+        type: integer
+      completion_status:
+        type: string
+      distance_meters:
+        type: number
+      duration_ms:
+        type: integer
+      ended_at:
+        type: string
+      exercise_instance_id:
+        type: integer
+      points:
+        items:
+          $ref: '#/definitions/runnersession.RecordPoint'
+        type: array
+      set_number:
+        type: integer
+      started_at:
+        type: string
     type: object
   runnersession.RunnerSessionListResponse:
     properties:
@@ -6641,6 +6921,29 @@ paths:
       summary: KPIs del Home del corredor
       tags:
       - dashboard
+  /api/v1/dashboard/runner-progress:
+    get:
+      description: Volumen de las últimas 12 semanas, totales, mejores marcas por
+        ejercicio y su evolución, siempre del corredor autenticado y sumando todos
+        sus equipos.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dashboard.RunnerProgressResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      summary: Progreso del corredor
+      tags:
+      - dashboard
   /api/v1/dashboard/trainer-home-kpis:
     get:
       description: 'Resumen del período del entrenador autenticado: sesiones programadas/realizadas,
@@ -7838,6 +8141,97 @@ paths:
       summary: Handle Mercado Pago deauthorization webhook
       tags:
       - mercadopago-connect
+  /api/v1/notifications:
+    get:
+      description: Avisos del usuario autenticado, del más nuevo al más viejo, de
+        a 20. Con role devuelve los de ese rol y los que valen para ambos.
+      parameters:
+      - description: corredor o entrenador
+        in: query
+        name: role
+        type: string
+      - description: Página, desde 1
+        in: query
+        name: page
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/notification.ListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      summary: Notificaciones del usuario
+      tags:
+      - notifications
+  /api/v1/notifications/read:
+    post:
+      consumes:
+      - application/json
+      description: Marca los ids dados. Sin ids, todas las del rol; sin rol, todas.
+      parameters:
+      - description: Qué marcar
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/notification.MarkReadRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/notification.MarkReadResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      summary: Marcar notificaciones como leídas
+      tags:
+      - notifications
+  /api/v1/notifications/unread:
+    get:
+      description: 'Separadas por rol: quien tiene los dos ve también las que le esperan
+        en el otro.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/notification.UnreadResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      summary: Cantidad de notificaciones sin leer
+      tags:
+      - notifications
   /api/v1/payments:
     post:
       consumes:
@@ -9002,6 +9396,58 @@ paths:
           schema:
             $ref: '#/definitions/apierror.APIError'
       summary: Registrar estado de sesión del corredor (wip)
+      tags:
+      - runner-session
+  /api/v1/session-instances/{id}/runner/record:
+    post:
+      consumes:
+      - application/json
+      description: 'Guarda en un solo pedido el estado, todas las series y sus recorridos,
+        y cierra la sesión (finished o interrupted). Pensado para sesiones asincrónicas,
+        que el teléfono registra sin conexión. Idempotente: repetirlo completa lo
+        que falte sin duplicar ni pisar.'
+      parameters:
+      - description: ID de la sesión asignada
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Sesión completa
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/runnersession.RecordSessionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/runnersession.RecordSessionResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      security:
+      - BearerAuth: []
+      summary: Registrar una sesión terminada completa
       tags:
       - runner-session
   /api/v1/sessions:
@@ -10838,6 +11284,45 @@ paths:
       summary: Resumen de calendario del usuario
       tags:
       - calendar
+  /api/v1/users/{id}/competitions:
+    get:
+      description: Lista, de todos los equipos del usuario, las competencias en las
+        que está anotado, con el nombre del equipo. Solo las propias. Reemplaza pedir
+        el listado de cada equipo.
+      parameters:
+      - description: ID del usuario (el autenticado)
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: pending_approval, active, finished o rejected
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/competition.MyCompetitionsResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/apierror.APIError'
+      security:
+      - BearerAuth: []
+      summary: Competencias en las que participa un usuario
+      tags:
+      - competitions
   /api/v1/users/{id}/gamification/seen:
     post:
       consumes:

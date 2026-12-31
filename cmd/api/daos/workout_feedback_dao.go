@@ -348,25 +348,7 @@ func (d *workoutFeedbackDao) BulkCreatePointsRecompute(ctx *gin.Context, feedbac
 			return nil
 		}
 
-		var feedback dbs.WorkoutFeedback
-		if err := tx.Select("id, duration_ms, distance_meters").
-			Where("id = ?", feedbackID).First(&feedback).Error; err != nil {
-			return fmt.Errorf("error loading feedback for recompute: %w", err)
-		}
-		var all []dbs.WorkoutFeedbackPoint
-		if err := tx.Select(`"order", recorded_at, latitude, longitude`).
-			Where("feedback_id = ?", feedbackID).Order(`"order"`).Find(&all).Error; err != nil {
-			return fmt.Errorf("error loading points for recompute: %w", err)
-		}
-		if err := tx.Model(&dbs.WorkoutFeedback{}).
-			Where("id = ?", feedbackID).
-			Updates(map[string]interface{}{
-				"pace_sec_per_km": computePaceSecPerKM(feedback.DurationMs, feedback.DistanceMeters),
-				"peak_speed_kph":  computePeakSpeedKPHOrdered(all),
-			}).Error; err != nil {
-			return fmt.Errorf("error recomputing leaderboard columns: %w", err)
-		}
-		return nil
+		return recomputeFeedbackMetrics(tx, feedbackID)
 	})
 	if err != nil {
 		return 0, err
@@ -710,4 +692,28 @@ func (d *workoutFeedbackDao) IsTeamOwner(ctx *gin.Context, teamID, userID int64)
 // al menos un team cuyo owner sea ownerUserID.
 func (d *workoutFeedbackDao) ExistsUserInTeamOwnedBy(ctx *gin.Context, targetUserID, ownerUserID int64) (bool, error) {
 	return d.membership.ExistsUserInTeamOwnedBy(ctx, targetUserID, ownerUserID)
+}
+
+// recomputeFeedbackMetrics recalcula ritmo y velocidad máxima de una serie con
+// todos los puntos que tiene guardados.
+func recomputeFeedbackMetrics(tx *gorm.DB, feedbackID int64) error {
+	var feedback dbs.WorkoutFeedback
+	if err := tx.Select("id, duration_ms, distance_meters").
+		Where("id = ?", feedbackID).First(&feedback).Error; err != nil {
+		return fmt.Errorf("error loading feedback for recompute: %w", err)
+	}
+	var all []dbs.WorkoutFeedbackPoint
+	if err := tx.Select(`"order", recorded_at, latitude, longitude`).
+		Where("feedback_id = ?", feedbackID).Order(`"order"`).Find(&all).Error; err != nil {
+		return fmt.Errorf("error loading points for recompute: %w", err)
+	}
+	if err := tx.Model(&dbs.WorkoutFeedback{}).
+		Where("id = ?", feedbackID).
+		Updates(map[string]interface{}{
+			"pace_sec_per_km": computePaceSecPerKM(feedback.DurationMs, feedback.DistanceMeters),
+			"peak_speed_kph":  computePeakSpeedKPHOrdered(all),
+		}).Error; err != nil {
+		return fmt.Errorf("error recomputing leaderboard columns: %w", err)
+	}
+	return nil
 }

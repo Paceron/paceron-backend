@@ -49,6 +49,9 @@ type CompetitionServiceInterface interface {
 	Reject(ctx *gin.Context, callerID, competitionID int64, reason *string) (*competition.CompetitionResponse, error)
 	Cancel(ctx *gin.Context, callerID, competitionID int64) (*competition.CompetitionResponse, error)
 	ListByTeam(ctx *gin.Context, callerID, teamID int64, status string, groupID *int64) (*competition.CompetitionsListResponse, error)
+	// ListByParticipant lista las competencias en las que participa el usuario, en
+	// todos sus equipos. Solo las propias (403 si el target es otro).
+	ListByParticipant(ctx *gin.Context, callerID, targetID int64, status string) (*competition.MyCompetitionsResponse, error)
 	Get(ctx *gin.Context, callerID, competitionID int64) (*competition.CompetitionDetailResponse, error)
 	// ListAttempts lista los intentos de un atleta en la competencia (Gap 36
 	// D4): guard 404 → miembro-u-owner 403, sin guard de tipo/status. Sin
@@ -497,18 +500,9 @@ func (s *competitionService) Cancel(ctx *gin.Context, callerID, competitionID in
 }
 
 func (s *competitionService) ListByTeam(ctx *gin.Context, callerID, teamID int64, status string, groupID *int64) (*competition.CompetitionsListResponse, error) {
-	var statusFilter *string
-	if status != "" {
-		validStatus := false
-		for _, v := range competition.GetValidStatuses() {
-			if v == status {
-				validStatus = true
-			}
-		}
-		if !validStatus {
-			return nil, fmt.Errorf("%w: status debe ser una de: pending_approval, active, finished, rejected", ErrCompetitionInvalid)
-		}
-		statusFilter = &status
+	statusFilter, err := parseStatusFilter(status)
+	if err != nil {
+		return nil, err
 	}
 
 	// Guard: miembro de algún grupo del team O owner (403 otro caso).
@@ -535,6 +529,60 @@ func (s *competitionService) ListByTeam(ctx *gin.Context, callerID, teamID int64
 		customlogger.Error(ctx, "error listing competitions", err, customlogger.TagMethod("CompetitionListByTeam"))
 		return nil, fmt.Errorf("error al consultar las competencias")
 	}
+	items, err := s.toListItems(ctx, comps, callerID)
+	if err != nil {
+		return nil, err
+	}
+	return &competition.CompetitionsListResponse{Data: items, HasUnseen: hasUnseen}, nil
+}
+
+// ListByParticipant devuelve, de todos los equipos del usuario, las competencias
+// en las que está anotado. La cantidad de consultas no depende de cuántos equipos
+// tiene.
+func (s *competitionService) ListByParticipant(ctx *gin.Context, callerID, targetID int64, status string) (*competition.MyCompetitionsResponse, error) {
+	if callerID != targetID {
+		return nil, ErrCompetitionForbidden
+	}
+	statusFilter, err := parseStatusFilter(status)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.dao.ListByParticipant(ctx, targetID, statusFilter)
+	if err != nil {
+		customlogger.Error(ctx, "error listing participant competitions", err, customlogger.TagMethod("CompetitionListByParticipant"))
+		return nil, fmt.Errorf("error al consultar las competencias")
+	}
+	comps := make([]dbs.Competition, len(rows))
+	for i := range rows {
+		comps[i] = rows[i].Competition
+	}
+	items, err := s.toListItems(ctx, comps, callerID)
+	if err != nil {
+		return nil, err
+	}
+	data := make([]competition.MyCompetitionResponse, len(items))
+	for i := range items {
+		data[i] = competition.MyCompetitionResponse{CompetitionResponse: items[i], TeamName: rows[i].TeamName}
+	}
+	return &competition.MyCompetitionsResponse{Data: data}, nil
+}
+
+// parseStatusFilter valida el filtro opcional de estado (nil = sin filtro).
+func parseStatusFilter(status string) (*string, error) {
+	if status == "" {
+		return nil, nil
+	}
+	for _, valid := range competition.GetValidStatuses() {
+		if valid == status {
+			return &status, nil
+		}
+	}
+	return nil, fmt.Errorf("%w: status debe ser una de: pending_approval, active, finished, rejected", ErrCompetitionInvalid)
+}
+
+// toListItems arma las filas de un listado con participantes, ganadores e
+// intentos del caller, todo en batch.
+func (s *competitionService) toListItems(ctx *gin.Context, comps []dbs.Competition, callerID int64) ([]competition.CompetitionResponse, error) {
 	ids := make([]int64, 0, len(comps))
 	for _, c := range comps {
 		ids = append(ids, c.ID)
@@ -554,7 +602,7 @@ func (s *competitionService) ListByTeam(ctx *gin.Context, callerID, teamID int64
 		customlogger.Error(ctx, "error filling competition attempt fields", err, customlogger.TagMethod("CompetitionListByTeam"))
 		return nil, fmt.Errorf("error al consultar las competencias")
 	}
-	return &competition.CompetitionsListResponse{Data: items, HasUnseen: hasUnseen}, nil
+	return items, nil
 }
 
 func (s *competitionService) Get(ctx *gin.Context, callerID, competitionID int64) (*competition.CompetitionDetailResponse, error) {
